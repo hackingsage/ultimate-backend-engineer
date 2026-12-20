@@ -23,7 +23,7 @@ func main() {
 	}
 }
 
-const usage = "usage: api serve | migrate"
+const usage = "usage: api serve | migrate | create-admin <email> | reconcile"
 
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
@@ -50,6 +50,23 @@ func run(ctx context.Context, args []string) error {
 		return serve(ctx, ln, newApp(pool, log).routes())
 	case "migrate":
 		return migrate(ctx, pool)
+	case "create-admin":
+		if len(args) != 2 {
+			return errors.New(usage)
+		}
+		fmt.Fprint(os.Stderr, "password (it will be visible): ")
+		return createAdmin(ctx, newApp(pool, slog.Default()), args[1], os.Stdin)
+	case "reconcile":
+		wrong, err := reconcile(ctx, pool)
+		for _, line := range wrong {
+			fmt.Println(line)
+		}
+		if err == nil && len(wrong) > 0 {
+			err = fmt.Errorf("the books don't balance: %d problems", len(wrong))
+		} else if err == nil {
+			fmt.Println("the books balance")
+		}
+		return err
 	default:
 		return errors.New(usage)
 	}

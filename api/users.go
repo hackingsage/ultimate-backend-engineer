@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bufio"
+	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/mail"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -38,25 +42,41 @@ func (a *App) register(w http.ResponseWriter, r *http.Request) error {
 	if err := decode(w, r, &c); err != nil {
 		return err
 	}
-	if err := c.validate(); err != nil {
-		return err
-	}
-	hash, err := a.passwords.hash(r.Context(), c.Password)
+	u, err := a.addUser(r.Context(), c, false)
 	if err != nil {
-		return err
-	}
-	u := user{Email: c.Email}
-	err = a.pool.QueryRow(r.Context(), "insert into users (email, password_hash) values ($1, $2) returning id, created_at",
-		c.Email, hash).Scan(&u.ID, &u.CreatedAt)
-	if sqlState(err) == "23505" { // unique violation: let the index decide, rather than looking first
-		return fail(http.StatusConflict, "email_taken", "there is already a user with this email")
-	} else if err != nil {
 		return err
 	}
 	return writeJSON(w, http.StatusCreated, u)
 }
 
+func (a *App) addUser(ctx context.Context, c credentials, admin bool) (user, error) {
+	if err := c.validate(); err != nil {
+		return user{}, err
+	}
+	hash, err := a.passwords.hash(ctx, c.Password)
+	if err != nil {
+		return user{}, err
+	}
+	u := user{Email: c.Email}
+	err = a.pool.QueryRow(ctx, "insert into users (email, password_hash, is_admin) values ($1, $2, $3) returning id, created_at",
+		c.Email, hash, admin).Scan(&u.ID, &u.CreatedAt)
+	if sqlState(err) == "23505" { // unique violation: let the index decide, rather than looking first
+		err = fail(http.StatusConflict, "email_taken", "there is already a user with this email")
+	}
+	return u, err
+}
+
 // ANCHOR_END: register
+
+// createAdmin is for the command line only: no request can make an admin.
+func createAdmin(ctx context.Context, a *App, email string, stdin io.Reader) error {
+	line, err := bufio.NewReader(stdin).ReadString('\n')
+	if err != nil && err != io.EOF {
+		return err
+	}
+	_, err = a.addUser(ctx, credentials{Email: email, Password: strings.TrimRight(line, "\r\n")}, true)
+	return err
+}
 
 // ANCHOR: login
 const sessionLife = 24 * time.Hour

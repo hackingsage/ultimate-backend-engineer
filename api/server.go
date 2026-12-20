@@ -20,10 +20,11 @@ type App struct {
 	pool      *pgxpool.Pool
 	log       *slog.Logger
 	passwords *passwords
+	metrics   *metrics
 }
 
 func newApp(pool *pgxpool.Pool, log *slog.Logger) *App {
-	return &App{pool: pool, log: log, passwords: newPasswords()}
+	return &App{pool: pool, log: log, passwords: newPasswords(), metrics: newMetrics()}
 }
 
 // ANCHOR: routes
@@ -49,7 +50,10 @@ func (a *App) routeTable() []route {
 		{"POST", "/v1/transfers", a.auth(needWrite, a.createTransfer)},
 		{"GET", "/v1/transfers/{id}", a.auth(needRead, a.getTransfer)},
 		{"POST", "/v1/deposits", a.auth(needAdmin, a.createDeposit)},
+		{"GET", "/v1/accounts/{id}/entries", a.auth(needRead, a.listEntries)},
 		{"GET", "/healthz", a.healthz},
+		{"GET", "/readyz", a.readyz},
+		{"GET", "/metrics", a.serveMetrics},
 	}
 }
 
@@ -75,9 +79,24 @@ func (a *App) routes() http.Handler {
 
 // ANCHOR_END: routes
 
+// ANCHOR: health
+// healthz says "the program runs". If it fails, restart the program.
 func (a *App) healthz(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
+
+// readyz says "send me requests". It fails while Postgres is away, when a restart wouldn't help.
+func (a *App) readyz(w http.ResponseWriter, r *http.Request) error {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := a.pool.Ping(ctx); err != nil {
+		a.log.Error("not ready", "error", err.Error())
+		return fail(http.StatusServiceUnavailable, "unavailable", "the database can't be reached")
+	}
+	return writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// ANCHOR_END: health
 
 // ANCHOR: handle
 func (a *App) handle(h handler) http.Handler {
@@ -140,8 +159,10 @@ func (a *App) middleware(next http.Handler) http.Handler {
 					a.writeError(rec, r, errors.New("panic"))
 				}
 			}
+			took := time.Since(start)
+			a.metrics.observe(r.Pattern, r.Method, rec.status, took) // the mux filled in r.Pattern
 			a.log.Info("request", "request_id", id, "method", r.Method, "path", r.URL.Path,
-				"status", rec.status, "ms", time.Since(start).Milliseconds())
+				"status", rec.status, "ms", took.Milliseconds())
 		}()
 		next.ServeHTTP(rec, r)
 	})
