@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "book", "runtimeExecutable": "mdbook", "runtimeArgs": ["serve", "book", "-p", "3111"], "port": 3111 }
+  ]
+}
