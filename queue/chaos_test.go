@@ -59,7 +59,7 @@ func freeAddr(t *testing.T) string {
 func TestChaos(t *testing.T) {
 	t.Parallel()
 	const transfers = 3000
-	ledger := ledgerStart(t, transfers) // a real ledger, with just enough money in the first account
+	ledger := ledgerStart(t, 2*transfers) // a real ledger, with enough money to show a double payment
 	url := testSchema(t)
 	pool := openPool(t, url)
 	if err := migrate(context.Background(), pool); err != nil {
