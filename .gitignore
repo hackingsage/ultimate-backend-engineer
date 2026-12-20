@@ -3,6 +3,8 @@
 /api/api
 /api/loadgen
 /queue/queue
+/gateway/gateway
+*.pem
 # built book
 /book/book/
 # Python
