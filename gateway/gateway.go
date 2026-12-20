@@ -160,7 +160,11 @@ func (g *gateway) relay(w http.ResponseWriter, r *http.Request, rt *route, id st
 	var tried []*backend
 	p := fail(http.StatusServiceUnavailable, "no_copy", "no copy of the service can take this request now; nothing was done")
 	var sick *answer // the last 502, 503 or 504. If there's nothing better, the client gets it as it is.
-	defer func() { sick.close() }()
+	defer func() {
+		if sick != nil {
+			sick.close()
+		}
+	}()
 	for {
 		b, trial := rt.pool.pick(tried, safe)
 		if b != nil && len(tried) > 0 && !rt.budget.spend() {
@@ -194,7 +198,9 @@ func (g *gateway) relay(w http.ResponseWriter, r *http.Request, rt *route, id st
 			return len(tried), fail(499, "client_closed_request", "") // nobody is listening; the number is nginx's, for the log
 		}
 		if ans != nil {
-			sick.close()
+			if sick != nil {
+				sick.close()
+			}
 			sick = ans
 		} else {
 			p = explain(err, arrived, safe)

@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	randv2 "math/rand/v2"
@@ -225,7 +224,7 @@ func (u user) must(t *testing.T, method, path, key string, body any) map[string]
 // ANCHOR: chaos
 func TestChaos(t *testing.T) {
 	l, adminPassword := startLedgers(t)
-	c := config{Listen: freeAddr(t), Admin: "127.0.0.1:0", Routes: []routeConfig{{Prefix: "/v1/",
+	c := config{Listen: freeAddr(t), Admin: freeAddr(t), Routes: []routeConfig{{Prefix: "/v1/",
 		TryTimeout: duration{time.Second}, TotalTimeout: duration{6 * time.Second}}}}
 	plenty := rate{1e9, 1e9}
 	c.Limits = limitsConfig{plenty, plenty, plenty}
@@ -265,22 +264,24 @@ func TestChaos(t *testing.T) {
 	admin.must(t, "POST", "/v1/deposits", "start", map[string]any{"to_account": from, "amount": 1_000_000, "currency": "INR"})
 
 	var transfers, reads, opened, unsure atomic.Int64
-	over := time.Now().Add(9 * time.Second)
+	open := func() { // not safe to repeat: it may fail, but it must never happen twice
+		status, answer, err := admin.send("POST", "/v1/accounts", "", map[string]string{"name": "account " + rand.Text(), "currency": "INR"})
+		if err == nil && status == 201 {
+			opened.Add(1)
+		} else if err == nil && status >= 500 {
+			unsure.Add(1)
+		} else {
+			t.Errorf("opening an account: %d %v %v", status, answer, err)
+		}
+	}
+	var over atomic.Bool
 	var wg sync.WaitGroup
-	for worker := range 16 {
+	for range 16 {
 		wg.Go(func() {
-			for i := 0; time.Now().Before(over); i++ {
+			for i := 0; !over.Load(); i++ {
 				switch i % 10 {
-				case 0: // not safe to repeat: it may fail, but it must never happen twice
-					name := fmt.Sprintf("account %d-%d", worker, i)
-					status, answer, err := admin.send("POST", "/v1/accounts", "", map[string]string{"name": name, "currency": "INR"})
-					if err == nil && status == 201 {
-						opened.Add(1)
-					} else if err == nil && status >= 500 {
-						unsure.Add(1)
-					} else {
-						t.Errorf("opening an account: %d %v %v", status, answer, err)
-					}
+				case 0:
+					open()
 				case 1, 2, 3: // safe: must always work
 					if status, answer, err := admin.send("GET", "/v1/transfers/00000000-0000-7000-8000-000000000000", "", nil); status != 404 || err != nil {
 						t.Errorf("reading: %d %v %v", status, answer, err)
@@ -297,9 +298,19 @@ func TestChaos(t *testing.T) {
 		})
 	}
 
-	// Meanwhile, something is always wrong with one of the three, and sometimes with two.
+	// Meanwhile, something goes wrong with one of the three, and sometimes with two.
 	rounds := map[string]int{}
-	for i := 0; time.Now().Before(over.Add(-time.Second)); i++ {
+	for i := range 8 {
+		// Begin when all three are in use. If one is still being avoided, then breaking it would prove nothing.
+		waitFor(t, "all copies to be in use", func() bool {
+			resp, err := client.Get("http://" + c.Admin + "/metrics")
+			if err != nil {
+				return false
+			}
+			defer resp.Body.Close()
+			text, _ := io.ReadAll(resp.Body)
+			return strings.Count(string(text), `state="ok"`) == 3
+		})
 		sick := randv2.IntN(3)
 		switch []string{"killed", "frozen", "mute", "two at once"}[i%4] {
 		case "killed":
@@ -315,6 +326,9 @@ func TestChaos(t *testing.T) {
 		case "mute":
 			rounds["mute"]++
 			l.relays[sick].mute.Store(true)
+			for range 20 { // opening an account is so quick that chance alone would hardly ever catch one here
+				wg.Go(open)
+			}
 			time.Sleep(1200 * time.Millisecond)
 			l.relays[sick].mute.Store(false)
 		case "two at once":
@@ -325,8 +339,8 @@ func TestChaos(t *testing.T) {
 			l.start(t, (sick+1)%3)
 			l.relays[sick].mute.Store(false)
 		}
-		time.Sleep(300 * time.Millisecond)
 	}
+	over.Store(true)
 	wg.Wait()
 
 	if n := l.number(t, "select count(*) from transfers where kind = 'transfer'"); n != transfers.Load() {
@@ -337,6 +351,9 @@ func TestChaos(t *testing.T) {
 	}
 	if n := l.number(t, "select count(*) from accounts where name like 'account %'"); n < opened.Load() || n > opened.Load()+unsure.Load() {
 		t.Errorf("%d accounts exist; %d were confirmed and %d are unsure", n, opened.Load(), unsure.Load())
+	}
+	if unsure.Load() == 0 {
+		t.Error("no request that isn't safe to repeat was ever caught in a failure, so this test has proved nothing")
 	}
 	reconcile := exec.Command(l.program, "reconcile")
 	reconcile.Env = l.env
@@ -351,7 +368,7 @@ func TestChaos(t *testing.T) {
 func waitFor(t *testing.T, what string, done func() bool) {
 	t.Helper()
 	for start := time.Now(); !done(); time.Sleep(5 * time.Millisecond) {
-		if time.Since(start) > 5*time.Second {
+		if time.Since(start) > 10*time.Second {
 			t.Fatal("gave up waiting for " + what)
 		}
 	}
