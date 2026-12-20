@@ -21,6 +21,18 @@
 - [Running It](api/operations.md)
 - [Testing and Load Testing](api/testing.md)
 
+# Part II: The Job Queue (Go)
+
+- [Work That Can Wait, and a First Job](queue/first-job.md)
+- [Claiming Without Colliding](queue/claiming.md)
+- [Leases: When a Worker Vanishes](queue/leases.md)
+- [Retries That Don't Make It Worse](queue/retries.md)
+- [It Will Run Twice](queue/twice.md)
+- [The Worker](queue/worker.md)
+- [Every Day at Nine](queue/cron.md)
+- [Waking Up](queue/waking.md)
+- [Chaos](queue/chaos.md)
+
 ---
 
 [Glossary](appendix/glossary.md)

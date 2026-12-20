@@ -194,7 +194,7 @@ Go back to the four questions from [the big picture](../start/big-picture.md):
 4. **How would I know?** Logs, metrics, `readyz`, and `reconcile`.
 
 Say them out loud with an example for each. If you can do that, you can explain this project in an interview. These four aren't about ledgers. They'll be
-waiting for us in the job queue, where "what if it stops halfway" becomes the whole point.
+waiting for us in [the job queue](../queue/first-job.md), where "what if it stops halfway" becomes the whole point.
 
 ## Exercises
 

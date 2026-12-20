@@ -122,7 +122,7 @@ func ledgerStart(t *testing.T, money int) ledgerReal {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	env := append(os.Environ(), "DATABASE_URL="+testSchema(t), "ADDR=127.0.0.1:0")
+	env := append(os.Environ(), "DATABASE_URL="+testSchema(t)+"&pool_max_conns=10", "ADDR=127.0.0.1:0")
 	password := rand.Text()
 	for _, args := range [][]string{{"migrate"}, {"create-admin", "admin@example.com"}} {
 		cmd := exec.Command(program, args...)

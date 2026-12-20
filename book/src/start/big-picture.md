@@ -1,6 +1,6 @@
 # The Big Picture: Nine Systems, One Ledger
 
-Here is where we're going. Only the ledger API and its database exist today. Everything with a dashed border is the
+Here is where we're going. The ledger API and the job queue exist today. Everything with a dashed border is the
 rest of the journey.
 
 ```mermaid
@@ -8,7 +8,8 @@ flowchart LR
     C["client"] -.-> G["gateway (3)"]
     G -.-> A["ledger API (1)"]
     A --- P[("Postgres")]
-    Q["job queue (2)"] -. "scheduled transfers" .-> A
+    Q["job queue (2)"] -- "scheduled transfers" --> A
+    Q --- P
     G -. "rate-limit counters" .-> K["cache (4)"]
     A -. "events" .-> B["broker (5)"]
     B -.-> W["webhooks (7)"]
@@ -16,7 +17,7 @@ flowchart LR
     R["registry (9)"] -. "where is everyone?" .-> G
     D["RAG platform (6)"] -. "ingestion jobs" .-> Q
     classDef plan stroke-dasharray: 5 5
-    class G,Q,K,B,W,N,R,D plan
+    class G,K,B,W,N,R,D plan
 ```
 
 ## Why a ledger?
@@ -32,7 +33,7 @@ It's play money. We never talk to a bank. But the techniques are the ones real p
 
 ## Two threads to watch
 
-**One transfer, many systems.** A transfer made through the API in Part I will later be scheduled by the queue,
+**One transfer, many systems.** A transfer made through the API in Part I is scheduled by the queue in Part II. Later it will be
 announced by the broker, delivered to a customer by the webhooks, and counted by the analytics.
 
 **Who's in charge?** In Part I, Postgres is the single source of truth, and that makes everything easier. Then the
@@ -48,4 +49,4 @@ You'll see the same four questions in every part. Try them on anything you build
 3. **What if it stops halfway?** Programs crash between any two lines.
 4. **How would I know?** If it broke at 3 a.m., what would tell me?
 
-Part I answers all four for one API. Let's [send it a request](../api/first-request.md).
+Part I answers all four for one API, and Part II for work that happens later. Let's [send it a request](../api/first-request.md).

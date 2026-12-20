@@ -74,7 +74,8 @@ func TestChaos(t *testing.T) {
 	var victims []*victim
 	for range 2 {
 		addr := freeAddr(t)
-		env := append(os.Environ(), "DATABASE_URL="+url, "ADDR="+addr, "QUEUE_URL=http://"+addr, "LEASE=2s",
+		env := append(os.Environ(), "DATABASE_URL="+url+"&pool_max_conns=10", // Postgres allows 100 in all
+			"ADDR="+addr, "QUEUE_URL=http://"+addr, "LEASE=2s",
 			"PRODUCER_TOKEN="+testProducer, "WORKER_TOKEN="+testWorker, "LEDGER_URL="+ledger.url, "LEDGER_KEY="+ledger.key)
 		for _, command := range []string{"serve", "work", "work"} {
 			victims = append(victims, &victim{program: program, args: []string{command}, env: env})

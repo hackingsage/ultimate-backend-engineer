@@ -73,4 +73,6 @@ curl.exe http://127.0.0.1:8081/healthz
 {"status":"ok"}
 ```
 
-It's alive. Before we send it something interesting, let's look at [the big picture](big-picture.md).
+It's alive. (Part II has its own folder, `queue/`, with its own databases. Its [first chapter](../queue/first-job.md) sets them up.)
+
+Before we send it something interesting, let's look at [the big picture](big-picture.md).

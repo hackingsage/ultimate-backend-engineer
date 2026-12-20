@@ -71,3 +71,35 @@ pays again.
 **Why.** A skipped test looks like a passing one.
 
 **What we gave up.** `go test ./...` doesn't work in a fresh copy until Postgres is set up.
+
+## 9. The queue is a service, not a library
+
+**Decision.** Workers get their jobs over HTTP. Only the queue service talks to Postgres.
+
+**Why.** A worker can be written in any language, and needs no database password.
+
+**What we gave up.** Speed: each job costs extra trips over the network. And there's one more program to run.
+
+## 10. Jobs in Postgres, claimed with `skip locked`
+
+**Decision.** One table for all queues, in an ordinary database.
+
+**Why.** Everything we learned in Part I about transactions and constraints still holds. "Added" means saved.
+
+**What we gave up.** The throughput of a system built only for this. [Chaos](../queue/chaos.md) has the numbers.
+
+## 11. At least once, and the job's id as the ledger's key
+
+**Decision.** A job can run twice. Handlers must be safe to repeat, and the ledger makes transfers so.
+
+**Why.** "Exactly once" across two systems can't be promised. Losing a payment is worse than trying twice.
+
+**What we gave up.** Simplicity for handlers whose other side offers no keys.
+
+## 12. No leader among the copies
+
+**Decision.** Every copy of the service runs every background loop. Row locks keep them apart.
+
+**Why.** Choosing a leader safely is a hard problem of its own, and here we don't need one.
+
+**What we gave up.** Some idle queries: each copy looks every second.

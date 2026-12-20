@@ -29,3 +29,14 @@ Terms in the order you'll usually meet them. The chapter that explains each one 
 | **Liveness / readiness** | "The program runs" / "send it work". [Running it](../api/operations.md) |
 | **Percentile** | p99 = 50 ms: 99% of requests took at most 50 ms. [Testing](../api/testing.md) |
 | **Closed loop** | A load test whose clients wait for each answer before asking again. [Testing](../api/testing.md) |
+| **Producer / worker** | Adds jobs / does them. [First job](../queue/first-job.md) |
+| **`skip locked`** | Take the rows that nobody else has locked, instead of waiting. [Claiming](../queue/claiming.md) |
+| **Partial index** | An index that contains only the rows matching a condition. [Claiming](../queue/claiming.md) |
+| **Lease** | A lock that ends by itself unless it's renewed. [Leases](../queue/leases.md) |
+| **Poison job** | One that crashes every worker that takes it. [Leases](../queue/leases.md) |
+| **Exponential backoff** | Waiting twice as long after each failure. [Retries](../queue/retries.md) |
+| **Jitter** | Chance added to a wait, so that not everybody comes back at once. [Retries](../queue/retries.md) |
+| **Dead job** | One that has used up its attempts and waits for a person. [Retries](../queue/retries.md) |
+| **At least once** | It happens, perhaps more than once. The opposite mistake is "at most once". [It will run twice](../queue/twice.md) |
+| **Cron expression** | Five fields that describe repeating times. [Every day at nine](../queue/cron.md) |
+| **Long polling** | A request that the server answers only when there's news, or when time is up. [Waking up](../queue/waking.md) |

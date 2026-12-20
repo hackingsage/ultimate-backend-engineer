@@ -1,0 +1,21 @@
+# 2026-12-20, Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, Go 1.27.4, PostgreSQL 18.7 with default settings
+# queue service, database and bench on the same laptop, jobs that do nothing, in the order they ran
+# 'notify off' is the same service with waking by notification removed, so it only looks once a second
+throughput  workers=1   batch=1      1190 jobs/s done   (added by 32 clients: 3596 jobs/s)
+throughput  workers=8   batch=1      5899 jobs/s done   (added by 32 clients: 5643 jobs/s)
+throughput  workers=32  batch=1      7597 jobs/s done   (added by 32 clients: 5790 jobs/s)
+throughput  workers=8   batch=10    10424 jobs/s done   (added by 32 clients: 5852 jobs/s)
+throughput  workers=1   batch=1      1214 jobs/s done   (added by 32 clients: 5830 jobs/s)
+throughput  workers=8   batch=1      5905 jobs/s done   (added by 32 clients: 5832 jobs/s)
+throughput  workers=32  batch=1      7588 jobs/s done   (added by 32 clients: 5807 jobs/s)
+throughput  workers=8   batch=10    10791 jobs/s done   (added by 32 clients: 5877 jobs/s)
+throughput  workers=1   batch=1      1212 jobs/s done   (added by 32 clients: 5704 jobs/s)
+throughput  workers=8   batch=1      5655 jobs/s done   (added by 32 clients: 5805 jobs/s)
+throughput  workers=32  batch=1      7121 jobs/s done   (added by 32 clients: 5629 jobs/s)
+throughput  workers=8   batch=10    10042 jobs/s done   (added by 32 clients: 5558 jobs/s)
+notify on   latency     workers=8   batch=1   p50     1.7 ms   p95     2.3 ms   p99     2.8 ms   (from adding a job until a worker has it)
+notify off  latency     workers=8   batch=1   p50   273.1 ms   p95   711.9 ms   p99   756.5 ms   (from adding a job until a worker has it)
+notify on   latency     workers=8   batch=1   p50     1.7 ms   p95     2.6 ms   p99     4.2 ms   (from adding a job until a worker has it)
+notify off  latency     workers=8   batch=1   p50   337.9 ms   p95   802.6 ms   p99   848.0 ms   (from adding a job until a worker has it)
+notify on   latency     workers=8   batch=1   p50     1.7 ms   p95     2.5 ms   p99     3.2 ms   (from adding a job until a worker has it)
+notify off  latency     workers=8   batch=1   p50   444.2 ms   p95   944.3 ms   p99   988.7 ms   (from adding a job until a worker has it)

@@ -34,3 +34,13 @@ wins.
 
 - Google, [*Site Reliability Engineering*](https://sre.google/books/): free online. Begin with "Monitoring Distributed Systems".
 - [Prometheus: histograms and summaries](https://prometheus.io/docs/practices/histograms/).
+
+## Queues and retries
+
+- The Postgres manual on [`SELECT … FOR UPDATE SKIP LOCKED`](https://www.postgresql.org/docs/current/sql-select.html) and
+  [`NOTIFY`](https://www.postgresql.org/docs/current/sql-notify.html).
+- Marc Brooker, [*Exponential Backoff And Jitter*](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/): with
+  simulations that show why chance helps.
+- Martin Kleppmann, [*How to do distributed locking*](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html): leases,
+  and why a token is needed.
+- [River](https://github.com/riverqueue/river), a job queue for Go and Postgres used in production. Compare its claiming query with ours.

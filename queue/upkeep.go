@@ -28,6 +28,8 @@ func (a *App) expireLeases(ctx context.Context) (n int, err error) {
 
 // ANCHOR_END: expire
 
+// ANCHOR: delete_old
+
 // ctid is where a row is stored. Our lock keeps the row there, and with it Postgres goes straight to the
 // batch. With "id in (...)" instead, it read the whole table for every batch.
 const deleteOldSQL = `delete from jobs where ctid = any(array(select ctid from jobs
@@ -44,6 +46,8 @@ func (a *App) deleteOld(ctx context.Context) (n int64, err error) {
 		}
 	}
 }
+
+// ANCHOR_END: delete_old
 
 // ANCHOR: upkeep
 // every runs task now and then again after each pause, until ctx ends. An error is logged and the next

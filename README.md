@@ -11,7 +11,7 @@ Nine backend systems, built for real and then connected, with a book that teache
 | | System | Folder | Language | What it teaches | Status |
 |---|---|---|---|---|---|
 | 1 | Ledger API | [`api/`](api/) | Go | HTTP, SQL, authentication, transactions, API design | **built** |
-| 2 | Job queue | `queue/` | Go | concurrency, workers, retries, reliability | planned |
+| 2 | Job queue | [`queue/`](queue/) | Go | concurrency, workers, retries, reliability | **built** |
 | 3 | API gateway | `gateway/` | Go | networking, proxies, load balancing, timeouts | planned |
 | 4 | Distributed cache | `cache/` | Go | caching, consistency, coordination | planned |
 | 5 | Message broker | `broker/` | Go | streaming, persistence, delivery guarantees | planned |
@@ -62,12 +62,39 @@ Accounts and play-money transfers, with double-entry bookkeeping.
 
 Not there yet, on purpose: a limit on login attempts and TLS come with the gateway (project 3). Don't put this on the internet before that.
 
+## Project 2: the job queue
+
+A service that keeps work for later and hands it to workers over HTTP. Its first customer is the ledger: scheduled transfers.
+
+| | |
+|---|---|
+| Crashed workers | jobs are leased for 30 seconds at a time; a silent worker loses its job to another one |
+| Failures | retries with growing, randomized waits; after the last one, the job waits for a person |
+| Paying once | a job can run twice, but its id is the ledger's idempotency key |
+| Chaos | a test kills servers and workers at random during 3,000 transfers; exactly 3,000 arrive, and the books balance |
+| Speed | 8 workers: median 5,899 empty jobs/s (three rounds: 5,655 to 5,905); a waiting worker has a new job after 1.7 ms. [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/queue/chaos.html) |
+
+```powershell
+cd queue
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -f dev-db.sql    # once: a login and two databases
+$env:DATABASE_URL = "postgres://queue_dev:queue_dev@127.0.0.1:5432/queue_dev"
+$env:PRODUCER_TOKEN = "dev-producer-token"; $env:WORKER_TOKEN = "dev-worker-token-1"
+go run . migrate
+go run . serve                                                              # http://127.0.0.1:8082
+```
+
+The book's chapter "Work That Can Wait, and a First Job" adds a worker and a first scheduled transfer.
+[`queue/openapi.yaml`](queue/openapi.yaml) describes every route.
+
 ## Tests
 
 ```powershell
 cd api
 $env:TEST_DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_test"
 go vet ./...; go test ./...          # add -race if you have a C compiler
+cd ../queue
+$env:TEST_DATABASE_URL = "postgres://queue_dev:queue_dev@127.0.0.1:5432/queue_test"
+go vet ./...; go test ./...          # about 20 seconds: one test kills programs at random
 cd ..; python book/check_links.py; mdbook build book
 ```
 

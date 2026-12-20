@@ -12,6 +12,7 @@ Nine backend systems that teach backend engineering, and a book (`book/`) that e
 
 ```
 cd api && go vet ./... && go test -race ./...     # needs TEST_DATABASE_URL, see README
+cd queue && go vet ./... && go test -race ./...   # needs its own TEST_DATABASE_URL, and builds ../api
 python book/check_links.py && mdbook build book
 ```
 
@@ -21,7 +22,10 @@ python book/check_links.py && mdbook build book
   change code inside one, read the chapter that includes it and correct the text around it.
 - **All money moves through `postTransfer`.** It locks both accounts in id order. Don't update a balance anywhere else.
 - **Answer only after the commit.** A response sent inside a transaction can promise something that gets undone.
-- **`races_test.go` is wrong on purpose.** The book teaches from it. Don't fix it.
+- **`races_test.go` is wrong on purpose**, in both projects. The book teaches from it. Don't fix it.
+- **A job can run twice.** Every handler in `queue/` must be safe to repeat. `ledger.transfer` sends the job's id as its
+  `Idempotency-Key`; never make that key depend on the attempt.
+- **The ledger keeps idempotency keys for 30 days, and a dead job can be rerun for 14.** Change one, and you must think about both.
 - **A new route** needs a line in `openapi.yaml` and a row in `TestAccessMatrix`. Both tests fail until it has them.
 - **Never edit a migration that has been committed.** Add a new file.
 - **Tests fail without a database.** Don't turn that into a skip.

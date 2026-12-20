@@ -41,6 +41,33 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  queue:
+    name: Job queue
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: queue_dev
+          POSTGRES_PASSWORD: queue_dev # only for this throwaway container
+          POSTGRES_DB: queue_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U queue_dev -d queue_test" --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://queue_dev:queue_dev@127.0.0.1:5432/queue_test
+    defaults:
+      run:
+        working-directory: queue
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: queue/go.mod
+          cache-dependency-path: "*/go.sum" # the tests build the ledger from ../api too
+      - run: go vet ./...
+      - run: go test -race ./...
+
   book:
     name: Book
     runs-on: ubuntu-latest

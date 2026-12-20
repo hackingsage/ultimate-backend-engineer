@@ -19,7 +19,7 @@ without it.
 | | System | Language | What it teaches | |
 |---|---|---|---|---|
 | 1 | **Ledger API** | Go | HTTP, SQL, authentication, transactions, API design | **in this book** |
-| 2 | Job queue | Go | concurrency, workers, retries, reliability | planned |
+| 2 | **Job queue** | Go | concurrency, workers, retries, reliability | **in this book** |
 | 3 | API gateway | Go | networking, proxies, load balancing, timeouts | planned |
 | 4 | Distributed cache | Go | caching, consistency, coordination | planned |
 | 5 | Message broker | Go | streaming, persistence, delivery guarantees | planned |
