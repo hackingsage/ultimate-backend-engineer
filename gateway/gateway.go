@@ -69,6 +69,11 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.log.Info("request", "request_id", id, "method", r.Method, "path", r.URL.Path, "status", rec.status, "tries", tries, "ms", took.Milliseconds())
 	}()
 
+	// Decide only on what the copy will see too. A client can make us remove any header by naming it in Connection, and
+	// a request whose Idempotency-Key gets lost on the way isn't safe to repeat.
+	r = r.Clone(r.Context())
+	cleanHeaders(r.Header)
+
 	rt, p := g.route(r)
 	if rt != nil {
 		name = rt.cfg.Prefix
@@ -94,6 +99,9 @@ func (g *gateway) route(r *http.Request) (*route, *problem) {
 	// repair it: whatever we understood, the copy might understand something different.
 	if clean := path.Clean(r.URL.Path); r.URL.Path != clean && r.URL.Path != clean+"/" {
 		return nil, fail(http.StatusBadRequest, "bad_path", "the path must not contain empty or dot segments")
+	}
+	if r.URL.RawPath != "" && r.URL.EscapedPath() != r.URL.RawPath { // Go would rewrite it, and turn %2F into a slash
+		return nil, fail(http.StatusBadRequest, "bad_path", "the path has characters that must be escaped")
 	}
 	for _, rt := range g.routes {
 		if strings.HasPrefix(r.URL.Path, rt.cfg.Prefix) {

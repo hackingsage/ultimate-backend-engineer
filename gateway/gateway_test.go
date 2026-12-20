@@ -357,3 +357,39 @@ func TestRequestIDReachesTheCopy(t *testing.T) {
 		}
 	}
 }
+
+// A client may name any header in Connection, and then we must not pass it on. If the retry rules still saw the
+// key, the gateway would repeat a request that reaches the ledger without one, and it would be paid twice.
+func TestKeyThatDoesNotArrive(t *testing.T) {
+	t.Parallel()
+	sick, other := newFakeCopy(t, breaksOff), newFakeCopy(t, breaksOff)
+	for range 20 {
+		r := httptest.NewRequest("POST", "/v1/transfers", strings.NewReader("{}"))
+		r.Header.Set("Idempotency-Key", "k")
+		r.Header.Set("Connection", "idempotency-key")
+		before := sick.received.Load() + other.received.Load()
+		newTestGateway(t, nil, sick.URL, other.URL).ServeHTTP(httptest.NewRecorder(), r)
+		if n := sick.received.Load() + other.received.Load() - before; n != 1 {
+			t.Fatalf("it was sent %d times", n)
+		}
+	}
+}
+
+func TestPathsThatWouldChange(t *testing.T) {
+	t.Parallel()
+	copy := newFakeCopy(t, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, r.RequestURI) })
+	front := httptest.NewServer(newTestGateway(t, nil, copy.URL))
+	defer front.Close()
+	for path, want := range map[string]int{"/v1/a%2Fb": 200, "/v1/a%2Fb|c": 400} {
+		conn, err := net.Dial("tcp", strings.TrimPrefix(front.URL, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", path)
+		answer, _ := io.ReadAll(conn)
+		conn.Close()
+		if !strings.HasPrefix(string(answer), fmt.Sprintf("HTTP/1.1 %d ", want)) || want == 200 && !strings.HasSuffix(string(answer), path) {
+			t.Errorf("%s: %s", path, answer)
+		}
+	}
+}
