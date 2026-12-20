@@ -84,7 +84,8 @@ func serve(ctx context.Context, c config, log *slog.Logger) error {
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	defer stop()
-	checker := &http.Client{Transport: newForwarder(connectTimeout).transport}
+	checker := &http.Client{Transport: newForwarder(connectTimeout).transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }} // a redirect isn't "ready"
 	for _, rt := range g.routes {
 		wg.Go(func() { rt.pool.watch(background, checker, time.Second, 500*time.Millisecond, "/readyz", log) })
 	}
