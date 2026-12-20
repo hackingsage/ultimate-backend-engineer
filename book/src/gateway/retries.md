@@ -100,6 +100,7 @@ Think of it as a savings account. Each request pays in a tenth of a coin, and a 
 > $api = "http://127.0.0.1:8000/v1"; $failed = 0
 > 1..300 | ForEach-Object {
 >     if ($_ -eq 100) { Stop-Process -Id (Get-NetTCPConnection -LocalPort 8084 -State Listen).OwningProcess }
+>     Start-Sleep -Milliseconds 25 # or our own limit, 50 per second for each token, would say 429
 >     try { Invoke-RestMethod "$api/accounts" -Headers @{ Authorization = "Bearer $token" } | Out-Null } catch { $failed++ }
 > }
 > "failed: $failed"

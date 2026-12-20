@@ -106,7 +106,8 @@ This limit can be turned against you. Anybody who knows your email can fail ten 
 > }
 > ```
 >
-> Ten times 401, and then 429. Who said the 429, the gateway or the ledger? How can you find out?
+> About ten times 401, and then 429. (A few less, if you've just registered or logged in: those count too.) Who said the 429, the gateway or the ledger? How can
+> you find out?
 
 ## Exercises
 

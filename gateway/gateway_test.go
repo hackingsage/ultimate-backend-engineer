@@ -366,9 +366,14 @@ func TestKeyThatDoesNotArrive(t *testing.T) {
 	for range 20 {
 		r := httptest.NewRequest("POST", "/v1/transfers", strings.NewReader("{}"))
 		r.Header.Set("Idempotency-Key", "k")
-		r.Header.Set("Connection", "idempotency-key")
+		r.Header.Set("Connection", "idempotency-key, x-request-id")
+		r.Header.Set("X-Request-ID", "my-id")
 		before := sick.received.Load() + other.received.Load()
-		newTestGateway(t, nil, sick.URL, other.URL).ServeHTTP(httptest.NewRecorder(), r)
+		w := httptest.NewRecorder()
+		newTestGateway(t, nil, sick.URL, other.URL).ServeHTTP(w, r)
+		if w.Header().Get("X-Request-ID") == "my-id" {
+			t.Error("the gateway used a header that it must remove")
+		}
 		if n := sick.received.Load() + other.received.Load() - before; n != 1 {
 			t.Fatalf("it was sent %d times", n)
 		}

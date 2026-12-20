@@ -56,6 +56,11 @@ var goodRequestID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
+	// Decide only on what the copy will see too. A client can make us remove any header by naming it in Connection, and
+	// a request whose Idempotency-Key gets lost on the way isn't safe to repeat.
+	r = r.Clone(r.Context())
+	cleanHeaders(r.Header)
+
 	id := r.Header.Get("X-Request-ID")
 	if !goodRequestID.MatchString(id) {
 		id = rand.Text()
@@ -68,11 +73,6 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.metrics.observe(name, r.Method, rec.status, took)
 		g.log.Info("request", "request_id", id, "method", r.Method, "path", r.URL.Path, "status", rec.status, "tries", tries, "ms", took.Milliseconds())
 	}()
-
-	// Decide only on what the copy will see too. A client can make us remove any header by naming it in Connection, and
-	// a request whose Idempotency-Key gets lost on the way isn't safe to repeat.
-	r = r.Clone(r.Context())
-	cleanHeaders(r.Header)
 
 	rt, p := g.route(r)
 	if rt != nil {
