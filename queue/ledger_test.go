@@ -107,12 +107,14 @@ func TestLedgerCleanup(t *testing.T) {
 	}
 }
 
-// ledgerReal is the ledger from ../api, running, with one user who has 100 in one account and 0 in another.
+// ledgerReal is the ledger from ../api, running, with one user who has some money in one account and 0 in another.
 type ledgerReal struct {
 	url, key, from, to string
+	program            string
+	env                []string
 }
 
-func ledgerStart(t *testing.T) ledgerReal {
+func ledgerStart(t *testing.T, money int) ledgerReal {
 	t.Helper()
 	program := filepath.Join(t.TempDir(), "api.exe")
 	build := exec.Command("go", "build", "-o", program, ".")
@@ -146,7 +148,7 @@ func ledgerStart(t *testing.T) ledgerReal {
 	}
 	go io.Copy(io.Discard, lines)
 
-	l := ledgerReal{url: "http://" + decodeObj(t, first)["addr"].(string)}
+	l := ledgerReal{url: "http://" + decodeObj(t, first)["addr"].(string), program: program, env: env}
 	login := func(email string) string {
 		return l.want(t, "POST", "/v1/sessions", "", obj{"email": email, "password": password})["token"].(string)
 	}
@@ -155,7 +157,7 @@ func ledgerStart(t *testing.T) ledgerReal {
 	l.key = l.want(t, "POST", "/v1/api-keys", session, obj{"name": "worker", "scope": "write"})["key"].(string)
 	l.from = l.want(t, "POST", "/v1/accounts", l.key, obj{"name": "from", "currency": "INR"})["id"].(string)
 	l.to = l.want(t, "POST", "/v1/accounts", l.key, obj{"name": "to", "currency": "INR"})["id"].(string)
-	l.want(t, "POST", "/v1/deposits", login("admin@example.com"), obj{"to_account": l.from, "amount": 100, "currency": "INR"})
+	l.want(t, "POST", "/v1/deposits", login("admin@example.com"), obj{"to_account": l.from, "amount": money, "currency": "INR"})
 	return l
 }
 
@@ -182,9 +184,19 @@ func (l ledgerReal) received(t *testing.T) any {
 	return l.want(t, "GET", "/v1/accounts/"+l.to, l.key, nil)["balance"]
 }
 
-func (l ledgerReal) pay30() json.RawMessage {
-	raw, _ := json.Marshal(obj{"from_account": l.from, "to_account": l.to, "amount": 30, "currency": "INR"})
+// pay is the payload of a job that moves this much.
+func (l ledgerReal) pay(amount int) json.RawMessage {
+	raw, _ := json.Marshal(obj{"from_account": l.from, "to_account": l.to, "amount": amount, "currency": "INR"})
 	return raw
+}
+
+func (l ledgerReal) reconcile(t *testing.T) {
+	t.Helper()
+	cmd := exec.Command(l.program, "reconcile")
+	cmd.Env = l.env
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("the ledger's books: %v\n%s", err, out)
+	}
 }
 
 // ANCHOR: pays_once
@@ -192,10 +204,10 @@ func (l ledgerReal) pay30() json.RawMessage {
 // The worker died after the money moved, but before it could say so. The queue gives the job out again.
 func TestTransferTwicePaysOnce(t *testing.T) {
 	t.Parallel()
-	ledger := ledgerStart(t)
+	ledger := ledgerStart(t, 100)
 	transfer := ledgerHandlers(ledger.url, ledger.key, "")["ledger.transfer"]
 	for attempt := 1; attempt <= 2; attempt++ {
-		if err := transfer(t.Context(), leasedJob{ID: "job-1", Payload: ledger.pay30(), Attempt: attempt}); err != nil {
+		if err := transfer(t.Context(), leasedJob{ID: "job-1", Payload: ledger.pay(30), Attempt: attempt}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -212,10 +224,10 @@ func TestTransferTwicePaysOnce(t *testing.T) {
 // the ledger can't know that it has seen this job before.
 func TestWithoutKeyPaysTwice(t *testing.T) {
 	t.Parallel()
-	ledger := ledgerStart(t)
+	ledger := ledgerStart(t, 100)
 	transfer := ledgerHandlers(ledger.url, ledger.key, "")["ledger.transfer"]
 	for attempt := 1; attempt <= 2; attempt++ {
-		if err := transfer(t.Context(), leasedJob{ID: rand.Text(), Payload: ledger.pay30(), Attempt: attempt}); err != nil {
+		if err := transfer(t.Context(), leasedJob{ID: rand.Text(), Payload: ledger.pay(30), Attempt: attempt}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -228,7 +240,7 @@ func TestWithoutKeyPaysTwice(t *testing.T) {
 
 func TestBadTransferPayload(t *testing.T) {
 	t.Parallel()
-	ledger := ledgerStart(t)
+	ledger := ledgerStart(t, 100)
 	transfer := ledgerHandlers(ledger.url, ledger.key, "")["ledger.transfer"]
 	err := transfer(t.Context(), leasedJob{ID: "job-1", Payload: json.RawMessage(`{"amuont": 30}`)})
 	var p *problem
@@ -236,3 +248,22 @@ func TestBadTransferPayload(t *testing.T) {
 		t.Errorf("got %v, want the ledger's 400, for good", err)
 	}
 }
+
+// ANCHOR: key_outlives_job
+
+// If the ledger forgot a key while its job could still run, the job would pay twice.
+func TestKeyOutlivesJob(t *testing.T) {
+	source, err := os.ReadFile("../api/cleanup.go")
+	if err != nil || !strings.Contains(string(source), "days < 30") {
+		t.Fatalf("the ledger should refuse to forget keys younger than 30 days: %v", err)
+	}
+	latest := rerunDays * 24 * time.Hour // the last moment at which a dead job can be run again
+	for attempt := 1; attempt <= 25; attempt++ {
+		latest += backoff(attempt, 1) + time.Minute // the longest wait, and generous time for the attempt itself
+	}
+	if latest > 20*24*time.Hour {
+		t.Errorf("a job can run for %v after its first attempt, too close to 30 days", latest)
+	}
+}
+
+// ANCHOR_END: key_outlives_job
