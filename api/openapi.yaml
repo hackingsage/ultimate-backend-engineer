@@ -1,0 +1,341 @@
+openapi: 3.1.0
+info:
+  title: Ledger API
+  version: "1.0"
+  description: >
+    Accounts and play-money transfers. Amounts are whole numbers of the smallest unit (paise, cents).
+    Every error is a problem document (RFC 9457); programs should look at its `code`. Any route can
+    also answer 500 or 503.
+servers:
+  - url: http://127.0.0.1:8081
+security:
+  - token: []
+paths:
+  /v1/users:
+    post:
+      summary: Register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "409": { $ref: '#/components/responses/E409' }
+        "413": { $ref: '#/components/responses/E413' }
+        "422": { $ref: '#/components/responses/E422' }
+  /v1/sessions:
+    post:
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "413": { $ref: '#/components/responses/E413' }
+  /v1/sessions/current:
+    delete:
+      summary: Log out
+      responses:
+        "204": { description: Done }
+        "401": { $ref: '#/components/responses/E401' }
+        "403": { $ref: '#/components/responses/E403' }
+  /v1/api-keys:
+    post:
+      summary: Create an API key. The key is shown only in this response
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewAPIKey' }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedAPIKey' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "403": { $ref: '#/components/responses/E403' }
+        "413": { $ref: '#/components/responses/E413' }
+        "422": { $ref: '#/components/responses/E422' }
+    get:
+      summary: List your active API keys
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/APIKeyList' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "403": { $ref: '#/components/responses/E403' }
+  /v1/api-keys/{id}:
+    delete:
+      summary: Revoke an API key
+      parameters:
+        - { $ref: '#/components/parameters/ID' }
+      responses:
+        "204": { description: Done }
+        "401": { $ref: '#/components/responses/E401' }
+        "403": { $ref: '#/components/responses/E403' }
+        "404": { $ref: '#/components/responses/E404' }
+  /v1/accounts:
+    post:
+      summary: Open an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewAccount' }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "403": { $ref: '#/components/responses/E403' }
+        "413": { $ref: '#/components/responses/E413' }
+        "422": { $ref: '#/components/responses/E422' }
+    get:
+      summary: List your accounts
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AccountList' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+  /v1/accounts/{id}:
+    get:
+      summary: View an account
+      parameters:
+        - { $ref: '#/components/parameters/ID' }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+  /v1/accounts/{id}/entries:
+    get:
+      summary: Account history, newest first
+      parameters:
+        - { $ref: '#/components/parameters/ID' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: cursor, in: query, description: next_cursor from the previous page, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EntryPage' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+  /v1/transfers:
+    post:
+      summary: Move money. Safe to retry with the same Idempotency-Key
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewTransfer' }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Transfer' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "403": { $ref: '#/components/responses/E403' }
+        "404": { $ref: '#/components/responses/E404' }
+        "413": { $ref: '#/components/responses/E413' }
+        "422": { $ref: '#/components/responses/E422' }
+  /v1/transfers/{id}:
+    get:
+      summary: View a transfer you made, sent or received
+      parameters:
+        - { $ref: '#/components/parameters/ID' }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Transfer' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+  /v1/deposits:
+    post:
+      summary: Put play money into an account. Admins only
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewDeposit' }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Transfer' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "403": { $ref: '#/components/responses/E403' }
+        "404": { $ref: '#/components/responses/E404' }
+        "413": { $ref: '#/components/responses/E413' }
+        "422": { $ref: '#/components/responses/E422' }
+  /healthz:
+    get:
+      summary: Is the program running?
+      security: []
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+  /readyz:
+    get:
+      summary: Can it serve requests now?
+      security: []
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+        "503": { $ref: '#/components/responses/E503' }
+  /metrics:
+    get:
+      summary: Metrics in the Prometheus text format
+      security: []
+      responses:
+        "200": { description: OK, content: { text/plain: { schema: { type: string } } } }
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: >
+        A session token (ses_...) or an API key (key_...). A read key can't change anything, and no
+        API key can log out or manage API keys.
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Choose a new one for each intended payment, and send the same one when you retry it.
+      schema: { type: string, minLength: 1, maxLength: 255 }
+  responses:
+    E400: { description: Malformed request, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E401: { description: "Missing, wrong or expired token", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E403: { description: Not allowed, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E404: { description: "Doesn't exist, or isn't yours", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E409: { description: Already exists, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E413: { description: Body over 64 KiB, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E422: { description: "Understood, but refused", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E503: { description: Temporarily unavailable, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  schemas:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+    User:
+      type: object
+      required: [id, email, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        created_at: { type: string, format: date-time }
+    Session:
+      type: object
+      required: [token, expires_at]
+      properties:
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
+    NewAPIKey:
+      type: object
+      required: [name, scope]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        scope: { type: string, enum: [read, write] }
+    APIKey:
+      type: object
+      required: [id, name, scope, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        scope: { type: string, enum: [read, write] }
+        created_at: { type: string, format: date-time }
+    CreatedAPIKey:
+      type: object
+      required: [id, name, scope, created_at, key]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        scope: { type: string, enum: [read, write] }
+        created_at: { type: string, format: date-time }
+        key: { type: string }
+    APIKeyList:
+      type: object
+      required: [api_keys]
+      properties:
+        api_keys: { type: array, items: { $ref: '#/components/schemas/APIKey' } }
+    NewAccount:
+      type: object
+      required: [name, currency]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        currency: { type: string, enum: [INR, USD, EUR] }
+    Account:
+      type: object
+      required: [id, name, currency, balance, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        currency: { type: string, enum: [INR, USD, EUR] }
+        balance: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+    AccountList:
+      type: object
+      required: [accounts]
+      properties:
+        accounts: { type: array, items: { $ref: '#/components/schemas/Account' } }
+    Entry:
+      type: object
+      required: [id, transfer_id, amount, balance_after, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        transfer_id: { type: string, format: uuid }
+        amount: { type: integer, format: int64 }
+        balance_after: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+    EntryPage:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/Entry' } }
+        next_cursor: { type: string, description: Missing on the last page }
+    NewTransfer:
+      type: object
+      required: [from_account, to_account, amount, currency]
+      properties:
+        from_account: { type: string, format: uuid }
+        to_account: { type: string, format: uuid }
+        amount: { type: integer, format: int64, minimum: 1, maximum: 1000000000000 }
+        currency: { type: string, enum: [INR, USD, EUR] }
+        memo: { type: string, maxLength: 200 }
+    NewDeposit:
+      type: object
+      required: [to_account, amount, currency]
+      properties:
+        to_account: { type: string, format: uuid }
+        amount: { type: integer, format: int64, minimum: 1, maximum: 1000000000000 }
+        currency: { type: string, enum: [INR, USD, EUR] }
+        memo: { type: string, maxLength: 200 }
+    Transfer:
+      type: object
+      required: [id, kind, from_account, to_account, amount, currency, memo, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [transfer, deposit] }
+        from_account: { type: string, format: uuid }
+        to_account: { type: string, format: uuid }
+        amount: { type: integer, format: int64 }
+        currency: { type: string, enum: [INR, USD, EUR] }
+        memo: { type: string }
+        created_at: { type: string, format: date-time }
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, const: ok }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: Stable. Use this one in programs }
+        detail: { type: string, description: For people. May change }
+        request_id: { type: string }
