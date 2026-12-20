@@ -157,3 +157,48 @@ func code(raw []byte) string {
 	json.Unmarshal(raw, &p)
 	return p.Code
 }
+
+// admin is a user who may make deposits.
+func (a *testApp) admin(t *testing.T) (token string) {
+	t.Helper()
+	id, token := a.user(t)
+	if _, err := a.pool.Exec(context.Background(), "update users set is_admin = true where id = $1", id); err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+func (a *testApp) deposit(t *testing.T, adminToken, account string, amount int64) {
+	t.Helper()
+	body := obj{"to_account": account, "amount": amount, "currency": "INR"}
+	if status, raw := a.send(context.Background(), "POST", "/v1/deposits", adminToken, rand.Text(), body); status != 201 {
+		t.Fatalf("deposit: %d %s", status, raw)
+	}
+}
+
+func (a *testApp) transfer(token, key, from, to string, amount int64) (int, []byte) {
+	return a.send(context.Background(), "POST", "/v1/transfers", token, key,
+		obj{"from_account": from, "to_account": to, "amount": amount, "currency": "INR"})
+}
+
+// number runs a query that returns one number.
+func (a *testApp) number(t *testing.T, sql string, args ...any) (n int64) {
+	t.Helper()
+	if err := a.pool.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func (a *testApp) balance(t *testing.T, account string) int64 {
+	t.Helper()
+	return a.number(t, "select balance from accounts where id = $1", account)
+}
+
+func decodeObj(t *testing.T, raw []byte) (o obj) {
+	t.Helper()
+	if err := json.Unmarshal(raw, &o); err != nil {
+		t.Fatalf("%v: %s", err, raw)
+	}
+	return o
+}

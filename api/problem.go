@@ -41,6 +41,8 @@ func toProblem(err error) *problem {
 	case errors.As(err, &p):
 		copied := *p
 		return &copied
+	case errors.Is(err, context.Canceled):
+		err = fail(499, "client_closed_request", "") // nobody is listening; the number is nginx's, for the log
 	case errors.Is(err, context.DeadlineExceeded):
 		err = fail(http.StatusServiceUnavailable, "timeout", "the request took too long")
 	case databaseDown(err):

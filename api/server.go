@@ -46,6 +46,9 @@ func (a *App) routeTable() []route {
 		{"POST", "/v1/accounts", a.auth(needWrite, a.createAccount)},
 		{"GET", "/v1/accounts", a.auth(needRead, a.listAccounts)},
 		{"GET", "/v1/accounts/{id}", a.auth(needRead, a.getAccount)},
+		{"POST", "/v1/transfers", a.auth(needWrite, a.createTransfer)},
+		{"GET", "/v1/transfers/{id}", a.auth(needRead, a.getTransfer)},
+		{"POST", "/v1/deposits", a.auth(needAdmin, a.createDeposit)},
 		{"GET", "/healthz", a.healthz},
 	}
 }

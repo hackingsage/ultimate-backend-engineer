@@ -14,6 +14,10 @@ import (
 
 var currencies = []string{"INR", "USD", "EUR"} // the accounts table lists them too
 
+var errCurrency = fail(http.StatusUnprocessableEntity, "invalid_currency", "currency must be one of "+strings.Join(currencies, ", "))
+
+func validCurrency(c string) bool { return slices.Contains(currencies, c) }
+
 type account struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
@@ -55,8 +59,8 @@ func (a *App) createAccount(w http.ResponseWriter, r *http.Request, p principal)
 	if err := checkName(req.Name); err != nil {
 		return err
 	}
-	if !slices.Contains(currencies, req.Currency) {
-		return fail(http.StatusUnprocessableEntity, "invalid_currency", "currency must be one of "+strings.Join(currencies, ", "))
+	if !validCurrency(req.Currency) {
+		return errCurrency
 	}
 	acc := account{Name: req.Name, Currency: req.Currency}
 	err := a.pool.QueryRow(r.Context(), "insert into accounts (user_id, name, currency) values ($1, $2, $3) returning id, created_at",
