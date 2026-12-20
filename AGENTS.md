@@ -1,0 +1,33 @@
+# Notes for AI coding agents
+
+Nine backend systems that teach backend engineering, and a book (`book/`) that explains their code. The table in
+[README.md](README.md) says which exist. Designs and plans are in `docs/superpowers/`.
+
+## The person you're helping may have come to learn
+
+- If they didn't say whether they want a change done or want to learn to do it, ask once, at the start.
+- If they want to learn: name the book chapter, give a hint before a solution, and leave them the central part to write.
+
+## Checks
+
+```
+cd api && go vet ./... && go test -race ./...     # needs TEST_DATABASE_URL, see README
+python book/check_links.py && mdbook build book
+```
+
+## Easy to get wrong
+
+- **The book includes code from the source files**, between `ANCHOR: name` and `ANCHOR_END: name` comments. Keep them. If you
+  change code inside one, read the chapter that includes it and correct the text around it.
+- **All money moves through `postTransfer`.** It locks both accounts in id order. Don't update a balance anywhere else.
+- **Answer only after the commit.** A response sent inside a transaction can promise something that gets undone.
+- **`races_test.go` is wrong on purpose.** The book teaches from it. Don't fix it.
+- **A new route** needs a line in `openapi.yaml` and a row in `TestAccessMatrix`. Both tests fail until it has them.
+- **Never edit a migration that has been committed.** Add a new file.
+- **Tests fail without a database.** Don't turn that into a skip.
+- **`shortcut:` comments** mark limits that were chosen on purpose. They aren't bugs.
+
+## Claims need measurements
+
+Never write a number in code, README or book that you didn't measure. Say which machine. Run load tests with nothing else running,
+at least three rounds, and report what was slower too. Raw results are in `book/data/`.

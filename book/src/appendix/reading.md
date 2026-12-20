@@ -1,0 +1,36 @@
+# Reading List
+
+Primary sources first: standards, official documentation and real source code. When a blog post disagrees with the source, the source
+wins.
+
+## HTTP and API design
+
+- [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110), *HTTP Semantics*: what the methods and status codes mean.
+- [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457), *Problem Details for HTTP APIs*: our error format.
+- [The OpenAPI Specification](https://spec.openapis.org/oas/latest.html).
+- [`net/http`](https://pkg.go.dev/net/http): read the documentation of `Server` and `ServeMux` once from start to end.
+
+## Postgres
+
+- The manual's chapters on [concurrency control](https://www.postgresql.org/docs/current/mvcc.html),
+  [indexes](https://www.postgresql.org/docs/current/indexes.html) and
+  [using `EXPLAIN`](https://www.postgresql.org/docs/current/using-explain.html). It's one of the best manuals there is.
+- Markus Winand, [*Use The Index, Luke*](https://use-the-index-luke.com/): indexes explained for developers, including paging.
+- [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562), *Universally Unique IDentifiers*: version 7 is in section 5.7.
+
+## Data and distributed systems
+
+- Martin Kleppmann, *Designing Data-Intensive Applications*. If you read one book next to this one, take this. Its chapter on
+  transactions goes deeper than ours, and the later ones prepare you for the cache, the broker and the registry.
+
+## Security
+
+- [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html): where our
+  Argon2id settings come from.
+- [OWASP API Security Top 10](https://owasp.org/API-Security/): number one is the check that gets forgotten.
+- [RFC 9106](https://www.rfc-editor.org/rfc/rfc9106), *Argon2*.
+
+## Operations
+
+- Google, [*Site Reliability Engineering*](https://sre.google/books/): free online. Begin with "Monitoring Distributed Systems".
+- [Prometheus: histograms and summaries](https://prometheus.io/docs/practices/histograms/).

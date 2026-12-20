@@ -1,0 +1,52 @@
+# Every push and pull request: test the programs against a real Postgres, and build the book.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency: # a new push to the same branch cancels the run it makes obsolete
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: Ledger API
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: api_dev
+          POSTGRES_PASSWORD: api_dev # only for this throwaway container
+          POSTGRES_DB: api_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U api_dev -d api_test" --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://api_dev:api_dev@127.0.0.1:5432/api_test
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  book:
+    name: Book
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cargo-bins/cargo-binstall@main
+      - run: cargo binstall --no-confirm mdbook@0.5.4 mdbook-mermaid@0.17.1
+      - run: python book/check_links.py
+      - run: mdbook build book

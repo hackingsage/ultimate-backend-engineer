@@ -1,0 +1,31 @@
+# Glossary
+
+Terms in the order you'll usually meet them. The chapter that explains each one is linked.
+
+| Term | Meaning |
+|---|---|
+| **Ledger** | A record of who holds how much, and of every movement. [Big picture](../start/big-picture.md) |
+| **Middleware** | A function that wraps a handler and adds something to every request. [HTTP](../api/http.md) |
+| **Problem details** | The standard JSON format for API errors, RFC 9457. [HTTP](../api/http.md) |
+| **Request id** | A name for one request, shared by the client's answer and our log. [HTTP](../api/http.md) |
+| **Double entry** | Writing every movement twice, so that the amounts add up to zero. [Tables](../api/schema.md) |
+| **Constraint** | A rule that the database itself enforces, whoever is writing. [Tables](../api/schema.md) |
+| **Migration** | A numbered change to the tables, applied once to every copy of the database. [Tables](../api/schema.md) |
+| **Transaction** | A group of statements that all happen or all don't. [Transactions](../api/transactions.md) |
+| **Isolation level** | How much a transaction notices of others running at the same time. [Transactions](../api/transactions.md) |
+| **Lost update** | Two writers read the same old value, and the second overwrites the first. [Transactions](../api/transactions.md) |
+| **Row lock** | `for update`: others who want to change or lock this row must wait. [Transactions](../api/transactions.md) |
+| **Deadlock** | A circle of transactions, each waiting for the next. [Transactions](../api/transactions.md) |
+| **Invariant** | A fact that must be true at every moment, whatever the timing. [Transactions](../api/transactions.md) |
+| **Idempotent** | Doing it twice has the same effect as doing it once. [Retries](../api/idempotency.md) |
+| **Salt** | Random bytes that make equal passwords hash differently. [Who are you?](../api/auth.md) |
+| **Argon2id** | A password hash that is slow and needs memory, on purpose. [Who are you?](../api/auth.md) |
+| **Scope** | What a token may do: ours are `read` and `write`. [Who are you?](../api/auth.md) |
+| **Broken object-level authorization** | Checking who you are, but not whether the thing you asked for is yours. [Who are you?](../api/auth.md) |
+| **Cursor** | A bookmark into a list, used instead of "skip the first 100". [API design](../api/api-design.md) |
+| **Index** | A sorted copy of some columns, pointing to the rows. [Indexes](../api/indexes.md) |
+| **Query plan** | How the database intends to run a query; `explain` shows it. [Indexes](../api/indexes.md) |
+| **Histogram** | Counts per range, from which percentiles can be worked out. [Running it](../api/operations.md) |
+| **Liveness / readiness** | "The program runs" / "send it work". [Running it](../api/operations.md) |
+| **Percentile** | p99 = 50 ms: 99% of requests took at most 50 ms. [Testing](../api/testing.md) |
+| **Closed loop** | A load test whose clients wait for each answer before asking again. [Testing](../api/testing.md) |

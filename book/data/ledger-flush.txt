@@ -1,0 +1,7 @@
+# same machine; 1 client, 100 accounts, 3-second runs; flush=off means synchronous_commit=off
+flush=on   accounts=100   concurrency=1      657.8 transfers/s   p50    1.3 ms   p95    2.4 ms   p99    3.4 ms   status 201: 1974  
+flush=off  accounts=100   concurrency=1      836.8 transfers/s   p50    1.1 ms   p95    2.0 ms   p99    2.9 ms   status 201: 2511  
+flush=on   accounts=100   concurrency=1      719.6 transfers/s   p50    1.2 ms   p95    2.4 ms   p99    3.4 ms   status 201: 2159  
+flush=off  accounts=100   concurrency=1      797.1 transfers/s   p50    1.1 ms   p95    2.2 ms   p99    3.0 ms   status 201: 2392  
+flush=on   accounts=100   concurrency=1      715.0 transfers/s   p50    1.2 ms   p95    2.4 ms   p99    3.6 ms   status 201: 2146  
+flush=off  accounts=100   concurrency=1      842.9 transfers/s   p50    1.1 ms   p95    1.8 ms   p99    2.4 ms   status 201: 2529  

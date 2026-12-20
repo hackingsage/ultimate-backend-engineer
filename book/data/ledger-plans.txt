@@ -1,0 +1,36 @@
+## without the index
+Limit  (cost=0.42..4343.11 rows=51 width=48) (actual time=0.426..27.397 rows=51.00 loops=1)
+  Buffers: shared hit=1441
+  ->  Index Scan Backward using entries_pkey on entries  (cost=0.42..16945.42 rows=199 width=48) (actual time=0.425..27.379 rows=51.00 loops=1)
+        Index Cond: (id < '9223372036854775807'::bigint)
+        Filter: (account_id = '00000000-0000-7000-8000-000000000042'::uuid)
+        Rows Removed by Filter: 101908
+        Index Searches: 1
+        Buffers: shared hit=1441
+Planning:
+  Buffers: shared hit=51
+Planning Time: 2.326 ms
+Execution Time: 27.448 ms
+## with the index
+Limit  (cost=0.42..202.37 rows=51 width=48) (actual time=0.085..0.145 rows=51.00 loops=1)
+  Buffers: shared hit=51 read=3
+  ->  Index Scan using entries_account_id_id_idx on entries  (cost=0.42..788.40 rows=199 width=48) (actual time=0.084..0.140 rows=51.00 loops=1)
+        Index Cond: ((account_id = '00000000-0000-7000-8000-000000000042'::uuid) AND (id < '9223372036854775807'::bigint))
+        Index Searches: 1
+        Buffers: shared hit=51 read=3
+Planning:
+  Buffers: shared hit=34 read=1
+Planning Time: 0.306 ms
+Execution Time: 0.173 ms
+Limit  (cost=0.42..202.37 rows=51 width=48) (actual time=0.016..0.059 rows=51.00 loops=1)
+  Buffers: shared hit=54
+  ->  Index Scan using entries_account_id_id_idx on entries  (cost=0.42..788.40 rows=199 width=48) (actual time=0.015..0.052 rows=51.00 loops=1)
+        Index Cond: ((account_id = '00000000-0000-7000-8000-000000000042'::uuid) AND (id < '9223372036854775807'::bigint))
+        Index Searches: 1
+        Buffers: shared hit=54
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.120 ms
+Execution Time: 0.075 ms
+## size
+36 MB|16 MB

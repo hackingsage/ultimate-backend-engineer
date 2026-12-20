@@ -43,6 +43,7 @@ func (c client) post(path, token string, body any) (status int, answer map[strin
 	return resp.StatusCode, answer
 }
 
+// ANCHOR: percentile
 // percentile expects sorted durations. At least p percent of them are no longer than the result.
 func percentile(sorted []time.Duration, p float64) time.Duration {
 	if len(sorted) == 0 {
@@ -50,6 +51,8 @@ func percentile(sorted []time.Duration, p float64) time.Duration {
 	}
 	return sorted[max(0, int(math.Ceil(p/100*float64(len(sorted))))-1)]
 }
+
+// ANCHOR_END: percentile
 
 func main() {
 	url := flag.String("url", "http://127.0.0.1:8081", "where the API is")
