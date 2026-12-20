@@ -78,6 +78,26 @@ func TestLimitForgets(t *testing.T) {
 	}
 }
 
+// A bucket may only be forgotten when it's full, whenever in the cleaning cycle it was emptied.
+func TestLimitForgetsOnlyFullBuckets(t *testing.T) {
+	for start := range 20 {
+		l, advance := limitClock(60, 10) // full again after 10 s
+		l.allow("other")
+		advance(time.Duration(start) * 500 * time.Millisecond)
+		for range 10 {
+			limitWant(t, l, "a", 0)
+		}
+		for range 90 { // 9 s, while others keep the limiter cleaning up
+			advance(100 * time.Millisecond)
+			l.allow("other")
+		}
+		for range 9 {
+			limitWant(t, l, "a", 0)
+		}
+		limitWant(t, l, "a", time.Second)
+	}
+}
+
 func TestLimitConcurrent(t *testing.T) {
 	l, _ := limitClock(60, 50)
 	var allowed atomic.Int32
