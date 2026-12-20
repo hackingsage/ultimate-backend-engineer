@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/mail"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -86,6 +88,9 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) error {
 	if err := decode(w, r, &c); err != nil {
 		return err
 	}
+	if err := a.countLogin(w, r, c.Email); err != nil {
+		return err
+	}
 	var id string
 	hash := a.passwords.dummy // an unknown email costs one hash too, so timing gives nothing away
 	err := a.pool.QueryRow(r.Context(), "select id, password_hash from users where lower(email) = lower($1)",
@@ -101,6 +106,9 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) error {
 		return fail(http.StatusUnauthorized, "bad_login", "wrong email or password")
 	}
 
+	if _, err := a.pool.Exec(r.Context(), "delete from login_attempts where email_hash = "+emailHash, c.Email); err != nil {
+		return err
+	}
 	token, tokenHash := newToken("ses_")
 	expires := time.Now().UTC().Add(sessionLife).Truncate(time.Second)
 	if _, err := a.pool.Exec(r.Context(), "delete from sessions where user_id = $1 and expires_at <= now()", id); err != nil {
@@ -114,6 +122,40 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) error {
 }
 
 // ANCHOR_END: login
+
+// ANCHOR: count_login
+const (
+	maxLogins   = 10
+	loginWindow = 15 * time.Minute
+	emailHash   = "sha256(convert_to(lower($1), 'UTF8'))"
+)
+
+// countLogin counts this attempt, and refuses it if there have been too many. It counts before the password is
+// checked: if we counted failures afterwards, a hundred guesses at the same moment would all be let in.
+func (a *App) countLogin(w http.ResponseWriter, r *http.Request, email string) error {
+	var attempts int
+	var wait float64 // seconds until the window ends
+	err := a.pool.QueryRow(r.Context(), `insert into login_attempts as l (email_hash, attempts, since) values (`+emailHash+`, 1, now())
+		on conflict (email_hash) do update set
+			attempts = case when l.since <= now() - $2::interval then 1 else l.attempts + 1 end,
+			since    = case when l.since <= now() - $2::interval then now() else l.since end
+		returning attempts, extract(epoch from since + $2::interval - now())`, email, loginWindow).Scan(&attempts, &wait)
+	if err != nil {
+		return err
+	}
+	// Made-up emails leave rows behind. Each attempt adds at most one and removes up to two that are over.
+	if _, err := a.pool.Exec(r.Context(), `delete from login_attempts where ctid = any(array(
+		select ctid from login_attempts where since <= now() - $1::interval limit 2 for update skip locked))`, loginWindow); err != nil {
+		return err
+	}
+	if attempts > maxLogins {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait))))
+		return fail(http.StatusTooManyRequests, "too_many_logins", "too many attempts for this email; try again later")
+	}
+	return nil
+}
+
+// ANCHOR_END: count_login
 
 func (a *App) logout(w http.ResponseWriter, r *http.Request, _ principal) error {
 	token := r.Header.Get("Authorization")[len("Bearer "):] // auth has checked it

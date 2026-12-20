@@ -40,6 +40,7 @@ paths:
         "400": { $ref: '#/components/responses/E400' }
         "401": { $ref: '#/components/responses/E401' }
         "413": { $ref: '#/components/responses/E413' }
+        "429": { $ref: '#/components/responses/E429' }
   /v1/sessions/current:
     delete:
       summary: Log out
@@ -224,6 +225,7 @@ components:
     E409: { description: Already exists, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     E413: { description: Body over 64 KiB, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     E422: { description: "Understood, but refused", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E429: { description: "More than 10 attempts for this email in 15 minutes. Retry-After says how long to wait", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     E503: { description: Temporarily unavailable, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   schemas:
     Credentials:
