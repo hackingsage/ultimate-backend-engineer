@@ -19,15 +19,18 @@ import (
 
 // App holds what the handlers share.
 type App struct {
-	pool    *pgxpool.Pool
-	log     *slog.Logger
-	cfg     config
-	metrics *metrics
-	closing chan struct{} // closed when the server is told to stop
+	pool      *pgxpool.Pool
+	log       *slog.Logger
+	cfg       config
+	metrics   *metrics
+	closing   chan struct{} // closed when the server is told to stop
+	wake      *waker
+	pollEvery time.Duration // how often a waiting request looks by itself
 }
 
 func newApp(pool *pgxpool.Pool, log *slog.Logger, cfg config) *App {
-	return &App{pool: pool, log: log, cfg: cfg, metrics: newMetrics(), closing: make(chan struct{})}
+	return &App{pool: pool, log: log, cfg: cfg, metrics: newMetrics(), closing: make(chan struct{}),
+		wake: &waker{waiting: map[string]chan struct{}{}}, pollEvery: time.Second}
 }
 
 // ANCHOR: routes
@@ -46,6 +49,7 @@ func (a *App) routeTable() []route {
 		{"GET", "/v1/jobs/{id}", a.allow(a.cfg.producerToken, a.getJob)},
 		{"DELETE", "/v1/jobs/{id}", a.allow(a.cfg.producerToken, a.cancelJob)},
 		{"POST", "/v1/jobs/{id}/retry", a.allow(a.cfg.producerToken, a.rerunJob)},
+		{"POST", "/v1/leases", a.allow(a.cfg.workerToken, a.takeLeases)},
 		{"POST", "/v1/leases/{token}/renew", a.allow(a.cfg.workerToken, a.renewLease)},
 		{"POST", "/v1/leases/{token}/complete", a.allow(a.cfg.workerToken, a.completeLease)},
 		{"POST", "/v1/leases/{token}/fail", a.allow(a.cfg.workerToken, a.failLease)},
@@ -137,7 +141,7 @@ func (a *App) writeError(w http.ResponseWriter, r *http.Request, err error) {
 // ANCHOR_END: handle
 
 // ANCHOR: middleware
-const requestTimeout = 10 * time.Second
+const requestTimeout = (maxWait + 5) * time.Second // a request for jobs may wait for maxWait
 
 type requestIDKey struct{}
 

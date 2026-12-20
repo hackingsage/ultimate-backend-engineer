@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"maps"
 	"net/http"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // ANCHOR: metrics
@@ -82,6 +85,7 @@ func (a *App) serveMetrics(w http.ResponseWriter, r *http.Request) error {
 		fmt.Fprintf(&b, "http_request_duration_seconds_count{%s} %d\n", label, total)
 	}
 	m.mu.Unlock()
+	a.queueMetrics(r.Context(), &b)
 
 	pool := a.pool.Stat()
 	b.WriteString("# TYPE db_pool_connections gauge\n")
@@ -93,3 +97,33 @@ func (a *App) serveMetrics(w http.ResponseWriter, r *http.Request) error {
 	_, err := w.Write(b.Bytes())
 	return err
 }
+
+// ANCHOR: queue_metrics
+// queueMetrics describes the waiting work. Every copy of the service reports the same numbers: don't add them up.
+func (a *App) queueMetrics(ctx context.Context, b *bytes.Buffer) {
+	type count struct {
+		Queue, State string
+		Jobs         int64
+		Oldest       int64 // seconds since the oldest one could have started
+	}
+	rows, _ := a.pool.Query(ctx, `select queue, state, count(*),
+			coalesce(extract(epoch from now() - min(run_at) filter (where run_at <= now())), 0)::bigint
+		from jobs where state in ('ready', 'leased', 'dead') group by queue, state order by queue, state`)
+	counts, err := pgx.CollectRows(rows, pgx.RowToStructByPos[count])
+	if err != nil {
+		a.log.Error("queue metrics", "error", err.Error()) // the other metrics matter most when the database is away
+		return
+	}
+	b.WriteString("# TYPE queue_jobs gauge\n")
+	for _, c := range counts {
+		fmt.Fprintf(b, "queue_jobs{queue=%q,state=%q} %d\n", c.Queue, c.State, c.Jobs)
+	}
+	b.WriteString("# TYPE queue_oldest_ready_seconds gauge\n")
+	for _, c := range counts {
+		if c.State == "ready" {
+			fmt.Fprintf(b, "queue_oldest_ready_seconds{queue=%q} %d\n", c.Queue, c.Oldest)
+		}
+	}
+}
+
+// ANCHOR_END: queue_metrics
