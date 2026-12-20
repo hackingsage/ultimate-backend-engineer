@@ -24,10 +24,14 @@ type client struct {
 	http *http.Client
 }
 
-// post sends one request. Status 0 means it got no answer.
 func (c client) post(path, token string, body any) (status int, answer map[string]any) {
 	raw, _ := json.Marshal(body)
-	r, err := http.NewRequest("POST", c.url+path, bytes.NewReader(raw))
+	return c.send("POST", path, token, bytes.NewReader(raw))
+}
+
+// send sends one request. Status 0 means it got no answer.
+func (c client) send(method, path, token string, body io.Reader) (status int, answer map[string]any) {
+	r, err := http.NewRequest(method, c.url+path, body)
 	if err != nil {
 		return 0, map[string]any{"error": err.Error()}
 	}
@@ -38,7 +42,7 @@ func (c client) post(path, token string, body any) (status int, answer map[strin
 		return 0, map[string]any{"error": err.Error()}
 	}
 	defer resp.Body.Close()
-	raw, _ = io.ReadAll(resp.Body) // read to the end, so the connection can be used again
+	raw, _ := io.ReadAll(resp.Body) // read to the end, so the connection can be used again
 	json.Unmarshal(raw, &answer)
 	return resp.StatusCode, answer
 }
@@ -59,14 +63,15 @@ func main() {
 	accounts := flag.Int("accounts", 100, "how many accounts the money moves between (2 or more)")
 	concurrency := flag.Int("concurrency", 8, "how many transfers are in progress at once")
 	duration := flag.Duration("duration", 10*time.Second, "how long to measure")
+	read := flag.Bool("read", false, "look at accounts instead of moving money")
 	flag.Parse()
-	if err := run(*url, *accounts, *concurrency, *duration); err != nil {
+	if err := run(*url, *accounts, *concurrency, *duration, *read); err != nil {
 		fmt.Fprintln(os.Stderr, "loadgen:", err)
 		os.Exit(1)
 	}
 }
 
-func run(url string, accounts, concurrency int, duration time.Duration) error {
+func run(url string, accounts, concurrency int, duration time.Duration, read bool) error {
 	admin := os.Getenv("LOADGEN_ADMIN_TOKEN")
 	if admin == "" || accounts < 2 || concurrency < 1 {
 		return fmt.Errorf("set LOADGEN_ADMIN_TOKEN to an admin's session token, and use at least 2 accounts and 1 client")
@@ -94,8 +99,13 @@ func run(url string, accounts, concurrency int, duration time.Duration) error {
 				from := randv2.IntN(len(ids))
 				to := (from + 1 + randv2.IntN(len(ids)-1)) % len(ids)
 				sent := time.Now()
-				status, _ := c.post("/v1/transfers", token, map[string]any{
-					"from_account": ids[from], "to_account": ids[to], "amount": 1, "currency": "INR"})
+				var status int
+				if read {
+					status, _ = c.send("GET", "/v1/accounts/"+ids[from], token, nil)
+				} else {
+					status, _ = c.post("/v1/transfers", token, map[string]any{
+						"from_account": ids[from], "to_account": ids[to], "amount": 1, "currency": "INR"})
+				}
 				mine.took = append(mine.took, time.Since(sent))
 				mine.statuses[status]++
 			}
@@ -114,9 +124,13 @@ func run(url string, accounts, concurrency int, duration time.Duration) error {
 		}
 	}
 	slices.Sort(took)
+	what := "transfers"
+	if read {
+		what = "reads"
+	}
 	ms := func(p float64) float64 { return float64(percentile(took, p).Microseconds()) / 1000 }
-	fmt.Printf("accounts=%-5d concurrency=%-3d %8.1f transfers/s   p50 %6.1f ms   p95 %6.1f ms   p99 %6.1f ms   ",
-		accounts, concurrency, float64(statuses[http.StatusCreated])/elapsed.Seconds(), ms(50), ms(95), ms(99))
+	fmt.Printf("accounts=%-5d concurrency=%-3d %8.1f %s/s   p50 %6.1f ms   p95 %6.1f ms   p99 %6.1f ms   max %6.1f ms   ",
+		accounts, concurrency, float64(statuses[http.StatusCreated]+statuses[http.StatusOK])/elapsed.Seconds(), what, ms(50), ms(95), ms(99), ms(100))
 	for _, s := range slices.Sorted(maps.Keys(statuses)) {
 		fmt.Printf("status %d: %d  ", s, statuses[s])
 	}
