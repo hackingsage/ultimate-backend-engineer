@@ -65,10 +65,11 @@ func TestHTTPS(t *testing.T) {
 	if err := writeDevCert(dir); err != nil {
 		t.Fatal(err)
 	}
-	proto := make(chan string, 10)
+	proto := make(chan string, 1)
 	copy := newFakeCopy(t, func(w http.ResponseWriter, r *http.Request) {
-		proto <- r.Header.Get("X-Forwarded-Proto")
-		w.WriteHeader(200)
+		if r.URL.Path == "/v1/x" { // and not a health check
+			proto <- r.Header.Get("X-Forwarded-Proto")
+		}
 	})
 	public, _, _ := startServer(t, config{Cert: filepath.Join(dir, "cert.pem"), Key: filepath.Join(dir, "key.pem"), Routes: oneRoute(copy.URL)})
 	url := "https://" + public + "/v1/x"
