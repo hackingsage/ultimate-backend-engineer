@@ -1,0 +1,12 @@
+# built programs
+*.exe
+/api/api
+/api/loadgen
+# built book
+/book/book/
+# Python
+__pycache__/
+.venv/
+# local settings and scratch
+.env
+/.superpowers/
