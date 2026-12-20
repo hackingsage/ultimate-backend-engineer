@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -39,6 +41,14 @@ type route struct {
 
 func (a *App) routeTable() []route {
 	return []route{
+		{"POST", "/v1/jobs", a.allow(a.cfg.producerToken, a.createJob)},
+		{"GET", "/v1/jobs", a.allow(a.cfg.producerToken, a.listJobs)},
+		{"GET", "/v1/jobs/{id}", a.allow(a.cfg.producerToken, a.getJob)},
+		{"DELETE", "/v1/jobs/{id}", a.allow(a.cfg.producerToken, a.cancelJob)},
+		{"POST", "/v1/jobs/{id}/retry", a.allow(a.cfg.producerToken, a.rerunJob)},
+		{"POST", "/v1/leases/{token}/renew", a.allow(a.cfg.workerToken, a.renewLease)},
+		{"POST", "/v1/leases/{token}/complete", a.allow(a.cfg.workerToken, a.completeLease)},
+		{"POST", "/v1/leases/{token}/fail", a.allow(a.cfg.workerToken, a.failLease)},
 		{"GET", "/healthz", a.healthz},
 		{"GET", "/readyz", a.readyz},
 		{"GET", "/metrics", a.serveMetrics},
@@ -66,6 +76,22 @@ func (a *App) routes() http.Handler {
 }
 
 // ANCHOR_END: routes
+
+// ANCHOR: allow
+// allow runs h only for requests that carry this token.
+func (a *App) allow(token string, h handler) handler {
+	want := sha256.Sum256([]byte("Bearer " + token))
+	return func(w http.ResponseWriter, r *http.Request) error {
+		got := sha256.Sum256([]byte(r.Header.Get("Authorization")))
+		if subtle.ConstantTimeCompare(got[:], want[:]) != 1 { // equal lengths, so the time gives nothing away
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			return fail(http.StatusUnauthorized, "unauthorized", "missing token, or not the one for this route")
+		}
+		return h(w, r)
+	}
+}
+
+// ANCHOR_END: allow
 
 // ANCHOR: health
 // healthz says "the program runs". If it fails, restart the program.
