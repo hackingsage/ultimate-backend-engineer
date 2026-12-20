@@ -223,6 +223,7 @@ func TestTryErrors(t *testing.T) {
 		{"frozen before the request", tryURL(t, "https://"+tryRawCopy(t, tryFrozen).Host), 300 * time.Millisecond, false, true},
 		{"frozen", tryRawCopy(t, tryFrozen), 300 * time.Millisecond, true, true},
 		{"freezes in the body", tryRawCopy(t, func(conn net.Conn) {
+			tryRead(bufio.NewReader(conn)) // an answer that comes before the question is a different error
 			io.WriteString(conn, ok+"Content-Length: 200\r\n\r\n"+part)
 			tryFrozen(conn)
 		}), 300 * time.Millisecond, true, true},
@@ -232,6 +233,7 @@ func TestTryErrors(t *testing.T) {
 		{"breaks off in a chunk", tryAnswering(t, ok+"Transfer-Encoding: chunked\r\n\r\nc8\r\n"+part), tryLong, true, false},
 		{"breaks off between chunks", tryAnswering(t, ok+"Transfer-Encoding: chunked\r\n\r\n64\r\n"+part+"\r\n"), tryLong, true, false},
 		{"switches protocols", tryRawCopy(t, func(conn net.Conn) {
+			tryRead(bufio.NewReader(conn))
 			io.WriteString(conn, "HTTP/1.1 101 Go\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n")
 			tryFrozen(conn)
 		}), tryLong, true, false},

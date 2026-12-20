@@ -123,8 +123,8 @@ pays again.
 
 ## 15. A login limit per account, although it can be abused
 
-**Decision.** 10 failed logins per email in 15 minutes, counted in the ledger's database.
+**Decision.** 10 login attempts per email in 15 minutes, counted in the ledger's database. A success sets the count back to zero.
 
 **Why.** A limit per address doesn't stop somebody with a thousand addresses.
 
-**What we gave up.** A stranger can keep you from logging in for 15 minutes. [Not So Fast](../gateway/limits.md) lists ways out.
+**What we gave up.** A stranger can keep you from logging in for 15 minutes, and many logins of one user in the same instant are partly refused. [Not So Fast](../gateway/limits.md) lists ways out.

@@ -167,6 +167,7 @@ func (g *gateway) relay(w http.ResponseWriter, r *http.Request, rt *route, id st
 
 	var tried []*backend
 	p := fail(http.StatusServiceUnavailable, "no_copy", "no copy of the service can take this request now; nothing was done")
+	seen := false    // has any copy received it?
 	var sick *answer // the last 502, 503 or 504. If there's nothing better, the client gets it as it is.
 	defer func() {
 		if sick != nil {
@@ -188,20 +189,16 @@ func (g *gateway) relay(w http.ResponseWriter, r *http.Request, rt *route, id st
 		}
 		tried = append(tried, b)
 		ans, arrived, err := g.forwarder.try(ctx, b.url, r, body, id, limit)
+		seen = seen || arrived
 		result := judge(r, ans, err)
 		g.metrics.count(fmt.Sprintf("gateway_tries_total{copy=%q,outcome=%q}", b.url, result))
+		// The copy has done its work, and its place is free. From here on, only the client's speed matters, and a client
+		// that reads slowly, or never, must not keep the place from others or make the copy look broken.
+		rt.pool.done(b, trial, result)
 		if result == good {
-			err := ans.send(w)
-			if err != nil && r.Context().Err() == nil {
-				result = bad
-			}
-			rt.pool.done(b, trial, result)
-			if err != nil {
-				panic(http.ErrAbortHandler) // part of the answer is out: break the connection, so that nobody takes it for the whole
-			}
+			passOn(w, ans)
 			return len(tried), nil
 		}
-		rt.pool.done(b, trial, result)
 		if result == unknown {
 			return len(tried), fail(499, "client_closed_request", "") // nobody is listening; the number is nginx's, for the log
 		}
@@ -211,20 +208,30 @@ func (g *gateway) relay(w http.ResponseWriter, r *http.Request, rt *route, id st
 			}
 			sick = ans
 		} else {
-			p = explain(err, arrived, safe)
+			p = explain(err, seen, safe)
 		}
 		if len(tried) > maxRetries || ctx.Err() != nil || arrived && !safe {
 			break
 		}
 	}
 	if sick != nil {
-		sick.send(w)
+		passOn(w, sick)
 		return len(tried), nil
 	}
 	if p.Status == http.StatusServiceUnavailable {
 		w.Header().Set("Retry-After", "1")
 	}
 	return len(tried), p
+}
+
+// passOn sends the answer to the client. If that fails halfway, it breaks the connection, so that nobody takes the
+// half for the whole.
+// shortcut: up to 64 KiB wait in memory for each slow client, until the server's write timeout. The address limit bounds
+// how many one client can have; give each piece a deadline of its own if that's still too much
+func passOn(w http.ResponseWriter, a *answer) {
+	if err := a.send(w); err != nil {
+		panic(http.ErrAbortHandler)
+	}
 }
 
 // ANCHOR_END: relay
@@ -248,7 +255,7 @@ func judge(r *http.Request, ans *answer, err error) outcome {
 func explain(err error, arrived, safe bool) *problem {
 	detail := "it may have worked; check before you send it again"
 	if safe {
-		detail = "it is safe to send it again"
+		detail = "it is safe to send it again, unchanged"
 	}
 	switch {
 	case !arrived:

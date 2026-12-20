@@ -35,6 +35,7 @@ func TestConfigRefuses(t *testing.T) {
 		`{"listen":"0.0.0.0:8000",` + route + `}`:        "without a certificate",
 		`{"listen":":8000",` + route + `}`:               "without a certificate",
 		`{"listen":"192.168.1.5:80",` + route + `}`:      "without a certificate",
+		`{"admin":"0.0.0.0:8001",` + route + `}`:         "admin",
 		`{"cert":"cert.pem",` + route + `}`:              "belong together",
 		`{"limit":{},` + route + `}`:                     "unknown field",
 		`{"limits":{"login":{"burst":0}},` + route + `}`: "limits need",

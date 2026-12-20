@@ -58,6 +58,8 @@ the connection to the service broke; it may have worked; check before you send i
 
 There are three messages, for three different situations: it was never sent, it's safe to send it again, or it may have worked. The client's next step depends on which one it is, and nobody but the gateway can know.
 
+Be careful whom you ask. Our first version looked at the *last* try only. Copy one received a payment and broke off, then copy two refused the connection, and so the client was told "the request was not sent". That's true for copy two, and a lie about the whole. A client who believes it may start again with a new key, and pay twice. What counts is whether **any** copy has seen it.
+
 ## The retry storm
 
 In [Part II](../queue/retries.md) we met the **retry storm**: a service struggles, clients try again, and so it gets even more to do. A gateway is the perfect place to start one, since it can triple *everybody's* traffic at once.

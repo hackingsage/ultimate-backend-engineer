@@ -58,6 +58,26 @@ You've seen this bug in every part of this book. All of them look before any of 
 
 Forgetting to count *down* is just as bad. Each `pick` needs exactly one `done`. Miss it in some rare error path, and this copy looks a little busier forever, until it gets nothing at all. The tests check that all counters are back at zero at the end.
 
+## When is a request over?
+
+> [!IMPORTANT]
+> **Pause and predict**
+>
+> A copy has answered, and the gateway passes the answer on to the client. When should we call `done`: before we start writing to the client, or after?
+
+After, I thought. The request is over when the client has its answer, isn't it? It's wrong, and it was the most dangerous bug in this project.
+
+Imagine a client that sends 100 requests, and then simply *doesn't read* the answers. Our writes wait. Each request still counts as "in progress" at a copy, although that copy finished its work long ago. At 100, the limit, the copy gets nothing more. Soon no copy is usable, and **every other customer gets a 503**. One person with a laptop, without breaking any rate limit, had
+switched off the whole service. A reviewer did it, with the real ledger.
+
+The count is there to protect the *copy*. So it has to end when the copy is finished, and how fast the client reads is of no interest:
+
+```go
+{{#include ../../../gateway/gateway_test.go:slow_reader}}
+```
+
+It's a good question to ask about every limit and every lock: who can make me hold this, and for how long? If the answer is "a stranger, for as long as they like", then you have a problem.
+
 > [!WARNING]
 > **Common mistake: treating "fast" as "healthy"**
 >

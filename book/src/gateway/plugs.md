@@ -43,7 +43,7 @@ The last check in the test makes sure that it stays that way. If no unsafe reque
 
 ## What it costs
 
-Each request now makes an extra stop. The table shows the slowest to the fastest of three rounds, on the same laptop as always, with the ledgers, the gateway, the database and the load generator all running on it.
+Each request now makes an extra stop. The table shows the slowest to the fastest of three rounds, on the same laptop as always, with the ledgers, the gateway, the database and the load generator all running on it. The rate limits were set so high that they never mattered. With the normal ones, the load generator would mostly measure 429s.
 
 | | Straight to one ledger | Through the gateway, 1 copy |
 |---|---|---|
@@ -120,13 +120,13 @@ One thing is still missing. Each gateway counts its limits by itself, and each l
 
 1. Make the bug yourself: in `gateway.go`, set `safe := true`, and run the chaos test. Read its messages.
 2. Keep the bug. Take the 20 extra requests out of the test, and the last check, the one that says "proved nothing". Run it a few times. How often is the bug caught?
-3. Start three ledgers, and let the load generator log in again and again instead of moving money. Would you expect three copies to be faster on one laptop? And on three machines?
+3. Teach the load generator to log in again and again instead of moving money. It needs many users, because of the limit per email, and a gateway with a high login limit. Would you expect three copies to be faster on one laptop? And on three machines?
 
 <details>
 <summary><b>Solution hints</b></summary>
 
 1. It reports how many accounts were opened twice, and that no unsafe request was ever caught in a failure, since none was ever reported as unsure.
-2. Rarely or never. For us, it passed twice out of twice, with a bug that opens accounts twice. Put everything back!
+2. Sometimes. In our ten runs, it was caught five times, usually with a single account opened twice. The other five runs were green, with a bug that opens accounts twice. Put everything back!
 3. I haven't measured it. On one laptop I'd expect nothing, since a single copy may already use every core for hashing. On three machines I'd expect a lot, because here the copy itself is what's full, and not the database. Measure it, and find out whether I'm right.
 
 </details>

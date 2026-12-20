@@ -59,7 +59,8 @@ How do you know that you've thought of every odd case? You don't. But other peop
 
 A test makes up hundreds of strange requests and sends each through both proxies, to a server that writes down exactly what arrives. Both must agree, about the request and about the answer. Where we differ on purpose, the test says why.
 
-It found no mistakes in ours. But it has a blind spot that's worth knowing: where *both* are wrong, they agree. If a copy sends an answer without a `Content-Type`, Go's server makes one up, in both proxies. A second opinion from somebody who uses the same library isn't fully independent.
+It found no mistakes in ours. But it has a blind spot that's worth knowing: where *both* are wrong, they agree. Both proxies use the same Go library to read a URL, so if that library changes a strange path, then it changes it twice in the same way, and the test is happy. That really happened: `/a%2Fb|` arrived as `/a/b%7C`, through either proxy.
+We found it by reading, and refuse such paths now. A second opinion from somebody who learned from the same teacher isn't fully independent.
 
 > [!WARNING]
 > **Common mistake: one error for two meanings**
@@ -94,7 +95,8 @@ It found no mistakes in ours. But it has a blind spot that's worth knowing: wher
 <details>
 <summary><b>Solution hints</b></summary>
 
-1. `GET`, `HEAD`, and anything with an `Idempotency-Key`, if they went over a connection that had been used before and then broke.
+1. `GET`, `HEAD`, and an empty `POST` with an `Idempotency-Key`, if they went over a connection that had been used before and then broke. A `POST` with a key *and a body* isn't among them, but only because we don't give Go a way to read our body a second time. An ordinary Go program that uses `http.NewRequest` does, and there it's sent
+twice as well.
 2. A streaming test. The limit would go on running while the answer is being passed on, so every download that takes longer than 4 seconds would be cut off.
 3. Pass the body on as a stream. But a stream can be read only once, so there's nothing left to send to a second copy, and such requests can't be retried.
 

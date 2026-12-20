@@ -1,5 +1,6 @@
 # 2026-12-21, Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, Go 1.27.4, PostgreSQL 18.7 with default settings
 # ledgers, gateway, database and load generator on the same laptop; 2-second runs in the order they ran
+# the gateway's rate limits were set to a billion per minute, so that they never mattered
 direct                 accounts=100   concurrency=1     2953.0 reads/s   p50    0.5 ms   p95    0.7 ms   p99    1.1 ms   max    2.9 ms   status 200: 5907  
 gateway, 1 copy        accounts=100   concurrency=1     1652.4 reads/s   p50    0.5 ms   p95    1.1 ms   p99    1.3 ms   max   18.0 ms   status 200: 3305  
 gateway, 2 copies      accounts=100   concurrency=1     1912.5 reads/s   p50    0.5 ms   p95    1.1 ms   p99    1.5 ms   max    7.3 ms   status 200: 3825  

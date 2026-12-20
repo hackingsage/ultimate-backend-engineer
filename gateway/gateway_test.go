@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -61,7 +62,7 @@ func nobody(t *testing.T) string {
 func newTestGateway(t *testing.T, change func(*config), copies ...string) *gateway {
 	t.Helper()
 	plenty := rate{1e9, 1e9}
-	c := config{Listen: "127.0.0.1:0", Limits: limitsConfig{Address: plenty, Login: plenty, Token: plenty},
+	c := config{Listen: "127.0.0.1:0", Admin: "127.0.0.1:0", Limits: limitsConfig{Address: plenty, Login: plenty, Token: plenty},
 		Routes: []routeConfig{{Prefix: "/v1/", Copies: copies, TryTimeout: duration{300 * time.Millisecond}, TotalTimeout: duration{900 * time.Millisecond},
 			LoginPaths: []string{"POST /v1/sessions"}}}}
 	if change != nil {
@@ -322,20 +323,23 @@ func TestLimits(t *testing.T) {
 // A copy that breaks off in the middle of a long answer. The client must notice.
 func TestBrokenAnswerLooksBroken(t *testing.T) {
 	t.Parallel()
-	copy := newFakeCopy(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Write(make([]byte, 200<<10)) // more than the gateway holds back
-		w.(http.Flusher).Flush()
-		panic(http.ErrAbortHandler)
-	})
-	front := httptest.NewServer(newTestGateway(t, nil, copy.URL))
-	defer front.Close()
-	resp, err := http.Get(front.URL + "/v1/x")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if n, err := io.Copy(io.Discard, resp.Body); err == nil {
-		t.Errorf("the client got %d bytes and thinks that's all", n)
+	for _, status := range []int{200, 503} {
+		copy := newFakeCopy(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+			w.Write(make([]byte, 200<<10)) // more than the gateway holds back
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		})
+		front := httptest.NewServer(newTestGateway(t, nil, copy.URL))
+		defer front.Close()
+		resp, err := http.Get(front.URL + "/v1/x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if n, err := io.Copy(io.Discard, resp.Body); err == nil {
+			t.Errorf("status %d: the client got %d bytes and thinks that's all", status, n)
+		}
 	}
 }
 
@@ -395,6 +399,68 @@ func TestPathsThatWouldChange(t *testing.T) {
 		conn.Close()
 		if !strings.HasPrefix(string(answer), fmt.Sprintf("HTTP/1.1 %d ", want)) || want == 200 && !strings.HasSuffix(string(answer), path) {
 			t.Errorf("%s: %s", path, answer)
+		}
+	}
+}
+
+// slowReader is a client that asks, and then doesn't read the answer until it is allowed to.
+type slowReader struct {
+	*httptest.ResponseRecorder
+	wait <-chan struct{}
+}
+
+func (s slowReader) Write(b []byte) (int, error) {
+	<-s.wait
+	return s.ResponseRecorder.Write(b)
+}
+
+// ANCHOR: slow_reader
+
+// Somebody who doesn't read their answers must not use up the copies for everybody else.
+func TestSlowReadersHarmNobody(t *testing.T) {
+	t.Parallel()
+	for name, size := range map[string]int{"short answers": 5 << 10, "long answers": 200 << 10} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			copy := newFakeCopy(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/v1/big" {
+					w.Write(make([]byte, size))
+				}
+			})
+			g := newTestGateway(t, func(c *config) { c.Routes[0].MaxInFlight = 5 }, copy.URL)
+			read := make(chan struct{})
+			var wg sync.WaitGroup
+			for range 5 {
+				wg.Go(func() {
+					defer func() { recover() }() // a long answer breaks when its time is up, and that's right
+					g.ServeHTTP(slowReader{httptest.NewRecorder(), read}, httptest.NewRequest("GET", "/v1/big", nil))
+				})
+			}
+			waitFor(t, "all answers", func() bool { return copy.received.Load() == 5 })
+			time.Sleep(100 * time.Millisecond)
+			if w := ask(g, "GET", "/v1/x", ""); w.Code != 200 {
+				t.Errorf("while they don't read, somebody else got %d %s", w.Code, w.Body)
+			}
+			time.Sleep(time.Second) // longer than the total timeout of these answers
+			close(read)
+			wg.Wait()
+			if w := ask(g, "GET", "/v1/x", ""); w.Code != 200 {
+				t.Errorf("afterwards, somebody else got %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+// ANCHOR_END: slow_reader
+
+// The first copy gets the payment and breaks off. The second can't be reached. "It was not sent" would be a lie.
+func TestHonestAfterSeveralTries(t *testing.T) {
+	t.Parallel()
+	for range 20 { // until the copy that breaks off comes first
+		sick := newFakeCopy(t, breaksOff)
+		w := ask(newTestGateway(t, nil, sick.URL, nobody(t)), "POST", "/v1/x", "k")
+		if sick.received.Load() > 0 && (problemCode(w) == "unreachable" || strings.Contains(w.Body.String(), "not sent")) {
+			t.Fatalf("a copy received it, and the client hears: %s", w.Body)
 		}
 	}
 }

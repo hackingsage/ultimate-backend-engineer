@@ -80,6 +80,9 @@ func (c *config) check() error {
 	if c.Cert == "" && !loopback(c.Listen) {
 		return fmt.Errorf("without a certificate, listen must be an address of this machine only, like 127.0.0.1:8000, and not %q", c.Listen)
 	}
+	if !loopback(c.Admin) { // it has no password
+		return fmt.Errorf("admin must be an address of this machine only, like 127.0.0.1:8001, and not %q", c.Admin)
+	}
 	for _, r := range []rate{c.Limits.Address, c.Limits.Login, c.Limits.Token} {
 		if r.PerMinute <= 0 || r.Burst < 1 {
 			return errors.New("limits need a positive per_minute and a burst of at least 1")

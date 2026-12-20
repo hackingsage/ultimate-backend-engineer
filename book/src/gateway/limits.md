@@ -77,7 +77,9 @@ Three details carry the weight:
 
 ### The price
 
-This limit can be turned against you. Anybody who knows your email can fail ten times on purpose, and then *you* can't log in for 15 minutes. People who are already logged in notice nothing, but it's a real weakness, and there's no free way out:
+This limit can be turned against you. Anybody who knows your email can fail ten times on purpose, and then *you* can't log in for 15 minutes. People who are already logged in notice nothing, but it's a real weakness. Counting first has a price, too: if twenty of your own programs log in as the same user in the same instant, with the right password, then some of them are refused, because nobody has been proven right yet. Programs should use API keys.
+
+There's no free way out of the first problem:
 
 - Show a puzzle instead of a refusal. It annoys people and slows machines down.
 - Let a device that has logged in before keep its own allowance.
