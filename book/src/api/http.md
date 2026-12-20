@@ -78,8 +78,13 @@ Four decisions are hiding in there:
 - **A size limit.** Without it, somebody sends ten gigabytes and we try to hold them in memory.
 - **No unknown fields.** If a client sends `"ammount": 500`, ignoring it would be a silent bug. An error is a kindness.
 - **Nothing after the object.** `{"a":1}{"a":2}` is two requests pretending to be one.
-- **No NUL characters.** JSON may contain the character `\u0000`. Postgres can't store it, and answers with an error.
-  Without this check, one odd character would become a 500 on every route that stores text.
+- **Only text we can keep.** JSON may contain the character `\u0000`, which Postgres can't store, so one odd character would
+  become a 500. Worse is text that isn't valid UTF-8. Go's decoder doesn't complain. It quietly replaces each broken piece with
+  the character U+FFFD, `�`.
+
+That last one was a real bug in this project, found in review. A client that sent its text in an old encoding could register with
+the password `pésswérd` and then log in with `püsswürd`: after the replacement, both were `p�ssw�rd`. Silent repairs are dangerous.
+If you can't read something, say so.
 
 > [!WARNING]
 > **Common mistake: trusting the type to do the validation**
@@ -155,10 +160,10 @@ The second half is about stopping politely. We'll come back to it in [Running It
 <details>
 <summary><b>Solution hints</b></summary>
 
-1. `unknown field`. Ignoring them helps when the *server* may be older than the client, for example during a gradual
+1. `unknown field`, and `TestDeposit`, which checks that a deposit can't name a `from_account`. Ignoring them helps when the *server* may be older than the client, for example during a gradual
    rollout. Many public APIs do it for that reason, and pay with silent typos.
-2. The connection would be cut after 10 seconds, before our handler could send its own 503. The client would see a
-   broken connection instead of an explanation.
+2. After 15 seconds, a broken connection instead of an explanation. `WriteTimeout` doesn't stop the handler. It only makes writes fail once
+   the time has passed, so our handler works on until its own deadline, and then its 503 can't be sent.
 3. `mime.ParseMediaType` handles `application/json; charset=utf-8`. A test that only tries the short form would miss it.
    (Note that `curl -d` sends a different type by default.)
 4. `http.ResponseController`, in the standard library. It looks for `Unwrap` to reach the real writer underneath a

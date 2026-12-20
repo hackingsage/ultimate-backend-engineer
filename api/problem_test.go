@@ -73,6 +73,9 @@ func TestDecodeRejects(t *testing.T) {
 		{"not an object", `null`, 400},
 		{"empty", ``, 400},
 		{"NUL", `{"name":"a\u0000b"}`, 400},
+		{"text that isn't UTF-8", "{\"name\":\"a\xffb\"}", 400},
+		{"half a surrogate pair", `{"name":"a\ud800b"}`, 400},
+		{"other languages", `{"name":"नमस्ते café 😀"}`, 200},
 		{"too big", `{"name":"` + strings.Repeat("x", 65<<10) + `"}`, 413},
 	}
 	for _, c := range cases {

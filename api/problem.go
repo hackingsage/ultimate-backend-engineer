@@ -104,14 +104,15 @@ func decodeBytes(body []byte, dst any) error {
 	if _, err := dec.Token(); err != io.EOF {
 		return fail(http.StatusBadRequest, "bad_json", "unexpected data after the JSON object")
 	}
-	// JSON allows the character U+0000 in text. Postgres doesn't, and would answer with an error.
+	// Postgres can't store the character U+0000. And where text isn't valid Unicode, the decoder has silently put
+	// U+FFFD: two different broken passwords would become the same one, so refuse it instead.
 	for dec = json.NewDecoder(bytes.NewReader(body)); ; {
 		tok, err := dec.Token()
 		if err != nil {
 			return nil // io.EOF: the syntax was already checked above
 		}
-		if s, ok := tok.(string); ok && strings.ContainsRune(s, 0) {
-			return fail(http.StatusBadRequest, "bad_json", "text must not contain the NUL character")
+		if s, ok := tok.(string); ok && strings.ContainsAny(s, "\x00\uFFFD") {
+			return fail(http.StatusBadRequest, "bad_json", "text must be valid UTF-8, without the NUL character")
 		}
 	}
 }

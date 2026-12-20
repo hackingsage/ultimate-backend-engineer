@@ -16,9 +16,12 @@ function Send($path, $body, $token, $key) {
     $headers = @{}
     if ($token) { $headers["Authorization"] = "Bearer $token" }
     if ($key) { $headers["Idempotency-Key"] = $key }
-    Invoke-RestMethod "$api$path" -Method Post -Headers $headers -ContentType "application/json" -Body ($body | ConvertTo-Json)
+    Invoke-RestMethod "$api$path" -Method Post -Headers $headers -ContentType "application/json" `
+        -Body ([Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json)))
 }
 ```
+
+(`GetBytes` is there for names like `café`. JSON must travel as UTF-8, and Windows PowerShell would use an older encoding.)
 
 Register, log in, and open two accounts:
 
@@ -76,7 +79,7 @@ curl.exe -s "$api/transfers" -H "Authorization: Bearer $token" -H "Idempotency-K
 ```
 
 (I switched to `curl.exe` because PowerShell hides the body of a failed request. The `.Replace` is there because Windows
-PowerShell drops the quotes when it starts another program.)
+PowerShell 5.1, the one that comes with Windows, drops the quotes when it starts another program. Newer versions don't, so leave it out there.)
 
 ## The journey of one request
 

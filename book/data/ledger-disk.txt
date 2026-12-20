@@ -1,0 +1,4 @@
+# same machine, 2026-12-20: pg_test_fsync, one 8 kB write; wal_sync_method here is open_datasync (the Windows default)
+open_datasync  37 us
+fdatasync     263 us
+fsync         307 us

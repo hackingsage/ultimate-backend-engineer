@@ -58,7 +58,7 @@ Accounts and play-money transfers, with double-entry bookkeeping.
 | Retries | an `Idempotency-Key` makes a repeated request return the first answer, byte for byte |
 | Crashes | a test kills the server in the middle of a load run; the books balance, and every confirmed transfer exists |
 | Access | Argon2id passwords, revocable sessions, API keys with scopes; a test tries every route as five kinds of caller |
-| Speed | median 4,226 transfers/s between 1,000 accounts, p99 16 ms; 804/s when everybody uses the same two accounts (32 clients; everything on one Core Ultra 9 185H laptop). [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/api/testing.html) |
+| Speed | median 4,226 transfers/s (three rounds: 3,671 to 5,997) between 1,000 accounts; 804/s (412 to 927) when everybody uses the same two accounts (32 clients; everything on one Core Ultra 9 185H laptop). [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/api/testing.html) |
 
 Not there yet, on purpose: a limit on login attempts and TLS come with the gateway (project 3). Don't put this on the internet before that.
 

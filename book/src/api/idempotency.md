@@ -118,8 +118,8 @@ checks that nothing is left behind, and that a retry with the same key then work
 <details>
 <summary><b>Solution hints</b></summary>
 
-1. Start with `TestSameKeyAtOnce`. Now every request moves the money first and discovers the conflict afterwards. Unless you roll
-   back at that point, all fifty go through.
+1. Start with `TestSameKeyAtOnce`. Now every request moves the money first and discovers the conflict afterwards. Unless you roll back at that point, they all pay,
+   until the money runs out. Alice has 100 and each transfer takes 30, so three go through, and the others hear `insufficient_funds`.
 2. 422, `idempotency_key_reused`, since we hash the raw bytes. A correct client resends what it sent, so it never happens by
    accident. Comparing the *meaning* of two JSON documents is more work and has its own surprises.
 3. An extra, empty account. It's harmless, if untidy. A key would be reasonable, and so is leaving it out.

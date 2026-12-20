@@ -99,8 +99,8 @@ Find these in the code:
 - Every check that depends on a balance or an owner comes **after** the lock. Before it, the answer could change under
   us.
 - `from == to` is refused. Otherwise the two locks would be the same row, and `target` would be missing.
-- "Doesn't exist" and "isn't yours" give the same answer for the source account, so nobody can use transfers to find out
-  whose accounts exist.
+- "Doesn't exist" and "isn't yours" give the same answer for the *source* account. For the target they can't: to pay somebody,
+  you have to learn whether the account is there. What protects it is that nobody can guess its id.
 - The limit check is written `target.Balance > math.MaxInt64-amount`. The obvious `target.Balance+amount >
   math.MaxInt64` is never true, because the addition wraps around to a negative number first.
 
@@ -128,11 +128,19 @@ failed at once, with requests answering 500.
 > [!IMPORTANT]
 > **Pause and predict**
 >
-> Why 500, and not a wrong total?
+> The *total* was still right, though. The naive version lost 30 rupees, and this one doesn't. What's the difference?
 
-Because of the `check` constraint from the last chapter. Two transfers read the same stale balance, both decided there was
-enough, and the second would have pushed the account below zero. Postgres refused. The lock prevents the problem, and the
-constraint catches it if the lock is ever lost. That's why we have both.
+Look at the last statement of `postTransfer`. It says `balance = balance + …`, so Postgres adds to whatever is there *now*.
+The naive version wrote back a number that Go had worked out from an old one. That alone prevents the lost update.
+
+So what were the 500s? Two different things:
+
+- **The `check` constraint.** Two transfers read the same balance, both decided there was enough, and the second would have
+  pushed the account below zero. Postgres refused. Without the constraint, that balance really does go negative.
+- **Deadlocks.** The update still locks both rows, but no longer in an order that we chose.
+
+The lock makes the *decision* safe, and the constraint catches a wrong decision if the lock is ever lost. That's why we have
+both.
 
 > [!NOTE]
 > **What could be different**
@@ -161,8 +169,8 @@ constraint catches it if the lock is ever lost. That's why we have both.
 
 1. Open two `psql` windows and cause the deadlock by hand, with `begin` and `select … for update`. Which window gets the
    error?
-2. Change `order by id for update` to `for update` and run the concurrent test a few times. Does it fail? What does that
-   tell you about testing for deadlocks?
+2. Change `order by id for update` to `for update` and run the concurrent test. Both rows still get locked. So which of this
+   chapter's two bugs is back, and how can you prove it?
 3. All deposits in one currency lock the same system account. What does that mean for a thousand simultaneous deposits?
    Think of a way to spread them out.
 4. Rewrite `postTransfer` with serializable isolation and no `for update`. What do you have to add around it?
@@ -172,8 +180,9 @@ constraint catches it if the lock is ever lost. That's why we have both.
 
 1. Each window looks for a circle after it has waited for a second. The first one to find it ends itself, so usually it's
    the one that closed the circle: when the other window looked, there was no circle yet.
-2. It may well pass. Postgres will often visit two rows in the same order anyway, so the bug waits for a different query
-   plan. Passing tests don't prove the absence of races. That's why the rule is written into the query.
+2. The deadlock. Without `order by`, rows are locked in whatever order the query happens to find them, and that can differ
+   from one transfer to the next. To prove it, log `sqlState(err)` in `writeError` and give the test a real logger: you'll see
+   `40P01`.
 3. They take turns, one at a time. Use several system accounts per currency and pick one at random. Their *sum* is still
    the number you want.
 4. A loop that runs the whole transaction again on error `40001`, with a limit on the number of tries.

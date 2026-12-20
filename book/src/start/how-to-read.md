@@ -51,7 +51,7 @@ Give an exercise at least 15 minutes before you open this. The struggle is what 
 
 ## Conventions
 
-- Commands are written for **PowerShell on Windows**. On Linux and macOS most are the same, with `curl` instead of
+- Commands are written for **Windows PowerShell 5.1**, the one that comes with Windows. On Linux and macOS most are the same, with `curl` instead of
   `curl.exe` and `export NAME=value` instead of `$env:NAME = "value"`.
 - Money is always a whole number of the smallest unit. `250` means ₹2.50.
 - A numbered name such as RFC 9457 is an internet standard. The [reading list](../appendix/reading.md) has the links.

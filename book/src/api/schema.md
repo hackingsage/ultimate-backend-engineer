@@ -74,7 +74,7 @@ opposite direction. The books then show the mistake *and* the correction, which 
 > attackers. For a real wall, let one database login create the tables and give the program another that may only read
 > and insert.
 
-## Ids that don't give anything away
+## Ids that nobody can guess
 
 With ids like 1, 2, 3, anybody can see how many users you have and try the next number. A UUID is 128 bits, and nobody
 guesses one.
@@ -82,6 +82,9 @@ guesses one.
 Plain random UUIDs have a cost, though. They land all over the index, so a big table keeps touching cold pages on every
 insert. **Version 7** starts with the time, so new rows land next to each other. Postgres 18 has `uuidv7()` built in,
 and that's the reason we need 18.
+
+The time has a price of its own: anybody who sees an id can read from it, to the millisecond, when the row was made. Give someone your
+account's id, and they learn when you opened it. For us that's fine. Where it isn't, use a random UUID and pay for the slower inserts.
 
 > [!IMPORTANT]
 > **Pause and predict**

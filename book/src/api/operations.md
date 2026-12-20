@@ -89,7 +89,7 @@ at once. The grace period needs a context of its own.
 
 ## When there's no goodbye
 
-Power cuts don't send signals. So let's be rude:
+A crash doesn't send a signal first. So let's be rude:
 
 ```go
 {{#include ../../../api/ops_test.go:kill}}
@@ -100,6 +100,9 @@ and does every transfer that a client was *told* about exist?
 
 Both hold, every time, and we wrote no recovery code at all. Postgres undoes the transactions that hadn't committed, and we only ever answer
 after a commit. Clients that got no answer retry with the same key. All the care of the last chapters pays off in this one test.
+
+It isn't a test of a *power cut*, though. Postgres and Windows kept running, and only our program died. Whether a confirmed transfer
+survives losing power depends on the disk, and [the next chapter](testing.md) has an unpleasant surprise about that.
 
 ## Checking your own books
 
@@ -137,7 +140,8 @@ different moments. Under repeatable read, the whole transaction sees one frozen 
 
 ## Exercises
 
-1. Replace `grace` by `ctx` in `serve`, and run `go test -run GracefulShutdown .` What does the client see?
+1. Replace `grace` by `ctx` in `serve`, and run `go test -run GracefulShutdown .` What does `serve` return now? Then think of the real
+   program: what does `main` do next, and what does a client with a request in progress see?
 2. Write down three things you'd want to be woken up for at night, using only the metrics we have. Then three that can wait until morning.
 3. The pool allows 22 connections on my machine, the number of its processor threads. What happens to the 23rd simultaneous request? How
    would you see it in `/metrics`?
@@ -146,7 +150,8 @@ different moments. Under repeatable read, the whole transaction sees one frozen 
 <details>
 <summary><b>Solution hints</b></summary>
 
-1. A broken connection instead of a 201. Was the money moved? The client can't know, and that's what the key is for.
+1. `context canceled`, at once, without waiting. In the test the client still gets its 201, because the test program lives on. In the real one
+   `main` exits, and the client sees a broken connection. Was the money moved? It can't know, and that's what the key is for.
 2. Wake me: a high share of 5xx, no successful transfers when there normally are some, the slowest 1% taking seconds. Tomorrow: more 422 than
    usual, the pool often full, many more password hashes than logins.
 3. It waits for a free one, until its deadline. `in_use` stays at `max`, and durations grow while the database itself isn't slow.

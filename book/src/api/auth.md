@@ -166,7 +166,9 @@ out really logs you out.
 <summary><b>Solution hints</b></summary>
 
 1. `b.RunParallel` shows the limit of the slots. Twice the memory takes roughly twice the time.
-2. `needSession`. Both tests in `contract_test.go` complain: one wants the route in `openapi.yaml`, the other wants a row.
+2. `needSession`. Both tests in `contract_test.go` complain: one wants the route in `openapi.yaml`, the other wants a row. Then
+   the matrix fails again, with 401s on rows you didn't touch, because your route logs its own callers out. Make `order` put it
+   last, like the deletes.
 3. It's the only moment when you have the password itself. After a successful check, compare the stored settings with the current
    ones, and hash again if they differ.
 4. No. We look up the *hash* of the token. Timing could at most reveal something about the hash, and you can't work backwards from

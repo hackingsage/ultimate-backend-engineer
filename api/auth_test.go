@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -136,5 +137,19 @@ func TestPasswordHash(t *testing.T) {
 	}
 	if _, err := p.check(ctx, "x", "damaged"); err == nil {
 		t.Error("a damaged hash must be an error")
+	}
+}
+
+// With every slot taken, the next hash must wait, and give up when its request's time is over.
+func TestPasswordHashesAreLimited(t *testing.T) {
+	t.Parallel()
+	p := newPasswords()
+	for range cap(p.slots) {
+		p.slots <- struct{}{}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if _, err := p.hash(ctx, testPassword); !errors.Is(err, context.DeadlineExceeded) || p.runs.Load() != 0 {
+		t.Errorf("got %v after %d hashes", err, p.runs.Load())
 	}
 }
