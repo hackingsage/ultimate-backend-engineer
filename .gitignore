@@ -2,6 +2,7 @@
 *.exe
 /api/api
 /api/loadgen
+/queue/queue
 # built book
 /book/book/
 # Python
@@ -10,3 +11,4 @@ __pycache__/
 # local settings and scratch
 .env
 /.superpowers/
+/.claude/worktrees/
