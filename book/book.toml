@@ -9,7 +9,7 @@ src = "src"
 default-theme = "light"
 preferred-dark-theme = "ayu"
 smart-punctuation = true
-git-repository-url = "https://github.com/hackingsage/ultimate-backend-engineer"  # shortcut: placeholder until the repo is published
+git-repository-url = "https://github.com/hackingsage/ultimate-backend-engineer"
 edit-url-template = "https://github.com/hackingsage/ultimate-backend-engineer/edit/main/book/{path}"
 additional-js = ["mermaid.min.js", "mermaid-init.js"]
 

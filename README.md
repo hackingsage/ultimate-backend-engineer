@@ -2,6 +2,9 @@
 
 *by [Arul Tripathi](https://github.com/hackingsage)*
 
+[![Read the book](https://img.shields.io/badge/read%20the%20book-Ultimate%20Backend%20Engineer-blue?style=for-the-badge)](https://hackingsage.github.io/ultimate-backend-engineer/)
+[![CI](https://github.com/hackingsage/ultimate-backend-engineer/actions/workflows/ci.yml/badge.svg)](https://github.com/hackingsage/ultimate-backend-engineer/actions/workflows/ci.yml)
+
 Nine backend systems, built for real and then connected, with a book that teaches every line. It's the backend companion of
 [Inference From Scratch](https://github.com/hackingsage/inference-engine).
 
@@ -19,7 +22,9 @@ Nine backend systems, built for real and then connected, with a book that teache
 
 ## The book
 
-It assumes only basic Go and SQL syntax. Read it locally:
+**[hackingsage.github.io/ultimate-backend-engineer](https://hackingsage.github.io/ultimate-backend-engineer/)**
+
+It assumes only basic Go and SQL syntax. To read it locally:
 
 ```powershell
 cargo install mdbook mdbook-mermaid
@@ -31,7 +36,8 @@ mdbook serve book --open
 You need Go 1.27 or newer and PostgreSQL 18 or newer. The first command asks for the password of the `postgres` user.
 
 ```powershell
-cd api
+git clone https://github.com/hackingsage/ultimate-backend-engineer
+cd ultimate-backend-engineer/api
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -f dev-db.sql    # once: a login and two databases
 $env:DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_dev"
 go run . migrate
@@ -52,7 +58,7 @@ Accounts and play-money transfers, with double-entry bookkeeping.
 | Retries | an `Idempotency-Key` makes a repeated request return the first answer, byte for byte |
 | Crashes | a test kills the server in the middle of a load run; the books balance, and every confirmed transfer exists |
 | Access | Argon2id passwords, revocable sessions, API keys with scopes; a test tries every route as five kinds of caller |
-| Speed | median 4,226 transfers/s between 1,000 accounts, p99 16 ms; 804/s when everybody uses the same two accounts (32 clients; everything on one Core Ultra 9 185H laptop). [How it was measured](book/src/api/testing.md) |
+| Speed | median 4,226 transfers/s between 1,000 accounts, p99 16 ms; 804/s when everybody uses the same two accounts (32 clients; everything on one Core Ultra 9 185H laptop). [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/api/testing.html) |
 
 Not there yet, on purpose: a limit on login attempts and TLS come with the gateway (project 3). Don't put this on the internet before that.
 
