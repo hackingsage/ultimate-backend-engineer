@@ -164,6 +164,19 @@ paths:
         "404": { $ref: '#/components/responses/E404' }
         "413": { $ref: '#/components/responses/E413' }
         "422": { $ref: '#/components/responses/E422' }
+  /v1/idempotency-keys:
+    delete:
+      summary: Forget old idempotency keys. Admins only
+      description: >
+        Works for about 5 seconds at most. If `more` is true, call it again. A request whose key is gone
+        counts as new, so nobody may still be retrying it.
+      parameters:
+        - { name: older_than_days, in: query, required: true, schema: { type: integer, minimum: 30, maximum: 3650 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Cleanup' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "403": { $ref: '#/components/responses/E403' }
+        "422": { $ref: '#/components/responses/E422' }
   /healthz:
     get:
       summary: Is the program running?
@@ -324,6 +337,12 @@ components:
         currency: { type: string, enum: [INR, USD, EUR] }
         memo: { type: string }
         created_at: { type: string, format: date-time }
+    Cleanup:
+      type: object
+      required: [deleted, more]
+      properties:
+        deleted: { type: integer, format: int64 }
+        more: { type: boolean, description: "There may be more to delete: call again" }
     Health:
       type: object
       required: [status]

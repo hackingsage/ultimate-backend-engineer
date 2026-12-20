@@ -76,6 +76,7 @@ func TestAccessMatrix(t *testing.T) {
 		"GET /readyz":                   {nil, [5]int{200, 200, 200, 200, 200}},
 		"GET /metrics":                  {nil, [5]int{200, 200, 200, 200, 200}},
 		"DELETE /v1/api-keys/{id}":      {nil, [5]int{401, 401, 403, 404, 204}},
+		"DELETE /v1/idempotency-keys":   {nil, [5]int{401, 401, 403, 403, 403}},
 		"DELETE /v1/sessions/current":   {nil, [5]int{401, 401, 403, 204, 204}},
 	}
 	routes := p.routeTable()
@@ -97,8 +98,8 @@ func TestAccessMatrix(t *testing.T) {
 			id = keyID
 		}
 		for i, token := range []string{"", "ses_madeup", readKey, stranger, p.alice} {
-			if name == "DELETE /v1/sessions/current" && i == 2 {
-				// The read key was revoked by the row above, so it needs a fresh one.
+			if i == 2 && (name == "DELETE /v1/idempotency-keys" || name == "DELETE /v1/sessions/current") {
+				// "DELETE /v1/api-keys/{id}" has revoked the read key by now, so these need a fresh one.
 				token = p.want(t, 201, "POST", "/v1/api-keys", p.alice, newKey)["key"].(string)
 			}
 			got, raw := p.send(context.Background(), rt.method, strings.Replace(rt.path, "{id}", id, 1), token, rand.Text(), r.body)
