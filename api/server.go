@@ -17,12 +17,13 @@ import (
 
 // App holds what the handlers share.
 type App struct {
-	pool *pgxpool.Pool
-	log  *slog.Logger
+	pool      *pgxpool.Pool
+	log       *slog.Logger
+	passwords *passwords
 }
 
 func newApp(pool *pgxpool.Pool, log *slog.Logger) *App {
-	return &App{pool: pool, log: log}
+	return &App{pool: pool, log: log, passwords: newPasswords()}
 }
 
 // ANCHOR: routes
@@ -36,6 +37,15 @@ type route struct {
 
 func (a *App) routeTable() []route {
 	return []route{
+		{"POST", "/v1/users", a.register},
+		{"POST", "/v1/sessions", a.login},
+		{"DELETE", "/v1/sessions/current", a.auth(needSession, a.logout)},
+		{"POST", "/v1/api-keys", a.auth(needSession, a.createAPIKey)},
+		{"GET", "/v1/api-keys", a.auth(needSession, a.listAPIKeys)},
+		{"DELETE", "/v1/api-keys/{id}", a.auth(needSession, a.revokeAPIKey)},
+		{"POST", "/v1/accounts", a.auth(needWrite, a.createAccount)},
+		{"GET", "/v1/accounts", a.auth(needRead, a.listAccounts)},
+		{"GET", "/v1/accounts/{id}", a.auth(needRead, a.getAccount)},
 		{"GET", "/healthz", a.healthz},
 	}
 }

@@ -2,21 +2,10 @@ package main
 
 import (
 	"context"
-	"errors"
 	"io/fs"
 	"sync"
 	"testing"
-
-	"github.com/jackc/pgx/v5/pgconn"
 )
-
-func sqlState(err error) string {
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) {
-		return pg.Code
-	}
-	return ""
-}
 
 func TestMigrateTwice(t *testing.T) {
 	t.Parallel()

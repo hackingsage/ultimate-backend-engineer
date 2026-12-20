@@ -1,9 +1,15 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -44,12 +50,7 @@ func testSchema(t *testing.T) string {
 
 func openPool(t *testing.T, url string) *pgxpool.Pool {
 	t.Helper()
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.MaxConns = 10
-	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	pool, err := connect(context.Background(), url+"&pool_max_conns=10")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,3 +68,92 @@ func testPool(t *testing.T) *pgxpool.Pool {
 }
 
 // ANCHOR_END: test_pool
+
+// ANCHOR: test_app
+// testApp is the whole API over a database of its own. Requests go straight to the handler, without a network.
+type testApp struct {
+	*App
+	h http.Handler
+}
+
+func newTestApp(t *testing.T) *testApp {
+	t.Helper()
+	a := newApp(testPool(t), slog.New(slog.DiscardHandler))
+	return &testApp{a, a.routes()}
+}
+
+// do sends one request. A string body is sent as it is, anything else as JSON.
+func (a *testApp) do(method, path, token string, body any) (int, []byte) {
+	return a.send(context.Background(), method, path, token, "", body)
+}
+
+func (a *testApp) send(ctx context.Context, method, path, token, key string, body any) (int, []byte) {
+	var raw []byte
+	if s, ok := body.(string); ok {
+		raw = []byte(s)
+	} else if body != nil {
+		raw, _ = json.Marshal(body)
+	}
+	r := httptest.NewRequestWithContext(ctx, method, path, bytes.NewReader(raw))
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	if key != "" {
+		r.Header.Set("Idempotency-Key", key)
+	}
+	w := serveOne(a.h, r)
+	return w.Code, w.Body.Bytes()
+}
+
+// ANCHOR_END: test_app
+
+type obj = map[string]any
+
+// want sends a request, checks the status, and returns the decoded body.
+func (a *testApp) want(t *testing.T, status int, method, path, token string, body any) obj {
+	t.Helper()
+	code, raw := a.do(method, path, token, body)
+	if code != status {
+		t.Fatalf("%s %s: got %d, want %d: %s", method, path, code, status, raw)
+	}
+	var out obj
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatalf("%s %s: %v in %q", method, path, err, raw)
+		}
+	}
+	return out
+}
+
+const testPassword = "correct horse"
+
+// user registers and logs in somebody new.
+func (a *testApp) user(t *testing.T) (id, token string) {
+	t.Helper()
+	body := obj{"email": strings.ToLower(rand.Text()) + "@example.com", "password": testPassword}
+	id = a.want(t, 201, "POST", "/v1/users", "", body)["id"].(string)
+	return id, a.want(t, 201, "POST", "/v1/sessions", "", body)["token"].(string)
+}
+
+func (a *testApp) account(t *testing.T, token, currency string) string {
+	t.Helper()
+	return a.want(t, 201, "POST", "/v1/accounts", token, obj{"name": "main", "currency": currency})["id"].(string)
+}
+
+// sameProblem reports whether two error bodies are equal once the request id is removed.
+func sameProblem(t *testing.T, a, b []byte) bool {
+	t.Helper()
+	var x, y obj
+	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
+		t.Fatalf("not JSON: %s / %s", a, b)
+	}
+	delete(x, "request_id")
+	delete(y, "request_id")
+	return reflect.DeepEqual(x, y)
+}
+
+func code(raw []byte) string {
+	var p problem
+	json.Unmarshal(raw, &p)
+	return p.Code
+}
