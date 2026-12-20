@@ -1,6 +1,6 @@
 # Project 2, the job queue: design
 
-Status: waiting for Arul's approval. Nothing is built yet.
+Status: approved by Arul on 2026-12-20.
 
 Part of [Ultimate Backend Engineer](2026-12-20-ultimate-backend-engineer-design.md). Its rules for the repo, the book, dependencies and
 measurements apply here too.
