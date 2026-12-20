@@ -20,7 +20,7 @@ import (
 var (
 	goodName    = regexp.MustCompile(`^[a-z0-9._-]{1,64}$`)
 	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
-	errNotFound = fail(http.StatusNotFound, "not_found", "there is no such job")
+	errNotFound = fail(http.StatusNotFound, "not_found", "there is nothing with this id")
 )
 
 const jobColumns = `id, queue, kind, payload, state, run_at, attempts, max_attempts, unique_key, worker, last_error,

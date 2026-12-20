@@ -122,6 +122,7 @@ func (a *App) runBackground(ctx context.Context) {
 			return err
 		})
 	})
+	wg.Go(func() { a.every(ctx, time.Second, "run schedules", a.runSchedules) })
 	wg.Go(func() {
 		a.every(ctx, time.Hour, "delete old jobs", func(ctx context.Context) error {
 			_, err := a.deleteOld(ctx)
