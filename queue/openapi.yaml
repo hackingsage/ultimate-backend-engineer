@@ -1,0 +1,302 @@
+openapi: 3.1.0
+info:
+  title: Job queue
+  version: "1.0"
+  description: >
+    Producers add jobs, workers take them. A job can run more than once, so make it safe to repeat.
+    Every error is a problem document (RFC 9457); programs should look at its `code`. Any route can
+    also answer 500 or 503.
+servers:
+  - url: http://127.0.0.1:8082
+paths:
+  /v1/jobs:
+    post:
+      summary: Add a job
+      security: [{ producer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewJob' }
+      responses:
+        "201": { description: Added, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        "200": { description: "It was already there, with the same unique_key", content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "413": { $ref: '#/components/responses/E413' }
+        "422": { $ref: '#/components/responses/E422' }
+    get:
+      summary: List jobs, newest first
+      security: [{ producer: [] }]
+      parameters:
+        - { name: queue, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/State' } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: cursor, in: query, description: next_cursor from the previous page, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/JobPage' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+  /v1/jobs/{id}:
+    get:
+      summary: View a job
+      security: [{ producer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+    delete:
+      summary: Cancel a job that is still waiting
+      security: [{ producer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Cancelled }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "409": { $ref: '#/components/responses/E409' }
+  /v1/jobs/{id}/retry:
+    post:
+      summary: Run a dead job again, within 14 days of its first attempt
+      security: [{ producer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Waiting again, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "409": { $ref: '#/components/responses/E409' }
+  /v1/schedules:
+    post:
+      summary: Add a repeating job
+      security: [{ producer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewSchedule' }
+      responses:
+        "201": { description: Added, content: { application/json: { schema: { $ref: '#/components/schemas/Schedule' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "409": { $ref: '#/components/responses/E409' }
+        "413": { $ref: '#/components/responses/E413' }
+        "422": { $ref: '#/components/responses/E422' }
+    get:
+      summary: List schedules
+      security: [{ producer: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ScheduleList' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+  /v1/schedules/{id}:
+    delete:
+      summary: Stop a repeating job. Jobs already added stay
+      security: [{ producer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+  /v1/leases:
+    post:
+      summary: Take jobs. Waits up to wait_seconds if there are none
+      security: [{ worker: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeaseRequest' }
+      responses:
+        "200": { description: Perhaps empty, content: { application/json: { schema: { $ref: '#/components/schemas/LeaseList' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "413": { $ref: '#/components/responses/E413' }
+        "422": { $ref: '#/components/responses/E422' }
+  /v1/leases/{token}/renew:
+    post:
+      summary: Keep a lease for longer
+      security: [{ worker: [] }]
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Renewed' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "409": { $ref: '#/components/responses/E409' }
+  /v1/leases/{token}/complete:
+    post:
+      summary: Report success. Safe to repeat
+      security: [{ worker: [] }]
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Empty' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "409": { $ref: '#/components/responses/E409' }
+  /v1/leases/{token}/fail:
+    post:
+      summary: Report failure
+      security: [{ worker: [] }]
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Failure' }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Empty' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "409": { $ref: '#/components/responses/E409' }
+        "413": { $ref: '#/components/responses/E413' }
+  /healthz:
+    get:
+      summary: Is the program running?
+      security: []
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+  /readyz:
+    get:
+      summary: Can it serve requests now?
+      security: []
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
+        "503": { $ref: '#/components/responses/E503' }
+  /metrics:
+    get:
+      summary: Metrics in the Prometheus text format
+      security: []
+      responses:
+        "200": { description: OK, content: { text/plain: { schema: { type: string } } } }
+components:
+  securitySchemes:
+    producer: { type: http, scheme: bearer, description: PRODUCER_TOKEN }
+    worker: { type: http, scheme: bearer, description: WORKER_TOKEN }
+  responses:
+    E400: { description: Malformed request, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E401: { description: "Missing token, or not the one for this route", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E404: { description: Nothing with this id, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E409: { description: Not possible in its present state, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E413: { description: Body over 64 KiB, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E422: { description: "Understood, but refused", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E503: { description: Temporarily unavailable, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  schemas:
+    State: { type: string, enum: [ready, leased, done, dead, cancelled] }
+    Empty: { type: object }
+    NewJob:
+      type: object
+      required: [queue, kind, payload]
+      properties:
+        queue: { type: string, pattern: '^[a-z0-9._-]{1,64}$' }
+        kind: { type: string, pattern: '^[a-z0-9._-]{1,64}$' }
+        payload: { description: Any JSON value }
+        run_at: { type: string, format: date-time }
+        max_attempts: { type: integer, minimum: 1, maximum: 25, default: 10 }
+        unique_key: { type: string, minLength: 1, maxLength: 255 }
+    Job:
+      type: object
+      required: [id, queue, kind, payload, state, run_at, attempts, max_attempts, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        queue: { type: string }
+        kind: { type: string }
+        payload: { description: Any JSON value }
+        state: { $ref: '#/components/schemas/State' }
+        run_at: { type: string, format: date-time }
+        attempts: { type: integer }
+        max_attempts: { type: integer }
+        unique_key: { type: string }
+        worker: { type: string }
+        last_error: { type: string }
+        created_at: { type: string, format: date-time }
+        first_attempt_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    JobPage:
+      type: object
+      required: [jobs]
+      properties:
+        jobs: { type: array, items: { $ref: '#/components/schemas/Job' } }
+        next_cursor: { type: string }
+    NewSchedule:
+      type: object
+      required: [name, cron, queue, kind, payload]
+      properties:
+        name: { type: string, pattern: '^[a-z0-9._-]{1,64}$' }
+        cron: { type: string, description: "Five fields, in UTC, like 0 9 * * 1-5" }
+        queue: { type: string, pattern: '^[a-z0-9._-]{1,64}$' }
+        kind: { type: string, pattern: '^[a-z0-9._-]{1,64}$' }
+        payload: { description: Any JSON value }
+        max_attempts: { type: integer, minimum: 1, maximum: 25, default: 10 }
+    Schedule:
+      type: object
+      required: [id, name, cron, queue, kind, payload, max_attempts, next_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        cron: { type: string }
+        queue: { type: string }
+        kind: { type: string }
+        payload: { description: Any JSON value }
+        max_attempts: { type: integer }
+        next_at: { type: string, format: date-time }
+    ScheduleList:
+      type: object
+      required: [schedules]
+      properties:
+        schedules: { type: array, items: { $ref: '#/components/schemas/Schedule' } }
+    LeaseRequest:
+      type: object
+      required: [queue, worker, max]
+      properties:
+        queue: { type: string, pattern: '^[a-z0-9._-]{1,64}$' }
+        worker: { type: string, minLength: 1, maxLength: 100 }
+        max: { type: integer, minimum: 1, maximum: 100 }
+        wait_seconds: { type: integer, minimum: 0, maximum: 20, default: 0 }
+    Lease:
+      type: object
+      required: [token, lease_seconds, job]
+      properties:
+        token: { type: string, format: uuid }
+        lease_seconds: { type: integer }
+        job: { $ref: '#/components/schemas/LeasedJob' }
+    LeasedJob:
+      type: object
+      required: [id, kind, payload, attempt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        payload: { description: Any JSON value }
+        attempt: { type: integer, description: 1 for the first }
+    LeaseList:
+      type: object
+      required: [leases]
+      properties:
+        leases: { type: array, items: { $ref: '#/components/schemas/Lease' } }
+    Renewed:
+      type: object
+      required: [lease_seconds]
+      properties:
+        lease_seconds: { type: integer }
+    Failure:
+      type: object
+      properties:
+        error: { type: string, description: The first 1000 characters are kept }
+        for_good: { type: boolean, default: false, description: A retry would not help }
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, const: ok }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+        request_id: { type: string }
