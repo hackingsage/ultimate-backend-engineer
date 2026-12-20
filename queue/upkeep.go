@@ -28,12 +28,16 @@ func (a *App) expireLeases(ctx context.Context) (n int, err error) {
 
 // ANCHOR_END: expire
 
+// ctid is where a row is stored. Our lock keeps the row there, and with it Postgres goes straight to the
+// batch. With "id in (...)" instead, it read the whole table for every batch.
+const deleteOldSQL = `delete from jobs where ctid = any(array(select ctid from jobs
+	where finished_at < now() - interval '7 days' and (state <> 'dead' or finished_at < now() - interval '30 days')
+	limit $1 for update skip locked))`
+
 // deleteOld removes finished jobs: done and cancelled ones after a week, dead ones after a month.
 func (a *App) deleteOld(ctx context.Context) (n int64, err error) {
 	for {
-		tag, err := a.pool.Exec(ctx, `delete from jobs where id in (select id from jobs
-			where finished_at < now() - interval '7 days' and (state <> 'dead' or finished_at < now() - interval '30 days')
-			limit $1 for update skip locked)`, upkeepBatch)
+		tag, err := a.pool.Exec(ctx, deleteOldSQL, upkeepBatch)
 		n += tag.RowsAffected()
 		if err != nil || tag.RowsAffected() < upkeepBatch {
 			return n, err

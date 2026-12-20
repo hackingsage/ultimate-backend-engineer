@@ -45,14 +45,27 @@ func TestTwoSchedulers(t *testing.T) {
 	a := newTestApp(t)
 	a.addSchedule(t, "* * * * *")
 	a.exec(t, "update schedules set next_at = date_trunc('minute', now())")
+	// Nobody can add a job while we hold this lock. So everybody who got past the schedule is now waiting
+	// at the same point, and they really do overlap.
+	ctx := context.Background()
+	gate, err := a.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gate.Rollback(ctx)
+	if _, err := gate.Exec(ctx, "lock table jobs in share mode"); err != nil {
+		t.Fatal(err)
+	}
 	var wg sync.WaitGroup
-	for range 10 {
+	for range 5 {
 		wg.Go(func() {
-			if err := a.runSchedules(context.Background()); err != nil {
+			if err := a.runSchedules(ctx); err != nil {
 				t.Error(err)
 			}
 		})
 	}
+	time.Sleep(300 * time.Millisecond)
+	gate.Rollback(ctx)
 	wg.Wait()
 	if n := a.number(t, "select count(*) from jobs"); n != 1 {
 		t.Errorf("%d jobs, want 1", n)
