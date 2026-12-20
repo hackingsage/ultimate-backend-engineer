@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 )
@@ -31,6 +33,8 @@ func run(ctx context.Context, args []string) error {
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	switch args[0] {
+	case "work":
+		return work(ctx, log)
 	case "serve", "migrate":
 	default:
 		return errors.New(usage)
@@ -87,3 +91,26 @@ func (a *App) serve(ctx context.Context, ln net.Listener) error {
 }
 
 // ANCHOR_END: serve
+
+// work runs a worker. It needs no database: the queue's address and a token are enough.
+func work(ctx context.Context, log *slog.Logger) error {
+	slots, err := strconv.Atoi(cmp.Or(os.Getenv("SLOTS"), "8"))
+	if err != nil || slots < 1 || slots > 1000 {
+		return errors.New("SLOTS must be 1 to 1000")
+	}
+	token, key := os.Getenv("WORKER_TOKEN"), os.Getenv("LEDGER_KEY")
+	if token == "" || key == "" {
+		return errors.New("set WORKER_TOKEN, and LEDGER_KEY to a ledger API key that can write")
+	}
+	host, _ := os.Hostname()
+	w := &worker{
+		client:   newClient(cmp.Or(os.Getenv("QUEUE_URL"), "http://127.0.0.1:8082"), token),
+		queue:    cmp.Or(os.Getenv("QUEUE"), "ledger"),
+		name:     fmt.Sprintf("%.80s-%d", host, os.Getpid()),
+		slots:    slots,
+		handlers: ledgerHandlers(cmp.Or(os.Getenv("LEDGER_URL"), "http://127.0.0.1:8081"), key, os.Getenv("LEDGER_ADMIN_KEY")),
+		log:      log,
+	}
+	log.Info("working", "queue", w.queue, "name", w.name, "slots", slots)
+	return w.run(ctx)
+}

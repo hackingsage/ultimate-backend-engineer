@@ -1,0 +1,125 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"io"
+	"math/rand/v2"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// victim is a real process that can be killed and started again.
+type victim struct {
+	program string
+	args    []string
+	env     []string
+	cmd     *exec.Cmd
+}
+
+func (v *victim) start(t *testing.T) {
+	t.Helper()
+	v.cmd = exec.Command(v.program, v.args...)
+	v.cmd.Env = v.env
+	out, err := v.cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	lines := bufio.NewReader(out)
+	if _, err := lines.ReadBytes('\n'); err != nil { // "listening" or "working"
+		t.Fatalf("%v did not start: %v", v.args, err)
+	}
+	go io.Copy(io.Discard, lines)
+}
+
+func (v *victim) kill() {
+	v.cmd.Process.Kill() // no warning, no cleanup
+	v.cmd.Wait()
+}
+
+// freeAddr finds a port for a server that must come back at the same address after a kill.
+func freeAddr(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().String()
+}
+
+// ANCHOR: chaos
+func TestChaos(t *testing.T) {
+	t.Parallel()
+	const transfers = 3000
+	ledger := ledgerStart(t, transfers) // a real ledger, with just enough money in the first account
+	url := testSchema(t)
+	pool := openPool(t, url)
+	if err := migrate(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(t.TempDir(), "queue.exe")
+	if out, err := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	// Two copies of the queue, and two workers for each.
+	var victims []*victim
+	for range 2 {
+		addr := freeAddr(t)
+		env := append(os.Environ(), "DATABASE_URL="+url, "ADDR="+addr, "QUEUE_URL=http://"+addr, "LEASE=2s",
+			"PRODUCER_TOKEN="+testProducer, "WORKER_TOKEN="+testWorker, "LEDGER_URL="+ledger.url, "LEDGER_KEY="+ledger.key)
+		for _, command := range []string{"serve", "work", "work"} {
+			victims = append(victims, &victim{program: program, args: []string{command}, env: env})
+		}
+	}
+	a := newApp(pool, nil, config{})
+	app := &testApp{a, nil}
+	app.exec(t, `insert into jobs (queue, kind, payload, max_attempts) select 'ledger', 'ledger.transfer', $1, 25 from generate_series(1, $2)`,
+		ledger.pay(1), transfers)
+	for _, v := range victims {
+		v.start(t)
+	}
+	defer func() {
+		for _, v := range victims {
+			v.kill()
+		}
+	}()
+
+	kills := 0
+	for start := time.Now(); time.Since(start) < 10*time.Second; kills++ {
+		time.Sleep(300 * time.Millisecond)
+		v := victims[rand.IntN(len(victims))]
+		v.kill()
+		v.start(t)
+	}
+
+	// Now leave them alone, and let them finish.
+	left := func() int64 { return app.number(t, "select count(*) from jobs where state not in ('done', 'dead')") }
+	for start := time.Now(); left() > 0; time.Sleep(200 * time.Millisecond) {
+		if time.Since(start) > time.Minute {
+			t.Fatalf("%d jobs still aren't finished", left())
+		}
+	}
+	if n := app.number(t, "select count(*) from jobs where state = 'done'"); n != transfers {
+		t.Errorf("%d jobs done, want %d", n, transfers)
+	}
+	if got := ledger.received(t); got != float64(transfers) {
+		t.Errorf("%v arrived, want %d", got, transfers)
+	}
+	ledger.reconcile(t)
+	again := app.number(t, "select count(*) from jobs where attempts > 1")
+	if again == 0 {
+		t.Error("no job ran twice, so this test has proved nothing")
+	}
+	t.Logf("%d kills; %d of %d jobs needed more than one attempt", kills, again, transfers)
+}
+
+// ANCHOR_END: chaos
