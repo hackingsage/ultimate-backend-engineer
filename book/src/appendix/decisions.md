@@ -53,7 +53,8 @@ two we take from others.
 
 **Why.** There's no moment at which a crash could separate them. It needs no second system such as Redis.
 
-**What we gave up.** Keys live in the main database, and for now forever.
+**What we gave up.** Keys fill the main database until a daily job deletes them, after 30 days. A retry that comes later than that
+pays again.
 
 ## 7. Random tokens in the database, not JWT
 

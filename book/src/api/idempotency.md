@@ -96,8 +96,9 @@ checks that nothing is left behind, and that a retry with the same key then work
 >
 > - **Remember failures too.** Some payment APIs do: once a request has started, the same key returns the same error. A client
 >   then always gets one answer per key, but needs a new key after fixing the problem.
-> - **Let keys expire.** Ours are kept forever, which is simple and slowly fills the disk. Deleting them after a day or so is
->   normal. We'll do it when we have a job queue to run the cleanup.
+> - **Forget keys sooner.** An admin-only route, `DELETE /v1/idempotency-keys`, deletes ours once they are at least 30 days
+>   old, and the job queue (project 2) calls it daily. Many APIs delete after a day or so, which needs less disk. But once a key
+>   is gone, a late retry pays again, so keep keys for longer than any client keeps retrying.
 > - **Natural keys.** If an order can be paid only once, then `unique (order_id)` on the payments table does the job without
 >   any extra header. Use it when your data offers one.
 

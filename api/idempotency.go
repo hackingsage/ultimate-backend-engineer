@@ -16,7 +16,7 @@ var goodKey = regexp.MustCompile(`^[ -~]{1,255}$`) // printable ASCII
 // ANCHOR: idempotent
 // idempotent runs fn once per Idempotency-Key, however often the request is sent. The key, the money and
 // the saved response are committed together, so after a crash either all three exist or none do.
-// shortcut: idempotency keys are kept forever, delete old ones once the queue (project 2) can run the cleanup
+// Keys are deleted through DELETE /v1/idempotency-keys, after at least 30 days. From then on, the same request runs again.
 func (a *App) idempotent(w http.ResponseWriter, r *http.Request, p principal, body []byte,
 	fn func(tx pgx.Tx) (any, error)) error {
 
