@@ -11,6 +11,7 @@ import (
 )
 
 // ANCHOR: migrate
+
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
 
