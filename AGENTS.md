@@ -13,6 +13,7 @@ Nine backend systems that teach backend engineering, and a book (`book/`) that e
 ```
 cd api && go vet ./... && go test -race ./...     # needs TEST_DATABASE_URL, see README
 cd queue && go vet ./... && go test -race ./...   # needs its own TEST_DATABASE_URL, and builds ../api
+cd gateway && go vet ./... && go test -race ./... # needs the ledger's TEST_DATABASE_URL, and builds ../api
 python book/check_links.py && mdbook build book
 ```
 
@@ -27,6 +28,10 @@ python book/check_links.py && mdbook build book
   `Idempotency-Key`; never make that key depend on the attempt.
 - **The ledger keeps idempotency keys for 30 days. The queue hands a job out for at most 20 days after its first attempt, and
   reruns a dead one for 14.** Change one, and you must think about all three. `first_attempt_at` is set once and never again.
+- **The gateway decides on cleaned headers.** Clean first, then decide: a client can make us drop any header by naming it in
+  `Connection`. `repeatable` must never say yes to something that the copy can't recognise as a repetition.
+- **Every `pool.pick` needs exactly one `pool.done`**, on every path.
+- **The chaos tests aim on purpose.** Before you simplify one, put a bug back in and check that it's still caught, several times.
 - **A new route** needs a line in `openapi.yaml` and a row in `TestAccessMatrix`. Both tests fail until it has them.
 - **Never edit a migration that has been committed.** Add a new file.
 - **Tests fail without a database.** Don't turn that into a skip.

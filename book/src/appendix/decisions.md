@@ -103,3 +103,28 @@ pays again.
 **Why.** Choosing a leader safely is a hard problem of its own, and here we don't need one.
 
 **What we gave up.** Some idle queries: each copy looks every second.
+
+## 13. Our own proxy, on Go's HTTP library
+
+**Decision.** We forward, balance and retry ourselves. Go reads and writes the HTTP.
+
+**Why.** These are the lessons of this part. Parsing HTTP isn't, and mistakes there are security holes.
+
+**What we gave up.** WebSockets, trailers, and the years of experience in `httputil.ReverseProxy`. We ask it for a
+[second opinion](../gateway/forwarding.md) in a test.
+
+## 14. Repeat only what is safe, and be honest about the rest
+
+**Decision.** Reads and requests with an `Idempotency-Key` are tried on another copy. Others only if they can't have arrived.
+
+**Why.** Opening an account twice is worse than an error message.
+
+**What we gave up.** Some errors that a bolder gateway would have hidden, perhaps correctly.
+
+## 15. A login limit per account, although it can be abused
+
+**Decision.** 10 failed logins per email in 15 minutes, counted in the ledger's database.
+
+**Why.** A limit per address doesn't stop somebody with a thousand addresses.
+
+**What we gave up.** A stranger can keep you from logging in for 15 minutes. [Not So Fast](../gateway/limits.md) lists ways out.

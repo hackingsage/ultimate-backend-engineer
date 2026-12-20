@@ -40,3 +40,13 @@ Terms in the order you'll usually meet them. The chapter that explains each one 
 | **At least once** | It happens, perhaps more than once. The opposite mistake is "at most once". [It will run twice](../queue/twice.md) |
 | **Cron expression** | Five fields that describe repeating times. [Every day at nine](../queue/cron.md) |
 | **Long polling** | A request that the server answers only when there's news, or when time is up. [Waking up](../queue/waking.md) |
+| **Gateway / reverse proxy** | One address in front of many copies of a service. [One door](../gateway/one-door.md) |
+| **Hop-by-hop header** | A header about one connection only, which a proxy must not pass on. [Forwarding](../gateway/forwarding.md) |
+| **Round robin** | Taking turns, whoever is busy. [Which one?](../gateway/balancing.md) |
+| **Two random choices** | Pick two copies by chance, and take the less busy one. [Which one?](../gateway/balancing.md) |
+| **Circuit breaker** | Stops sending requests to a copy that keeps failing, and tries again later with a single one. [Dead, slow or busy](../gateway/breaker.md) |
+| **Retry budget** | A limit on all retries together, as a share of the traffic. [Trying again](../gateway/retries.md) |
+| **Hedging** | Asking a second copy without giving up on the first. [Trying again](../gateway/retries.md) |
+| **Token bucket** | A limit that allows short bursts and a steady average. [Not so fast](../gateway/limits.md) |
+| **TLS termination** | The encryption ends at the gateway. [TLS](../gateway/tls.md) |
+| **Certificate** | A signed statement about whose public key this is. [TLS](../gateway/tls.md) |

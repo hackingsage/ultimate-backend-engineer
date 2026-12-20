@@ -12,7 +12,7 @@ Nine backend systems, built for real and then connected, with a book that teache
 |---|---|---|---|---|---|
 | 1 | Ledger API | [`api/`](api/) | Go | HTTP, SQL, authentication, transactions, API design | **built** |
 | 2 | Job queue | [`queue/`](queue/) | Go | concurrency, workers, retries, reliability | **built** |
-| 3 | API gateway | `gateway/` | Go | networking, proxies, load balancing, timeouts | planned |
+| 3 | API gateway | [`gateway/`](gateway/) | Go | networking, proxies, load balancing, timeouts | **built** |
 | 4 | Distributed cache | `cache/` | Go | caching, consistency, coordination | planned |
 | 5 | Message broker | `broker/` | Go | streaming, persistence, delivery guarantees | planned |
 | 6 | RAG platform | `rag/` | Python | async APIs, ingestion pipelines, AI infrastructure | planned |
@@ -60,7 +60,7 @@ Accounts and play-money transfers, with double-entry bookkeeping.
 | Access | Argon2id passwords, revocable sessions, API keys with scopes; a test tries every route as five kinds of caller |
 | Speed | median 4,226 transfers/s (three rounds: 3,671 to 5,997) between 1,000 accounts; 804/s (412 to 927) when everybody uses the same two accounts (32 clients; everything on one Core Ultra 9 185H laptop). [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/api/testing.html) |
 
-Not there yet, on purpose: a limit on login attempts and TLS come with the gateway (project 3). Don't put this on the internet before that.
+Put the [gateway](#project-3-the-api-gateway) in front before anybody else can reach it: TLS and most limits are there.
 
 ## Project 2: the job queue
 
@@ -86,6 +86,28 @@ go run . serve                                                              # ht
 The book's chapter "Work That Can Wait, and a First Job" adds a worker and a first scheduled transfer.
 [`queue/openapi.yaml`](queue/openapi.yaml) describes every route.
 
+## Project 3: the API gateway
+
+One address in front of several copies of the ledger. Standard library only.
+
+| | |
+|---|---|
+| A dying copy | killed three times under load: 0 of 73,558 transfers failed, 21 were quietly sent to another copy. [Details](https://hackingsage.github.io/ultimate-backend-engineer/gateway/plugs.html) |
+| Retries | only what's safe to repeat, and at most a tenth of the traffic; otherwise an honest "it may have worked" |
+| Choosing a copy | the less busy of two random ones, with health checks and a circuit breaker |
+| Limits | per address, per token, and strict ones for logins; HTTPS with a certificate |
+| Cost | about a quarter of a millisecond per request |
+| Speed | three copies on one laptop are *not* faster than one: they share a machine and a database |
+
+```powershell
+# three ledgers, in the api folder
+$env:DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_dev"
+go build -o api.exe .
+foreach ($port in 8081, 8083, 8084) { $env:ADDR = "127.0.0.1:$port"; Start-Process .\api.exe serve -WindowStyle Hidden }
+# the gateway, in the gateway folder: http://127.0.0.1:8000
+go run . serve dev.json
+```
+
 ## Tests
 
 ```powershell
@@ -95,6 +117,9 @@ go vet ./...; go test ./...          # add -race if you have a C compiler
 cd ../queue
 $env:TEST_DATABASE_URL = "postgres://queue_dev:queue_dev@127.0.0.1:5432/queue_test"
 go vet ./...; go test ./...          # about 20 seconds: one test kills programs at random
+cd ../gateway
+$env:TEST_DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_test"
+go vet ./...; go test ./...          # about 20 seconds: one test kills, freezes and mutes ledgers
 cd ..; python book/check_links.py; mdbook build book
 ```
 

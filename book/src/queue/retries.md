@@ -82,8 +82,8 @@ safe. Here, it is.)
 > [!NOTE]
 > **What could be different**
 >
-> - **A retry budget**: "retries may add at most 10% to the traffic". It limits the whole storm and not each job. Our gateway, the next project, has one.
-> - **A circuit breaker**: after many failures in a row, stop asking for a while. The gateway will have that as well.
+> - **A retry budget**: "retries may add at most 10% to the traffic". It limits the whole storm and not each job. Our gateway has one, in [Part III](../gateway/retries.md).
+> - **A circuit breaker**: after many failures in a row, stop asking for a while. The gateway [has that as well](../gateway/breaker.md).
 > - **`Retry-After`**: a server can say when to come back. Ours doesn't send it, so we don't read it.
 
 > [!TIP]

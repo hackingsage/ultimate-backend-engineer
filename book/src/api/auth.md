@@ -141,8 +141,8 @@ out really logs you out.
 >   often wise: passwords are a responsibility.
 > - **Cookies.** A browser would hold the session in an `HttpOnly` cookie, where scripts on the page can't read it. Then you
 >   need protection against other sites sending requests with it.
-> - **A limit on login attempts.** It's missing here, and it matters: our API lets you guess passwords as fast as the slots
->   allow. The gateway, our third project, adds it for every service at once. Don't put this one on the internet before that.
+> - **No limit on login attempts.** Then anybody could guess passwords as fast as the slots allow. The call to `countLogin` above
+>   prevents that, together with a second limit in the gateway. Part III explains both, in [Not So Fast](../gateway/limits.md).
 
 > [!TIP]
 > **Try it**

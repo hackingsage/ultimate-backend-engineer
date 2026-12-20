@@ -4,6 +4,7 @@
 /api/loadgen
 /queue/queue
 /gateway/gateway
+/gateway/tls.json
 *.pem
 # built book
 /book/book/

@@ -121,8 +121,8 @@ different moments. Under repeatable read, the whole transaction sees one frozen 
 >
 > - **The official Prometheus library.** It's faster and more complete, and in a real project I'd use it. Writing it once by hand shows that
 >   there's no magic in it.
-> - **A separate port for `/metrics`.** Ours is open to anybody who can reach the API, and it tells them how busy we are. Until the
->   gateway hides it, that's one more reason to keep this service off the internet.
+> - **A separate port for `/metrics`.** Ours is open to anybody who can reach the API, and it tells them how busy we are. In
+>   Part III, [the gateway](../gateway/one-door.md) hides it from the outside.
 > - **Tracing.** One request across five services needs more than a log line. We'll add it when there are services to trace.
 
 > [!TIP]

@@ -33,6 +33,18 @@
 - [Waking Up](queue/waking.md)
 - [Chaos](queue/chaos.md)
 
+# Part III: The API Gateway (Go)
+
+- [One Door](gateway/one-door.md)
+- [Forwarding a Request](gateway/forwarding.md)
+- [Time Is a Budget](gateway/timeouts.md)
+- [Which One?](gateway/balancing.md)
+- [Dead, Slow or Busy](gateway/breaker.md)
+- [Trying Again, Safely](gateway/retries.md)
+- [Not So Fast](gateway/limits.md)
+- [TLS: Who Am I Talking To?](gateway/tls.md)
+- [Pulling Plugs](gateway/plugs.md)
+
 ---
 
 [Glossary](appendix/glossary.md)

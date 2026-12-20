@@ -128,7 +128,7 @@ The four questions again, and this time the answers belong to two programs toget
 3. **What if it stops halfway?** The lease runs out, and somebody else takes over.
 4. **How would I know?** The age of the oldest job, the number of dead ones, and `last_error`.
 
-Next comes the gateway. So far, everybody has talked to one ledger at one address. Soon there will be three of them, and something has to stand in front.
+Next comes [the gateway](../gateway/one-door.md). So far, everybody has talked to one ledger at one address. Soon there will be three of them, and something has to stand in front.
 
 ## Exercises
 

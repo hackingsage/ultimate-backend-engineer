@@ -44,3 +44,12 @@ wins.
 - Martin Kleppmann, [*How to do distributed locking*](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html): leases,
   and why a token is needed.
 - [River](https://github.com/riverqueue/river), a job queue for Go and Postgres used in production. Compare its claiming query with ours.
+
+## Gateways and overload
+
+- Michael Mitzenmacher, *The Power of Two Choices in Randomized Load Balancing*: the paper behind [Which One?](../gateway/balancing.md)
+- Google, [*Handling Overload*](https://sre.google/sre-book/handling-overload/) and
+  [*Addressing Cascading Failures*](https://sre.google/sre-book/addressing-cascading-failures/), from the SRE book: retry budgets, and why
+  they exist.
+- Jeffrey Dean and Luiz André Barroso, *The Tail at Scale*: hedging, and why the slowest requests matter most.
+- The source of [`httputil.ReverseProxy`](https://pkg.go.dev/net/http/httputil#ReverseProxy). After this part, you can read all of it.

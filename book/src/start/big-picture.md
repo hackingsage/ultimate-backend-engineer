@@ -1,12 +1,12 @@
 # The Big Picture: Nine Systems, One Ledger
 
-Here is where we're going. The ledger API and the job queue exist today. Everything with a dashed border is the
+Here is where we're going. The ledger API, the job queue and the gateway exist today. Everything with a dashed border is the
 rest of the journey.
 
 ```mermaid
 flowchart LR
-    C["client"] -.-> G["gateway (3)"]
-    G -.-> A["ledger API (1)"]
+    C["client"] --> G["gateway (3)"]
+    G --> A["ledger API (1)"]
     A --- P[("Postgres")]
     Q["job queue (2)"] -- "scheduled transfers" --> A
     Q --- P
@@ -17,7 +17,7 @@ flowchart LR
     R["registry (9)"] -. "where is everyone?" .-> G
     D["RAG platform (6)"] -. "ingestion jobs" .-> Q
     classDef plan stroke-dasharray: 5 5
-    class G,K,B,W,N,R,D plan
+    class K,B,W,N,R,D plan
 ```
 
 ## Why a ledger?
@@ -49,4 +49,4 @@ You'll see the same four questions in every part. Try them on anything you build
 3. **What if it stops halfway?** Programs crash between any two lines.
 4. **How would I know?** If it broke at 3 a.m., what would tell me?
 
-Part I answers all four for one API, and Part II for work that happens later. Let's [send it a request](../api/first-request.md).
+Part I answers all four for one API, Part II for work that happens later, and Part III for a service with several copies. Let's [send it a request](../api/first-request.md).
