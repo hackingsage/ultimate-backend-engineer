@@ -1,0 +1,11 @@
+{
+  "listen": "127.0.0.1:8000",
+  "admin": "127.0.0.1:8001",
+  "routes": [
+    {
+      "prefix": "/v1/",
+      "copies": ["http://127.0.0.1:8081", "http://127.0.0.1:8083", "http://127.0.0.1:8084"],
+      "login_paths": ["POST /v1/sessions", "POST /v1/users"]
+    }
+  ]
+}
