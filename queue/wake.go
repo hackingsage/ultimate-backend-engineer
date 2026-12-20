@@ -17,7 +17,7 @@ const wakeChannel = "queue_jobs"
 // waker tells waiting requests that their queue may have a new job.
 type waker struct {
 	mu        sync.Mutex
-	waiting   map[string]chan struct{} // by queue; closed to wake everybody who waits on it
+	waiting   map[string]chan struct{} // by queue; closed to wake everybody who waits on it. shortcut: a name is kept until its queue gets a job, clean up if workers ever ask for made-up queues
 	listening atomic.Bool
 }
 
@@ -123,6 +123,7 @@ func (a *App) runBackground(ctx context.Context) {
 		})
 	})
 	wg.Go(func() { a.every(ctx, time.Second, "run schedules", a.runSchedules) })
+	wg.Go(func() { a.every(ctx, time.Minute, "retire old jobs", a.retireOld) })
 	wg.Go(func() {
 		a.every(ctx, time.Hour, "delete old jobs", func(ctx context.Context) error {
 			_, err := a.deleteOld(ctx)

@@ -48,7 +48,7 @@ paths:
         "401": { $ref: '#/components/responses/E401' }
         "404": { $ref: '#/components/responses/E404' }
     delete:
-      summary: Cancel a job that is still waiting
+      summary: Cancel a job that nobody has tried yet
       security: [{ producer: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -195,7 +195,7 @@ components:
         payload: { description: Any JSON value }
         run_at: { type: string, format: date-time }
         max_attempts: { type: integer, minimum: 1, maximum: 25, default: 10 }
-        unique_key: { type: string, minLength: 1, maxLength: 255 }
+        unique_key: { type: string, minLength: 1, maxLength: 255, description: Remembered as long as the job is. Finished jobs are deleted after 7 days and dead ones after 30 }
     Job:
       type: object
       required: [id, queue, kind, payload, state, run_at, attempts, max_attempts, created_at]

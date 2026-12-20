@@ -69,11 +69,15 @@ broken in a way that waiting doesn't cure, or the code is. Often you fix the bug
 
 The limit of 14 days looks arbitrary. It isn't. [The next chapter](twice.md) shows how an innocent retry on day 31 would pay somebody twice.
 
+Read the error message for a job that's too old. It used to end with "add a new job". That was advice to pay twice! A new job has a new id, so the ledger can't know that it has seen this payment
+before. Now it says to *check first*. Error messages are part of the design: people do what they say.
+
 > [!WARNING]
 > **Common mistake: retries on top of retries**
 >
 > The client library tries 3 times. The worker calls it 3 times. The queue gives the job out 10 times. That's 90 requests for one job, all at a moment when the other
-> side is in trouble. Retry in **one** place. Ours is the queue: the worker sends each transfer once per attempt.
+> side is in trouble. Retry in **one** place. Ours is the queue. (Even so, Go's HTTP client may send a request a second time by itself, if a connection breaks and the request has an `Idempotency-Key`. It takes that header as a promise that repeating is
+safe. Here, it is.)
 
 > [!NOTE]
 > **What could be different**

@@ -52,7 +52,8 @@ stateDiagram-v2
     leased --> done: it worked
     leased --> ready: it failed, or the worker went silent
     leased --> dead: no attempts left, or no point in trying
-    ready --> cancelled
+        ready --> cancelled: before the first attempt
+
     dead --> ready: somebody says "try again"
 ```
 
@@ -70,9 +71,24 @@ produced a leased job without an end, that job would be stuck forever, and silen
 ```
 
 You know this shape from [Retries Without Double Payment](../api/idempotency.md). The producer's network is no better than anybody else's,
-so it may send the same job twice. With a `unique_key`, the second request gets the first job back.
+so it may send the same job twice. With a `unique_key`, the second request gets the first job back. The queue remembers the key for as
+long as it has the job, and it deletes finished jobs after a week.
 
 `pg_notify` tells waiting workers that there's something to do. We'll come to it in [Waking Up](waking.md).
+
+## Changing your mind
+
+```go
+{{#include ../../../queue/jobs.go:cancel}}
+```
+
+> [!IMPORTANT]
+> **Pause and predict**
+>
+> A transfer was tried once. The ledger didn't answer, so the job waits for its second attempt. Why don't we let you cancel it now?
+
+Because it may have *worked*. Perhaps only the answer got lost. If we said "cancelled", you'd believe that the money hadn't moved, and you might pay in some other way. The first version of this project did say it. A reviewer found it
+by cancelling such a job and then looking at the account.
 
 > [!WARNING]
 > **Common mistake: putting the data into the job**

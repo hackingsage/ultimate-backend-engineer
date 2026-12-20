@@ -11,7 +11,7 @@ We've made many promises. A job is never lost. Two workers never get the same on
 {{#include ../../../queue/chaos_test.go:chaos}}
 ```
 
-Everything in it is real: the ledger from Part I, two copies of the queue, four workers, all as separate programs. For ten seconds, one of the queue's six programs is killed every 300 milliseconds and started again. No warning and no cleanup.
+Everything in it is real: the ledger from Part I, two copies of the queue, four workers, all as separate programs. For six seconds, while the jobs are being done, one of the queue's six programs is killed every 300 milliseconds or so, and started again. No warning and no cleanup.
 
 > [!IMPORTANT]
 > **Pause and predict**
@@ -20,10 +20,11 @@ Everything in it is real: the ledger from Part I, two copies of the queue, four 
 
 **Invariants**, as in [Transactions](../api/transactions.md). Every job is `done`. The second account holds exactly 3,000. The ledger's own `reconcile` finds nothing. *How* it got there doesn't matter.
 
-There's one more check, and it's my favourite: **at least one job needed a second attempt.** If the machine happened to be so quick that no kill ever hit a working worker, the test would pass, and prove nothing. A typical run says:
+There's one more check, and it's my favourite. The test asks the ledger how often it said "201" to a transfer. That number must be *higher* than 3,000: some payments have to be sent a second time after they had already worked. If
+that never happened, the test would pass and prove nothing. A typical run says:
 
 ```text
-32 kills; 57 of 3000 jobs needed more than one attempt
+16 rounds of killing; of 3000 jobs, 96 needed more than one attempt, and 33 payments were sent again after they had worked
 ```
 
 ### Can it fail?
@@ -31,10 +32,16 @@ There's one more check, and it's my favourite: **at least one job needed a secon
 I gave each attempt a random idempotency key, which is the bug from [It Will Run Twice](twice.md):
 
 ```text
-3006 arrived, want 3000
+3026 arrived, want 3000
 ```
 
-Six payments too many, out of 3,000. Think about what that looks like in production: two in a thousand, only when something crashes, and no error in any log. You'd hear of it from a customer, weeks later.
+Twenty-six payments too many, and no error in any log. You'd hear of it from a customer, weeks later.
+
+An earlier version of this test killed one random program at a time, and it only checked that *some* job had needed a second attempt. With the bug in place, it reported 3,006 in one run. And in another, it **passed**. The dangerous moment, after the
+payment and before the report, is very short, and no kill had hit it.
+
+So now the test aims. When it kills a queue server, it waits 50 milliseconds and then kills one of that server's workers. In between, the worker goes on paying and can't tell anybody. Since then, the bug was caught in four runs out of four.
+Random tests find what you didn't think of. For what you *did* think of, don't leave it to chance.
 
 My first attempt at this sabotage was wrong, by the way. I used the current time as the key, and *fewer* payments arrived: 2,788. Probably several jobs got the same key, because the clock isn't as fine as you'd think, and the ledger then took them for repeats. Use random numbers when you need something unique.
 
@@ -110,7 +117,7 @@ A correct result isn't the whole story. Look at the plans of your background job
 > go test -run Chaos -v .
 > ```
 >
-> It takes about 20 seconds. Run it three times, and compare the last lines.
+> It takes about 15 seconds. Run it three times, and compare the last lines.
 
 ## What you've built
 
@@ -126,14 +133,14 @@ Next comes the gateway. So far, everybody has talked to one ledger at one addres
 ## Exercises
 
 1. Let the chaos test kill the *ledger* as well. Which parts of the test have to change? Does it still pass?
-2. `expireLeases` runs every second. Change that to every 30 seconds, and watch how long the chaos test takes. Why?
+2. The test uses `LEASE=2s`. Change it to `LEASE=15s`, and watch how long the test takes. Why?
 3. Add a metric for how long finished jobs took, from `first_attempt_at` to `finished_at`. Would you count dead jobs in it?
 
 <details>
 <summary><b>Solution hints</b></summary>
 
 1. The ledger must come back at the same address, so it needs a fixed port instead of `:0`, like the queue's. It should pass: to the worker, a killed ledger is just "no answer", and the key makes the retry safe.
-2. The jobs of a killed worker wait up to 30 seconds longer until somebody notices. The run takes longer, and nothing else changes. That's what "correct but slow" looks like.
+2. About 27 seconds instead of 15, on my laptop. The jobs of a killed worker wait until their lease runs out, and nobody can know earlier. The result is the same. That's what "correct but slow" looks like.
 3. Use a label for the result. If you mix them, a wave of jobs that die after hours of retries makes it look as if your normal jobs had become slow.
 
 </details>

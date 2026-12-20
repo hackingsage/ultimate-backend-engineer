@@ -71,7 +71,7 @@ A service that keeps work for later and hands it to workers over HTTP. Its first
 | Crashed workers | jobs are leased for 30 seconds at a time; a silent worker loses its job to another one |
 | Failures | retries with growing, randomized waits; after the last one, the job waits for a person |
 | Paying once | a job can run twice, but its id is the ledger's idempotency key |
-| Chaos | a test kills servers and workers at random during 3,000 transfers; exactly 3,000 arrive, and the books balance |
+| Chaos | a test kills servers and workers during 3,000 transfers; some payments are sent twice, exactly 3,000 arrive, and the books balance |
 | Speed | 8 workers: median 5,899 empty jobs/s (three rounds: 5,655 to 5,905); a waiting worker has a new job after 1.7 ms. [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/queue/chaos.html) |
 
 ```powershell

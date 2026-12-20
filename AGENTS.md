@@ -25,7 +25,8 @@ python book/check_links.py && mdbook build book
 - **`races_test.go` is wrong on purpose**, in both projects. The book teaches from it. Don't fix it.
 - **A job can run twice.** Every handler in `queue/` must be safe to repeat. `ledger.transfer` sends the job's id as its
   `Idempotency-Key`; never make that key depend on the attempt.
-- **The ledger keeps idempotency keys for 30 days, and a dead job can be rerun for 14.** Change one, and you must think about both.
+- **The ledger keeps idempotency keys for 30 days. The queue hands a job out for at most 20 days after its first attempt, and
+  reruns a dead one for 14.** Change one, and you must think about all three. `first_attempt_at` is set once and never again.
 - **A new route** needs a line in `openapi.yaml` and a row in `TestAccessMatrix`. Both tests fail until it has them.
 - **Never edit a migration that has been committed.** Add a new file.
 - **Tests fail without a database.** Don't turn that into a skip.

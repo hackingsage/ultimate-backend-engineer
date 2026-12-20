@@ -60,7 +60,7 @@ func (a *App) createSchedule(w http.ResponseWriter, r *http.Request) error {
 	if sqlState(err) == "23505" {
 		return fail(http.StatusConflict, "name_taken", "there is already a schedule with this name")
 	} else if err != nil {
-		return err
+		return badPayload(err)
 	}
 	return writeJSON(w, http.StatusCreated, s)
 }

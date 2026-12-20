@@ -86,7 +86,7 @@ Looking is slower by a factor of more than a hundred, about as you predicted. (T
 > close(a.closing)
 > ```
 >
-> I removed that case from the `select`: shutting down took 19.5 seconds and ended with an error, since our limit is 15.
+> I removed that case from the `select`. The server gave up waiting after 15 seconds, our limit, and reported an error. The worker's request went on for its full 20 seconds.
 
 > [!NOTE]
 > **What could be different**

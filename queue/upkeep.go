@@ -28,6 +28,24 @@ func (a *App) expireLeases(ctx context.Context) (n int, err error) {
 
 // ANCHOR_END: expire
 
+// ANCHOR: retire
+
+// The ledger forgets an idempotency key after 30 days. From then on, a job that has already paid would pay again.
+// So 20 days after its first attempt nobody gets a job any more, not even if no worker has run in between.
+const retireDays = 20
+
+// retireOld gives up on the jobs that claim refuses for their age, so that a person hears about them.
+func (a *App) retireOld(ctx context.Context) error {
+	_, err := a.pool.Exec(ctx, `update jobs set state = 'dead', finished_at = now(),
+			last_error = 'too long since the first attempt; it may have been done, so check before adding it again'
+		where ctid = any(array(select ctid from jobs
+			where state = 'ready' and first_attempt_at <= now() - make_interval(days => $1)
+			limit $2 for update skip locked))`, retireDays, upkeepBatch)
+	return err
+}
+
+// ANCHOR_END: retire
+
 // ANCHOR: delete_old
 
 // ctid is where a row is stored. Our lock keeps the row there, and with it Postgres goes straight to the

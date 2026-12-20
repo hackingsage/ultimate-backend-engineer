@@ -58,7 +58,7 @@ Also `queue migrate`, as in the ledger API.
                       dead ---- run again ----> ready
 ```
 
-A `ready` job can be cancelled. A leased one can't: somebody may already be doing it.
+A job can be cancelled until its first attempt. After that it may have been done, even if nobody heard of it.
 
 ## The API
 
@@ -68,7 +68,7 @@ Port 8082. Errors, limits and ids work as in the ledger API.
 |---|---|---|
 | `POST /v1/jobs` | producers | Add a job: `queue`, `kind`, `payload`, optional `run_at`, `max_attempts`, `unique_key` |
 | `GET /v1/jobs/{id}`, `GET /v1/jobs?queue=&state=&cursor=` | producers | Look at one, or list |
-| `DELETE /v1/jobs/{id}` | producers | Cancel a ready job |
+| `DELETE /v1/jobs/{id}` | producers | Cancel a job that nobody has tried yet |
 | `POST /v1/jobs/{id}/retry` | producers | Run a dead job again |
 | `POST`, `GET /v1/schedules`, `DELETE /v1/schedules/{id}` | producers | Repeating jobs |
 | `POST /v1/leases` | workers | Get up to `max` jobs from a queue; waits up to 20 s if there are none |
@@ -116,6 +116,8 @@ refuses less than 30 days. A daily schedule calls it.
 **These two can hurt each other.** If the ledger forgets a key while a job with that key can still run, the job pays twice. So a dead job can be run again
 only within 14 days of its **first attempt**, and automatic retries end much sooner (25 attempts take about a day at most). Counting from creation would be wrong, because a
 job may be created months before it runs. The ledger keeps keys for 30 days. A test pins both numbers.
+
+That isn't enough if no worker runs for weeks (found in review). So no job is handed out later than 20 days after its first attempt. It goes to `dead` instead.
 
 ## Tests
 

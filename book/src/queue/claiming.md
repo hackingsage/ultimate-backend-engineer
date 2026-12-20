@@ -62,11 +62,13 @@ with holes is a lie. For a queue, it's exactly right.
 > We hand out the oldest jobs first. But two workers take job 1 and job 2, and job 2 may well finish first. Or job 1 fails and comes back a
 > minute later. If your jobs only work in order, a queue like this is the wrong tool. The message broker, our fifth project, keeps order.
 
-### The strange word `materialized`
+### Why `with`, and not a subquery
 
-It tells Postgres to run the inner query exactly once. Without it, the planner is free to fold the two together, and people have reported such
-queries leasing *more* jobs than the limit. I tried the version without it, and couldn't make it fail: my tests stayed green. I left the word in. "It
-worked when I tried it" depends on the plan that Postgres chose on that day. The word doesn't.
+You could write it shorter: `update jobs … where id in (select … limit 10 for update skip locked)`. Then Postgres may run the inner query *again for each row*, if it
+likes that plan better. Each time, it skips what's locked and finds ten others, so you get more jobs than you asked for. I tried that version and couldn't make it fail. But
+"it worked when I tried it" depends on the plan that Postgres chose on that day.
+
+A `with` query that locks rows always runs exactly once. The word `materialized` says so for the reader. Postgres would do the same without it.
 
 ## An index for a queue
 
@@ -76,8 +78,11 @@ worked when I tried it" depends on the plan that Postgres chose on that day. The
 
 A queue's table has a peculiar shape. A million jobs are done, and perhaps twenty are ready. The only query that matters wants the twenty.
 
-`where state = 'ready'` makes a **partial index**: it contains only the ready jobs. It stays tiny, however long the history grows. When a job is
-taken, its entry simply leaves the index.
+`where state = 'ready'` makes a **partial index**: it contains only the ready jobs. However long the history grows, this index doesn't grow with it.
+
+There's one condition. When a job is taken, its old entry stays behind until Postgres has cleaned up, and Postgres can't clean up what a long-running transaction might
+still want to see. One forgotten transaction, open since this morning, can fill a queue's index with dead entries and make every claim slow. It's the best-known problem of queues in
+Postgres.
 
 ## Proving it
 

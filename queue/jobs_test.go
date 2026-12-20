@@ -152,7 +152,7 @@ func TestCancel(t *testing.T) {
 	}
 	id = a.addJob(t, nil)
 	a.take(t, 1)
-	if status, raw := a.do("DELETE", "/v1/jobs/"+id, testProducer, nil); status != 409 || code(raw) != "not_ready" {
+	if status, raw := a.do("DELETE", "/v1/jobs/"+id, testProducer, nil); status != 409 || code(raw) != "already_tried" {
 		t.Errorf("leased: %d %s", status, raw)
 	}
 }

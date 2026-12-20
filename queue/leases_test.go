@@ -108,7 +108,7 @@ func TestClaimUsesIndex(t *testing.T) {
 		select 'q' || n % 50, 'test', '1', case when n % 100 < 50 then 'ready' else 'done' end, case when n % 100 >= 50 then now() end
 		from generate_series(1, 40000) n`)
 	a.exec(t, "analyze jobs")
-	rows, err := a.pool.Query(ctx, "explain "+claimSQL, "q7", 10, "w", 30.0)
+	rows, err := a.pool.Query(ctx, "explain "+claimSQL, "q7", 10, "w", 30.0, retireDays)
 	if err != nil {
 		t.Fatal(err)
 	}

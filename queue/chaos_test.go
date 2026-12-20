@@ -95,11 +95,20 @@ func TestChaos(t *testing.T) {
 	}()
 
 	kills := 0
-	for start := time.Now(); time.Since(start) < 10*time.Second; kills++ {
+	for start := time.Now(); time.Since(start) < 6*time.Second; kills++ {
 		time.Sleep(300 * time.Millisecond)
-		v := victims[rand.IntN(len(victims))]
-		v.kill()
-		v.start(t)
+		one := rand.IntN(len(victims))
+		hit := []*victim{victims[one]}
+		if one%3 == 0 { // a server: take one of its workers too, a moment later
+			hit = append(hit, victims[one+1+rand.IntN(2)])
+		}
+		for _, v := range hit {
+			v.kill()
+			time.Sleep(50 * time.Millisecond) // the worker goes on paying, but can't report it any more
+		}
+		for _, v := range hit {
+			v.start(t)
+		}
 	}
 
 	// Now leave them alone, and let them finish.
@@ -117,10 +126,12 @@ func TestChaos(t *testing.T) {
 	}
 	ledger.reconcile(t)
 	again := app.number(t, "select count(*) from jobs where attempts > 1")
-	if again == 0 {
-		t.Error("no job ran twice, so this test has proved nothing")
+	repeated := ledger.answered(t) - transfers // the ledger said "201" more often than it moved money
+	if repeated < 1 {
+		t.Error("no paid job was tried again, so this test has proved nothing")
 	}
-	t.Logf("%d kills; %d of %d jobs needed more than one attempt", kills, again, transfers)
+	t.Logf("%d rounds of killing; of %d jobs, %d needed more than one attempt, and %d payments were sent again after they had worked",
+		kills, transfers, again, repeated)
 }
 
 // ANCHOR_END: chaos

@@ -9,10 +9,11 @@ import (
 )
 
 // ANCHOR: claim
-// picked is "materialized" so that Postgres runs it exactly once. Written as a plain subquery, it could be
-// run again for each row of the update, and lease more jobs than the limit.
+// picked is a "with" query and not a subquery inside the update. Postgres could run a subquery again for each
+// row, and lease more jobs than the limit. This one runs exactly once.
 const claimSQL = `with picked as materialized (
 		select id from jobs where queue = $1 and state = 'ready' and run_at <= now()
+			and (first_attempt_at is null or first_attempt_at > now() - make_interval(days => $5))
 		order by run_at, id limit $2 for update skip locked)
 	update jobs j set state = 'leased', attempts = j.attempts + 1, worker = $3,
 		lease_token = gen_random_uuid(), lease_until = now() + make_interval(secs => $4),
@@ -22,7 +23,7 @@ const claimSQL = `with picked as materialized (
 
 // claim leases up to max jobs to a worker.
 func (a *App) claim(ctx context.Context, queue, worker string, max int) ([]lease, error) {
-	rows, _ := a.pool.Query(ctx, claimSQL, queue, max, worker, a.cfg.lease.Seconds()) // CollectRows returns Query's error
+	rows, _ := a.pool.Query(ctx, claimSQL, queue, max, worker, a.cfg.lease.Seconds(), retireDays) // CollectRows returns Query's error
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (lease, error) {
 		l := lease{LeaseSeconds: int(a.cfg.lease.Seconds())}
 		return l, row.Scan(&l.Token, &l.Job.ID, &l.Job.Kind, &l.Job.Payload, &l.Job.Attempt)

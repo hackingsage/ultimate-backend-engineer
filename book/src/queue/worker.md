@@ -100,7 +100,7 @@ It cancels everything at once. All the running jobs break off in the middle, and
 <details>
 <summary><b>Solution hints</b></summary>
 
-1. The test gives up waiting for reports: neither job could finish, and nobody could say so.
+1. It fails with `reports []`. The jobs were cancelled along with the loop, and so were the reports about them.
 2. Jitter, from [Retries](retries.md). When the queue comes back after an outage, the workers shouldn't all knock in the same instant.
 3. `temporary` in `client.go` already decides it. The danger is called **SSRF**: your worker can reach addresses that the producer can't, such as the database's network or a cloud machine's secrets page. Webhook delivery, our seventh project, has to solve that
    properly.

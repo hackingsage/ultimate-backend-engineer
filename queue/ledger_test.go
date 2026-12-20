@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -190,6 +191,22 @@ func (l ledgerReal) pay(amount int) json.RawMessage {
 	return raw
 }
 
+// answered is how often the ledger has said "201" to a transfer, repeated answers included.
+func (l ledgerReal) answered(t *testing.T) (n int) {
+	t.Helper()
+	resp, err := http.Get(l.url + "/metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	text, _ := io.ReadAll(resp.Body)
+	_, after, found := strings.Cut(string(text), `http_requests_total{route="/v1/transfers",method="POST",status="201"} `)
+	if _, err := fmt.Sscan(after, &n); !found || err != nil {
+		t.Fatalf("no such number in the ledger's metrics: %v", err)
+	}
+	return n
+}
+
 func (l ledgerReal) reconcile(t *testing.T) {
 	t.Helper()
 	cmd := exec.Command(l.program, "reconcile")
@@ -257,12 +274,10 @@ func TestKeyOutlivesJob(t *testing.T) {
 	if err != nil || !strings.Contains(string(source), "days < 30") {
 		t.Fatalf("the ledger should refuse to forget keys younger than 30 days: %v", err)
 	}
-	latest := rerunDays * 24 * time.Hour // the last moment at which a dead job can be run again
-	for attempt := 1; attempt <= 25; attempt++ {
-		latest += backoff(attempt, 1) + time.Minute // the longest wait, and generous time for the attempt itself
-	}
-	if latest > 20*24*time.Hour {
-		t.Errorf("a job can run for %v after its first attempt, too close to 30 days", latest)
+	// 20 days is the limit for handing a job out, however often it was retried or run again. The other
+	// 10 are for the attempt itself, and for clocks that disagree.
+	if rerunDays > retireDays || retireDays > 20 {
+		t.Errorf("a job can be run again for %d days and is handed out for %d: too close to 30", rerunDays, retireDays)
 	}
 }
 

@@ -85,8 +85,29 @@ Meanwhile, the queue lets you run a dead job again.
 A job's transfer gets through, but all its reports are lost, and it ends up `dead`. Five weeks later somebody tidies up, sees a dead payment, and presses "run again". By then
 the ledger has forgotten the key. To the ledger, it's a brand-new transfer.
 
-Neither program has a bug. The bug is *between* them. So there's a rule, and it's about both: **the ledger must remember for longer than a job can live.** It keeps keys for at least 30
-days. The queue refuses to rerun a job whose first attempt was more than 14 days ago. A test holds the two numbers together:
+Neither program has a bug. The bug is *between* them. So there's a rule, and it's about both: **the ledger must remember for longer than a job can be tried.** It keeps keys for at least 30
+days. The queue refuses to rerun a job whose first attempt was more than 14 days ago.
+
+> [!IMPORTANT]
+> **Pause and predict**
+>
+> I thought that was enough, and wrote a test that added up the longest possible waits between retries. Find the hole. A hint: what if *nothing happens* for a month?
+
+Suppose a job is tried once, pays, and its worker dies. Then somebody goes on holiday and switches everything off. 31 days later the worker starts again. The job is `ready`, as it has been all along, and so is the
+overdue cleanup. The cleanup forgets the key, and then the job pays again. No rerun, no long retries. A reviewer did exactly this, and the balance went from 100 to 200.
+
+My test had silently assumed that there's always a worker. So now the queue looks at the *age* and not at the number of retries. `claim` doesn't hand out a job 20 days after its first attempt, and a background task
+tells you about it:
+
+```go
+{{#include ../../../queue/upkeep.go:retire}}
+```
+
+```go
+{{#include ../../../queue/age_test.go:too_old}}
+```
+
+Another test keeps the numbers of both programs in the right order:
 
 ```go
 {{#include ../../../queue/ledger_test.go:key_outlives_job}}
@@ -99,7 +120,7 @@ forget.
 > **Common mistake: counting from when the job was created**
 >
 > My first design said "within 14 days of being created". But a job can be created in January to run in June. The ledger first sees its key in June, so that's when the clock has to
-> start. We store `first_attempt_at` for exactly this.
+> start. We store `first_attempt_at` for exactly this, and it must never be set a second time. `TestFirstAttemptIsKept` watches over that, because nothing else would notice.
 
 ## When the other side has no keys
 

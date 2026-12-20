@@ -49,6 +49,8 @@ func (r *addRequest) validate() error {
 		return fail(http.StatusUnprocessableEntity, "invalid_max_attempts", "max_attempts must be 1 to 25")
 	case r.UniqueKey != nil && (len(*r.UniqueKey) < 1 || len(*r.UniqueKey) > 255):
 		return fail(http.StatusUnprocessableEntity, "invalid_unique_key", "unique_key must be 1 to 255 bytes")
+	case r.RunAt != nil && (r.RunAt.UTC().Year() < 2000 || r.RunAt.UTC().Year() > 2200):
+		return fail(http.StatusUnprocessableEntity, "invalid_run_at", "run_at must be between the years 2000 and 2200")
 	}
 	return nil
 }
@@ -57,7 +59,11 @@ func (r *addRequest) validate() error {
 func (r *addRequest) hash() []byte {
 	var payload bytes.Buffer
 	json.Compact(&payload, r.Payload) // it was decoded from valid JSON
-	sum := sha256.Sum256(fmt.Appendf(nil, "%s %d %v %s", r.Kind, *r.MaxAttempts, r.RunAt, &payload))
+	when := "now"
+	if r.RunAt != nil {
+		when = r.RunAt.UTC().String() // the same moment can be written in many ways
+	}
+	sum := sha256.Sum256(fmt.Appendf(nil, "%s %d %s %s", r.Kind, *r.MaxAttempts, when, &payload))
 	return sum[:]
 }
 
@@ -83,7 +89,7 @@ func (a *App) createJob(w http.ResponseWriter, r *http.Request) error {
 			j, err = sameJob(r.Context(), tx, req)
 			return err
 		} else if err != nil {
-			return err
+			return badPayload(err)
 		}
 		// Delivered when we commit, and not at all if we don't.
 		_, err = tx.Exec(r.Context(), "select pg_notify($1, $2)", wakeChannel, j.Queue)
@@ -96,6 +102,14 @@ func (a *App) createJob(w http.ResponseWriter, r *http.Request) error {
 }
 
 // ANCHOR_END: add
+
+// badPayload turns Postgres's "this value is out of range" into the client's error. JSON allows numbers that jsonb can't hold.
+func badPayload(err error) error {
+	if sqlState(err) == "22003" {
+		return fail(http.StatusUnprocessableEntity, "invalid_payload", "the payload has a number that is too large")
+	}
+	return err
+}
 
 // sameJob returns the job that already has this unique key, if it really is the same one.
 func sameJob(ctx context.Context, tx pgx.Tx, req addRequest) (job, error) {
@@ -169,21 +183,27 @@ func (a *App) listJobs(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, page)
 }
 
+// ANCHOR: cancel
+
+// cancelJob stops a job that nobody has tried yet. After an attempt, even a failed one, the work may have been done:
+// perhaps only the answer got lost. "Cancelled" would then be a lie.
 func (a *App) cancelJob(w http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r)
 	if err != nil {
 		return err
 	}
-	tag, err := a.pool.Exec(r.Context(), "update jobs set state = 'cancelled', finished_at = now() where id = $1 and state = 'ready'", id)
+	tag, err := a.pool.Exec(r.Context(), "update jobs set state = 'cancelled', finished_at = now() where id = $1 and state = 'ready' and first_attempt_at is null", id)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return a.whyNot(r.Context(), id, "not_ready", "only a job that's waiting can be cancelled")
+		return a.whyNot(r.Context(), id, "already_tried", "only a job that nobody has tried yet can be cancelled")
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+// ANCHOR_END: cancel
 
 // ANCHOR: rerun
 // rerunDays must stay well below the 30 days for which the ledger remembers idempotency keys. A job that
@@ -206,7 +226,7 @@ func (a *App) rerunJob(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		if old {
-			return fail(http.StatusConflict, "too_old", fmt.Sprintf("its first attempt was more than %d days ago; add a new job", rerunDays))
+			return fail(http.StatusConflict, "too_old", fmt.Sprintf("its first attempt was more than %d days ago; the work may have been done, so check that before adding a new job", rerunDays))
 		}
 		rows, _ := tx.Query(r.Context(), `update jobs set state = 'ready', attempts = 0, run_at = now(), finished_at = null
 			where id = $1 returning `+jobColumns, id)
