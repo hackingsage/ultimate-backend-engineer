@@ -23,7 +23,9 @@ const (
 	maxKey      = 512
 	idleLimit   = 5 * time.Minute
 	unreadLimit = 5 * time.Second // for a client that doesn't read its answers
-	passOnLimit = time.Second
+	// Whoever asks us is waiting, and would rather go without the cache than wait for a frozen node.
+	passOnLimit = 10 * time.Millisecond
+	passOnPause = 200 * time.Millisecond // after a failure, don't even try
 )
 
 type node struct {
@@ -493,6 +495,7 @@ type passer struct {
 	addr, password string
 	mu             sync.Mutex
 	free           []*passage
+	pausedUntil    time.Time
 }
 
 type passage struct {
@@ -503,8 +506,17 @@ type passage struct {
 }
 
 func (p *passer) do(args [][]byte) any {
+	p.mu.Lock()
+	paused := time.Now().Before(p.pausedUntil)
+	p.mu.Unlock()
+	if paused {
+		return respError("NOLEADER " + errNoLeader.Error())
+	}
 	answer, err := p.try(args)
 	if err != nil {
+		p.mu.Lock()
+		p.pausedUntil = time.Now().Add(passOnPause)
+		p.mu.Unlock()
 		return respError("NOLEADER the node in charge of this key didn't answer; the command may or may not have been done")
 	}
 	return answer

@@ -95,6 +95,32 @@ func TestWhoMayChangeACopy(t *testing.T) {
 	}
 }
 
+// The leader is frozen, or its cable is broken. Whoever asks another node must get an answer quickly, even if it's "no".
+func TestAskingForAFrozenLeader(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t, 3, nil)
+	c.ready()
+	key := c.home(0)
+	old := c.leaderOf(key)
+	other := (old + 1) % 3
+	c.want(time.Second, "OK", other, "SET", key, "v")
+	c.isolate(old, true)
+	slow := 0
+	for range 50 { // for half a second: the others still believe in the leader
+		start := time.Now()
+		if got, err := c.ask(other, "GET", key); err != nil || !strings.HasPrefix(show(got), "(error) NOLEADER") {
+			t.Fatalf("%s %v", show(got), err)
+		}
+		if time.Since(start) > 5*time.Millisecond {
+			slow++
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if slow > 10 {
+		t.Errorf("%d of 50 had to wait", slow)
+	}
+}
+
 func TestNoMajorityNoAnswers(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t, 3, nil)
