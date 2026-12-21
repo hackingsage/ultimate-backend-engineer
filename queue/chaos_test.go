@@ -3,12 +3,14 @@ package main
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"io"
 	"math/rand/v2"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -44,15 +46,23 @@ func (v *victim) kill() {
 	v.cmd.Wait()
 }
 
-// freeAddr finds a port for a server that must come back at the same address after a kill.
+var nextPort atomic.Int64
+
+func init() { nextPort.Store(15000 + rand.Int64N(4000)) }
+
+// freeAddr finds an address that a program can come back to after a restart. The system takes ports for outgoing connections
+// from 32768 upwards, so one of those could be gone by then.
 func freeAddr(t *testing.T) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for range 100 {
+		addr := fmt.Sprintf("127.0.0.1:%d", nextPort.Add(1))
+		if ln, err := net.Listen("tcp", addr); err == nil {
+			ln.Close()
+			return addr
+		}
 	}
-	defer ln.Close()
-	return ln.Addr().String()
+	t.Fatal("no free port")
+	return ""
 }
 
 // ANCHOR: chaos
