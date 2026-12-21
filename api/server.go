@@ -21,6 +21,7 @@ type App struct {
 	log       *slog.Logger
 	passwords *passwords
 	metrics   *metrics
+	tokens    *tokenCache // nil: ask Postgres every time
 }
 
 func newApp(pool *pgxpool.Pool, log *slog.Logger) *App {

@@ -47,7 +47,11 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		log.Info("listening", "addr", ln.Addr().String())
-		return serve(ctx, ln, newApp(pool, log).routes())
+		a := newApp(pool, log)
+		if len(cfg.cacheAddrs) > 0 {
+			a.rememberTokens(newCache(cfg.cacheAddrs, cfg.cachePassword, log), cfg.cacheKey)
+		}
+		return serve(ctx, ln, a.routes())
 	case "migrate":
 		return migrate(ctx, pool)
 	case "create-admin":

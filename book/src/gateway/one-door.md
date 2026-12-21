@@ -62,6 +62,8 @@ them.
 {{#include ../../../gateway/config.go:config}}
 ```
 
+You can ignore `Cache` for now. It's optional, and Part IV is about it.
+
 Two checks in `config.go` are worth copying. An unknown field is an error, because a misspelled `"limts"` would otherwise silently mean "no limits". And without a certificate, the
 gateway refuses to serve the public on any address that others can reach. The private address, which has no password, must always be one of this machine. You can't be insecure by accident.
 

@@ -8,8 +8,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// These two tests run code that is wrong on purpose, one step at a time, so that the bug happens every time.
-// The book's chapter on transactions walks through both. The real code is postTransfer.
+// These tests run code that is wrong on purpose, one step at a time, so that the bug happens every time.
+// The book's chapter on transactions walks through the first two, whose real code is postTransfer.
+// The third is about the cache. Its real code is tokenCache.over.
 
 // threeAccounts makes accounts A and B holding 100 each, and C holding nothing.
 func threeAccounts(t *testing.T, a *testApp) (ids [3]string) {
@@ -115,3 +116,33 @@ func TestUnorderedLocksDeadlock(t *testing.T) {
 }
 
 // ANCHOR_END: deadlock
+
+// ANCHOR: deleting_is_not_enough
+
+// Logging out by deleting the remembered answer. TestMarkerStopsOldAnswers has the same steps, and the right ending.
+func TestDeletingIsNotEnough(t *testing.T) {
+	t.Parallel()
+	a, f := newTestApp(t), newFakeCache(t)
+	a.remember(f.addr)
+	ctx := context.Background()
+	_, token := a.user(t)
+	hash := hashToken(token)
+
+	at := a.tokens.now()
+	old, left, err := a.lookUp(ctx, token) // a slow request reads: this token is fine
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Meanwhile, the user logs out.
+	must[pgconn.CommandTag](t)(a.pool.Exec(ctx, "delete from sessions where token_hash = $1", hash))
+	must[[]any](t)(a.tokens.cache.askNow([]string{"DEL", cacheName(hash)}))
+
+	a.tokens.store(hash, old, at, left) // the slow request goes on. NX doesn't help, because there's nothing there.
+
+	if got := a.status(token); got != 200 {
+		t.Errorf("the token got %d; this demonstration should let it in after logging out", got)
+	}
+}
+
+// ANCHOR_END: deleting_is_not_enough

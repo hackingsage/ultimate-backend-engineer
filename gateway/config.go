@@ -19,6 +19,7 @@ type config struct {
 	Key    string        `json:"key"`
 	Routes []routeConfig `json:"routes"`
 	Limits limitsConfig  `json:"limits"`
+	Cache  *cacheConfig  `json:"cache"` // optional: with it, several gateways share the limits
 }
 
 type routeConfig struct {
@@ -34,6 +35,11 @@ type limitsConfig struct {
 	Address rate `json:"address"` // every request, by client address
 	Login   rate `json:"login"`   // login paths, by client address
 	Token   rate `json:"token"`   // requests with a token, by token
+}
+
+type cacheConfig struct {
+	Addresses []string `json:"addresses"`
+	Password  string   `json:"password"` // or in the environment, as CACHE_PASSWORD, which wins
 }
 
 type rate struct {
@@ -67,6 +73,9 @@ func loadConfig(path string) (config, error) {
 	if err := dec.Decode(&c); err != nil {
 		return c, fmt.Errorf("%s: %w", path, err)
 	}
+	if password := os.Getenv("CACHE_PASSWORD"); c.Cache != nil && password != "" {
+		c.Cache.Password = password
+	}
 	if err := c.check(); err != nil {
 		return c, fmt.Errorf("%s: %w", path, err)
 	}
@@ -86,6 +95,16 @@ func (c *config) check() error {
 	for _, r := range []rate{c.Limits.Address, c.Limits.Login, c.Limits.Token} {
 		if r.PerMinute <= 0 || r.Burst < 1 {
 			return errors.New("limits need a positive per_minute and a burst of at least 1")
+		}
+	}
+	if c.Cache != nil {
+		if len(c.Cache.Addresses) == 0 {
+			return errors.New("the cache needs addresses")
+		}
+		for _, address := range c.Cache.Addresses {
+			if host, _, err := net.SplitHostPort(address); err != nil || host == "" {
+				return fmt.Errorf("the address %q of the cache must look like 127.0.0.1:7001", address)
+			}
 		}
 	}
 	if len(c.Routes) == 0 {

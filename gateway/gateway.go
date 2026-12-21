@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -26,7 +27,8 @@ const (
 type gateway struct {
 	routes                []*route // the longest prefix first
 	forwarder             *forwarder
-	address, login, token *limiter
+	address, login, token *limit
+	cache                 *cache // nil: each gateway counts alone
 	metrics               *metrics
 	log                   *slog.Logger
 }
@@ -38,9 +40,11 @@ type route struct {
 }
 
 func newGateway(c config, log *slog.Logger) (*gateway, error) {
-	limit := func(r rate) *limiter { return newLimiter(r.PerMinute, r.Burst, time.Now) }
 	g := &gateway{forwarder: newForwarder(connectTimeout), metrics: newMetrics(), log: log,
-		address: limit(c.Limits.Address), login: limit(c.Limits.Login), token: limit(c.Limits.Token)}
+		address: newLimit("address", c.Limits.Address), login: newLimit("login", c.Limits.Login), token: newLimit("token", c.Limits.Token)}
+	if c.Cache != nil {
+		g.cache = newCache(c.Cache.Addresses, c.Cache.Password, log)
+	}
 	for _, rc := range c.Routes {
 		urls, err := rc.urls()
 		if err != nil {
@@ -118,26 +122,32 @@ func (g *gateway) route(r *http.Request) (*route, *problem) {
 // because a header says whatever the client wants it to say.
 func (g *gateway) limit(w http.ResponseWriter, r *http.Request, rt *route) *problem {
 	address := clientAddress(r.RemoteAddr)
-	check := func(name string, l *limiter, key string) *problem {
-		ok, wait := l.allow(key)
+	var deadline time.Time
+	if g.cache != nil {
+		deadline = time.Now().Add(g.cache.timeout) // for all checks of this request together
+	}
+	// Each check is a trip to the cache of its own. One trip for all of them would be faster, but it would take a token
+	// from every bucket, even if the first limit already refuses the request.
+	check := func(l *limit, key string) *problem {
+		ok, wait := g.allow(l, key, deadline)
 		if ok {
 			return nil
 		}
-		g.metrics.count(fmt.Sprintf("gateway_limited_total{limit=%q}", name))
+		g.metrics.count(fmt.Sprintf("gateway_limited_total{limit=%q}", l.name))
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
 		return fail(http.StatusTooManyRequests, "too_many_requests", "slow down; Retry-After says how long to wait")
 	}
-	if p := check("address", g.address, address); p != nil { // first, or made-up tokens would each get a fresh allowance
+	if p := check(g.address, address); p != nil { // first, or made-up tokens would each get a fresh allowance
 		return p
 	}
 	if slices.Contains(rt.cfg.LoginPaths, r.Method+" "+strings.TrimSuffix(r.URL.Path, "/")) {
-		if p := check("login", g.login, address); p != nil {
+		if p := check(g.login, address); p != nil {
 			return p
 		}
 	}
 	if token := r.Header.Get("Authorization"); token != "" {
-		hash := sha256.Sum256([]byte(token)) // so that no token stays in our memory
-		return check("token", g.token, string(hash[:]))
+		hash := sha256.Sum256([]byte(token)) // so that no token stays in our memory, or in the cache
+		return check(g.token, hex.EncodeToString(hash[:]))
 	}
 	return nil
 }

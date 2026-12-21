@@ -90,6 +90,13 @@ func (a *App) serveMetrics(w http.ResponseWriter, r *http.Request) error {
 	fmt.Fprintf(&b, "db_pool_connections{state=\"max\"} %d\n", pool.MaxConns())
 	b.WriteString("# TYPE password_hashes_total counter\n")
 	fmt.Fprintf(&b, "password_hashes_total %d\n", a.passwords.runs.Load())
+	if c := a.tokens; c != nil {
+		b.WriteString("# TYPE token_cache_lookups_total counter\n")
+		fmt.Fprintf(&b, "token_cache_lookups_total{result=\"hit\"} %d\n", c.hits.Load())
+		fmt.Fprintf(&b, "token_cache_lookups_total{result=\"miss\"} %d\n", c.misses.Load())
+		fmt.Fprintf(&b, "token_cache_lookups_total{result=\"failure\"} %d\n", c.failures.Load())
+		fmt.Fprintf(&b, "token_cache_lookups_total{result=\"bad_seal\"} %d\n", c.badSeals.Load())
+	}
 
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	_, err := w.Write(b.Bytes())

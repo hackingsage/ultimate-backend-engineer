@@ -79,7 +79,9 @@ type testApp struct {
 func newTestApp(t *testing.T) *testApp {
 	t.Helper()
 	a := newApp(testPool(t), slog.New(slog.DiscardHandler))
-	return &testApp{a, a.routes()}
+	app := &testApp{a, a.routes()}
+	app.cacheForSuite(t)
+	return app
 }
 
 // do sends one request. A string body is sent as it is, anything else as JSON.
