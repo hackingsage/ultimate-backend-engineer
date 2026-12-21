@@ -107,14 +107,15 @@ And why is the other node so much slower, especially then? It takes your 100 com
 > foreach ($port in 7001, 7002, 7003) { (go run . cli 127.0.0.1:$port INFO) -match "role=leader" }
 > ```
 >
-> Stop node `a` with Ctrl+C, wait three seconds, and ask another one:
+> One line says `keys=1`: its `leader=` is the node that has our key. Stop *that* node with Ctrl+C, wait three seconds, and ask one of the
+> others. If it was `c`, take 7002 here:
 >
 > ```powershell
-> go run . cli 127.0.0.1:7002 GET kept
-> (go run . cli 127.0.0.1:7002 INFO) -match "shard"
+> go run . cli 127.0.0.1:7003 GET kept
+> (go run . cli 127.0.0.1:7003 INFO) -match "shard"
 > ```
 >
-> Then start `a` again, and see which role it gets.
+> The epoch has gone up, and there's a new leader. Then start the old one again, and see which role it gets.
 
 ## What you've built
 

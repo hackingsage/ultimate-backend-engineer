@@ -120,8 +120,8 @@ You've seen it with the cron expressions in Part II. It's one of the best tricks
 
 ## Exercises
 
-1. In `put`, change the victim to `s.ring.older`, and run `go test -run Store .` What did the cache just become?
-2. Set `overhead` to 0 and run the tests. By how much is the estimate off?
+1. In `put`, change the victim to `s.ring.older`, and run `go test -run "Eviction|AgainstModel" .` What did the cache just become?
+2. Set `overhead` to 0 and run `go test -run MemoryEstimate -v .` By how much is the estimate off?
 3. Why does a *refused* `TAKE` count as using the key?
 
 <details>
