@@ -60,7 +60,7 @@ pays again.
 
 **Decision.** Sessions and API keys are 32 random bytes, stored as SHA-256.
 
-**Why.** Logging out takes effect at once. We ask the database on every request anyway.
+**Why.** Logging out takes effect at once. We ask the database on every request anyway, unless the optional cache of Part IV is switched on.
 
 **What we gave up.** Other services can't check a token without asking us.
 
@@ -128,3 +128,37 @@ pays again.
 **Why.** A limit per address doesn't stop somebody with a thousand addresses.
 
 **What we gave up.** A stranger can keep you from logging in for 15 minutes, and many logins of one user in the same instant are partly refused. [Not So Fast](../gateway/limits.md) lists ways out.
+
+## 16. The nodes vote, and a leader without a majority stops
+
+**Decision.** A copy takes over only with the votes of a majority of all nodes. A leader that hasn't reached a majority for a second stops
+answering.
+
+**Why.** From the outside, nobody can tell a dead leader from one that's cut off. This way there's never more than one.
+
+**What we gave up.** About two seconds without answers when a leader dies. And with two of three nodes gone, the last one stays silent.
+
+## 17. The leader doesn't wait for its copy
+
+**Decision.** A change is confirmed as soon as the leader has it.
+
+**Why.** It's a cache: it has to be fast, and everything in it can be replaced.
+
+**What we gave up.** The last changes before a crash. Nothing that would hurt to lose may go into it.
+
+## 18. Speaking Redis's language
+
+**Decision.** RESP and a small part of Redis's commands, plus one of our own, `TAKE`.
+
+**Why.** Finished tools and libraries work with it, and one of them checks us in a test.
+
+**What we gave up.** Freedom in the protocol, such as answers in any order.
+
+## 19. Tokens can be cached, and aren't by default
+
+**Decision.** The ledger can remember for 5 seconds whose token it is, sealed with a key of its own. It's switched off.
+
+**Why.** On one machine it brings nothing: [the measurements](../cache/tokens.md#was-it-worth-it) show no difference. It would help a database
+that can't keep up.
+
+**What we gave up.** With it switched on, a logged-out token can live for up to 5 seconds more if the cache breaks down at that very moment.

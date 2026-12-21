@@ -50,3 +50,17 @@ Terms in the order you'll usually meet them. The chapter that explains each one 
 | **Token bucket** | A limit that allows short bursts and a steady average. [Not so fast](../gateway/limits.md) |
 | **TLS termination** | The encryption ends at the gateway. [TLS](../gateway/tls.md) |
 | **Certificate** | A signed statement about whose public key this is. [TLS](../gateway/tls.md) |
+| **Cache** | Remembered answers, which can be out of date. [Remembering](../cache/remembering.md) |
+| **RESP** | The protocol of Redis: lengths first, then bytes. [Speaking Redis](../cache/redis.md) |
+| **Pipelining** | Sending many commands without waiting for the answers in between. [Speaking Redis](../cache/redis.md) |
+| **LRU** | Throw out what hasn't been used for the longest time. [Forgetting well](../cache/forgetting.md) |
+| **Shard** | One part of the keys, with a leader of its own. [Which node?](../cache/ring.md) |
+| **Consistent hashing** | Places on a circle, so that a new shard moves only its own share of the keys. [Which node?](../cache/ring.md) |
+| **Replication** | Keeping a copy on another node up to date. [A copy that lags behind](../cache/copies.md) |
+| **Network partition** | Nodes that are alive and can't reach each other. [Two kings](../cache/two-kings.md) |
+| **Split brain** | Two leaders at once. [Two kings](../cache/two-kings.md) |
+| **CAP theorem** | During a partition: answer and risk contradictions, or don't answer. [Two kings](../cache/two-kings.md) |
+| **Epoch** | A number that goes up with every new leader. [Voting](../cache/voting.md) |
+| **Majority / quorum** | More than half of *all* nodes. Two majorities always share one. [Voting](../cache/voting.md) |
+| **Tombstone** | A note that says "this is gone", instead of nothing. [Whose token is this?](../cache/tokens.md) |
+| **Stampede** | Everybody asks the same question at the same moment, because the remembered answer has just expired. [Whose token is this?](../cache/tokens.md) |

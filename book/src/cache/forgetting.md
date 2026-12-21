@@ -98,7 +98,7 @@ You write it a second time: as simply as possible, slow, without a heap, and wit
 {{#include ../../../cache/store_test.go:model}}
 ```
 
-You've seen it with the cron expressions in Part II. It's one of the best tricks there is. We put 63 bugs into the store and the protocol, one after the other, and most of those in the store were caught by this one test.
+You've seen it with the cron expressions in Part II. It's one of the best tricks there is. We put 63 bugs into the store and the protocol, one after the other, and this one test caught many of those in the store.
 
 > [!WARNING]
 > **Common mistake: handing out your own bytes**

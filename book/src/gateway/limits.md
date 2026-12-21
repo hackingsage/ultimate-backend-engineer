@@ -94,7 +94,7 @@ There's no free way out of the first problem:
 > **What could be different**
 >
 > - **Counting per calendar minute**: one number, set to zero every minute. Simple. But somebody can send a whole minute's worth at 11:59:59 and another at 12:00:00.
-> - **A shared count for several gateways.** With two gateways, everybody gets twice the limit, because each counts alone. That's what `g.cache` in `limit` is for. It's empty unless you configure a cache, and our next project builds one: a place where they can count together.
+> - **A shared count for several gateways.** With two gateways, everybody gets twice the limit, because each counts alone. That's what `g.cache` in `limit` is for. It's empty unless you configure a cache, and [Part IV](../cache/shared.md) builds one: a place where they can count together.
 
 > [!TIP]
 > **Try it**

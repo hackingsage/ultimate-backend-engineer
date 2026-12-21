@@ -21,7 +21,7 @@ without it.
 | 1 | **Ledger API** | Go | HTTP, SQL, authentication, transactions, API design | **in this book** |
 | 2 | **Job queue** | Go | concurrency, workers, retries, reliability | **in this book** |
 | 3 | **API gateway** | Go | networking, proxies, load balancing, timeouts | **in this book** |
-| 4 | Distributed cache | Go | caching, consistency, coordination | planned |
+| 4 | **Distributed cache** | Go | caching, consistency, coordination | **in this book** |
 | 5 | Message broker | Go | streaming, persistence, delivery guarantees | planned |
 | 6 | RAG platform | Python | async APIs, ingestion pipelines, AI infrastructure | planned |
 | 7 | Webhook delivery | Python | background processing, event-driven design | planned |

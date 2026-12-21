@@ -45,6 +45,19 @@
 - [TLS: Who Am I Talking To?](gateway/tls.md)
 - [Pulling Plugs](gateway/plugs.md)
 
+# Part IV: The Distributed Cache (Go)
+
+- [Remembering on Purpose](cache/remembering.md)
+- [Speaking Redis](cache/redis.md)
+- [Forgetting Well](cache/forgetting.md)
+- [Which Node?](cache/ring.md)
+- [A Copy That Lags Behind](cache/copies.md)
+- [Two Kings](cache/two-kings.md)
+- [Voting](cache/voting.md)
+- [Shared Limits](cache/shared.md)
+- [Whose Token Is This?](cache/tokens.md)
+- [Cutting Cables](cache/cables.md)
+
 ---
 
 [Glossary](appendix/glossary.md)

@@ -114,7 +114,7 @@ That's what copies are for. They don't make it faster. They let you lose one.
 3. **What if it stops halfway?** Another copy takes over. If half an answer is already out, we break the connection instead of pretending.
 4. **How would I know?** The state of each copy, the number of retries, and the same request id in both logs.
 
-One thing is still missing. Each gateway counts its limits by itself, and each ledger asks Postgres for everything, even for what it asked a millisecond ago. Both need a fast, shared memory. That's the next project: a cache. And with copies of *data* instead of copies of *programs*, everything gets harder.
+One thing is still missing. Each gateway counts its limits by itself, and each ledger asks Postgres for everything, even for what it asked a millisecond ago. Both need a fast, shared memory. That's the next project: [a cache](../cache/remembering.md). And with copies of *data* instead of copies of *programs*, everything gets harder.
 
 ## Exercises
 

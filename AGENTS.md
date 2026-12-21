@@ -14,6 +14,7 @@ Nine backend systems that teach backend engineering, and a book (`book/`) that e
 cd api && go vet ./... && go test -race ./...     # needs TEST_DATABASE_URL, see README
 cd queue && go vet ./... && go test -race ./...   # needs its own TEST_DATABASE_URL, and builds ../api
 cd gateway && go vet ./... && go test -race ./... # needs the ledger's TEST_DATABASE_URL, and builds ../api
+cd cache && go vet ./... && go test -race ./...   # needs nothing, takes a minute
 python book/check_links.py && mdbook build book
 ```
 
@@ -31,6 +32,12 @@ python book/check_links.py && mdbook build book
 - **The gateway decides on cleaned headers.** Clean first, then decide: a client can make us drop any header by naming it in
   `Connection`. `repeatable` must never say yes to something that the copy can't recognise as a repetition.
 - **Every `pool.pick` needs exactly one `pool.done`**, on every path.
+- **Nothing in the ledger or the gateway may need the cache.** Every use has a way to go on without it, within 50 ms. Balances, transfers,
+  idempotency keys and login attempts never go into it.
+- **`api/cache.go` and `gateway/cache.go` are the same file.** A test compares them. Run both suites with `TEST_CACHE=1` too (a fake cache), or
+  `TEST_CACHE=127.0.0.1:7001,...` for the ledger with a real one.
+- **`cache/election.go` has no clock, network or goroutines**, so that a simulation can test it. After any change, run
+  `go test -run Election . -args -election.seeds=20000`, and put a bug in to see that it's still found.
 - **The chaos tests aim on purpose.** Before you simplify one, put a bug back in and check that it's still caught, several times.
 - **A new route** needs a line in `openapi.yaml` and a row in `TestAccessMatrix`. Both tests fail until it has them.
 - **Never edit a migration that has been committed.** Add a new file.

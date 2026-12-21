@@ -87,7 +87,7 @@ It's a good question to ask about every limit and every lock: who can make me ho
 > **What could be different**
 >
 > - **Weights**, if the copies run on different machines. Compare requests in progress divided by the weight.
-> - **Choosing by key**: the same customer always goes to the same copy. Useful if the copy has that customer's data in its memory. Our cache, the next project, is built on it.
+> - **Choosing by key**: the same customer always goes to the same copy. Useful if the copy has that customer's data in its memory. Our cache [does something similar](../cache/ring.md).
 > - **Measuring response times** instead of counting. More precise, and harder: how old may a measurement be?
 
 > [!TIP]

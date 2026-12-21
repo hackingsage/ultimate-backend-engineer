@@ -40,6 +40,9 @@ jobs:
           cache-dependency-path: api/go.sum
       - run: go vet ./...
       - run: go test -race ./...
+      - run: go test -race . # everything once more, with a (fake) cache switched on
+        env:
+          TEST_CACHE: fake
 
   queue:
     name: Job queue
@@ -92,6 +95,21 @@ jobs:
         with:
           go-version-file: gateway/go.mod
           cache-dependency-path: "*/go.sum" # the tests build the ledger from ../api too
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  cache:
+    name: Distributed cache
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cache
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cache/go.mod
+          cache-dependency-path: cache/go.sum
       - run: go vet ./...
       - run: go test -race ./...
 

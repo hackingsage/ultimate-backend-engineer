@@ -99,7 +99,7 @@ Look at `election.go` again: it has no network, no goroutines, and it never look
 
 After every single step, it looks at all the nodes at the same true moment, which nobody in the real world can do. Ten thousand such stories take about two seconds. We ran 100,000, and there were never two leaders.
 
-Is the test any good, then? We put 29 bugs into the election, one after the other. Here are a few, with the number of the first story that found each one:
+Is the test any good, then? We put 30 bugs into the election, one after the other. Here are a few, with the number of the first story that found each one:
 
 | Bug | Found in story |
 |---|---|
@@ -111,7 +111,7 @@ Is the test any good, then? We put 29 bugs into the election, one after the othe
 | the lease counted from the answer | 46 |
 | the 2 seconds and the 1 second are equal | 970 |
 
-Two of the 29 were never found. It turned out that they weren't bugs: another rule already covered for each of them. That's a useful thing to learn about your own code.
+Two of the 30 were never found. It turned out that they weren't bugs: another rule already covered for each of them. That's a useful thing to learn about your own code.
 
 One bug was found by nobody but the simulation. An early version had two candidates that were too polite. Each refused to vote for the other while it was waiting itself, and so they went on asking in turns, for ever. No shard would have had a leader. It appeared in story number 372.
 

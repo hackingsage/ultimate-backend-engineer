@@ -13,7 +13,7 @@ Nine backend systems, built for real and then connected, with a book that teache
 | 1 | Ledger API | [`api/`](api/) | Go | HTTP, SQL, authentication, transactions, API design | **built** |
 | 2 | Job queue | [`queue/`](queue/) | Go | concurrency, workers, retries, reliability | **built** |
 | 3 | API gateway | [`gateway/`](gateway/) | Go | networking, proxies, load balancing, timeouts | **built** |
-| 4 | Distributed cache | `cache/` | Go | caching, consistency, coordination | planned |
+| 4 | Distributed cache | [`cache/`](cache/) | Go | caching, consistency, coordination | **built** |
 | 5 | Message broker | `broker/` | Go | streaming, persistence, delivery guarantees | planned |
 | 6 | RAG platform | `rag/` | Python | async APIs, ingestion pipelines, AI infrastructure | planned |
 | 7 | Webhook delivery | `webhooks/` | Python | background processing, event-driven design | planned |
@@ -108,6 +108,24 @@ foreach ($port in 8081, 8083, 8084) { $env:ADDR = "127.0.0.1:$port"; Start-Proce
 go run . serve dev.json
 ```
 
+## Project 4: the distributed cache
+
+A shared memory on three nodes that speaks Redis's protocol. The gateways can share their limits through it, and the ledger can remember whose token
+it is. Neither needs it: if it's gone, they go on without. Standard library only.
+
+| | |
+|---|---|
+| One leader | the nodes vote, and a leader without a majority stops; 100,000 simulated disasters, never two leaders |
+| A dying node | about 2 seconds until its copy has taken over (eight times: 1.9 to 2.4 s); the ledger lost 0 of 275,681 requests meanwhile |
+| Speed | about 100,000 reads/s from 32 clients, and a million with 100 commands per trip, on one laptop. [Small print](https://hackingsage.github.io/ultimate-backend-engineer/cache/cables.html) |
+| Worth it? | not on one machine: the ledger is [no faster with it](https://hackingsage.github.io/ultimate-backend-engineer/cache/tokens.html), so it's off by default |
+
+```powershell
+cd cache
+go run . serve dev.json a     # and b and c, each in a terminal of its own
+go run . cli 127.0.0.1:7001 SET greeting hello
+```
+
 ## Tests
 
 ```powershell
@@ -120,6 +138,8 @@ go vet ./...; go test ./...          # about 20 seconds: one test kills programs
 cd ../gateway
 $env:TEST_DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_test"
 go vet ./...; go test ./...          # about 20 seconds: one test kills, freezes and mutes ledgers
+cd ../cache
+go vet ./...; go test ./...          # about a minute: one test cuts cables between real nodes. No database needed
 cd ..; python book/check_links.py; mdbook build book
 ```
 

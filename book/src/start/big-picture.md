@@ -1,6 +1,6 @@
 # The Big Picture: Nine Systems, One Ledger
 
-Here is where we're going. The ledger API, the job queue and the gateway exist today. Everything with a dashed border is the
+Here is where we're going. The ledger API, the job queue, the gateway and the cache exist today. Everything with a dashed border is the
 rest of the journey.
 
 ```mermaid
@@ -10,14 +10,15 @@ flowchart LR
     A --- P[("Postgres")]
     Q["job queue (2)"] -- "scheduled transfers" --> A
     Q --- P
-    G -. "rate-limit counters" .-> K["cache (4)"]
+    G -- "rate-limit counters" --> K["cache (4)"]
+    A -- "whose token?" --> K
     A -. "events" .-> B["broker (5)"]
     B -.-> W["webhooks (7)"]
     B -.-> N["analytics (8)"]
     R["registry (9)"] -. "where is everyone?" .-> G
     D["RAG platform (6)"] -. "ingestion jobs" .-> Q
     classDef plan stroke-dasharray: 5 5
-    class K,B,W,N,R,D plan
+    class B,W,N,R,D plan
 ```
 
 ## Why a ledger?
@@ -37,8 +38,8 @@ It's play money. We never talk to a bank. But the techniques are the ones real p
 announced by the broker, delivered to a customer by the webhooks, and counted by the analytics.
 
 **Who's in charge?** In Part I, Postgres is the single source of truth, and that makes everything easier. Then the
-cache gets copies, copies need a leader, and leaders die. The cache will show a simple takeover going wrong, with two
-leaders at once. The service registry solves it properly.
+cache gets copies, copies need a leader, and leaders die. Part IV shows a simple takeover going wrong, with two
+leaders at once, and then lets the nodes vote. The service registry will go one step further, so that nothing gets lost.
 
 ## How backend engineers think
 
@@ -49,4 +50,4 @@ You'll see the same four questions in every part. Try them on anything you build
 3. **What if it stops halfway?** Programs crash between any two lines.
 4. **How would I know?** If it broke at 3 a.m., what would tell me?
 
-Part I answers all four for one API, Part II for work that happens later, and Part III for a service with several copies. Let's [send it a request](../api/first-request.md).
+Part I answers all four for one API, Part II for work that happens later, Part III for a service with several copies, and Part IV for copies of the data itself. Let's [send it a request](../api/first-request.md).

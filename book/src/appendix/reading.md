@@ -53,3 +53,13 @@ wins.
   they exist.
 - Jeffrey Dean and Luiz André Barroso, *The Tail at Scale*: hedging, and why the slowest requests matter most.
 - The source of [`httputil.ReverseProxy`](https://pkg.go.dev/net/http/httputil#ReverseProxy). After this part, you can read all of it.
+
+## Caches, copies and leaders
+
+- The [Redis protocol specification](https://redis.io/docs/latest/develop/reference/protocol-spec/): short and clear.
+- Karger et al., 1997, *Consistent Hashing and Random Trees*: where the ring comes from.
+- Gray and Cheriton, 1989, *Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency*.
+- Gilbert and Lynch, 2002: the proof of the CAP theorem. And Martin Kleppmann, *A Critique of the CAP Theorem*, on how to use it with care.
+- Nishtala et al., 2013, *Scaling Memcache at Facebook*: stampedes, stale answers and leases, at a size that's hard to imagine.
+- [Jepsen](https://jepsen.io/analyses): what happens to real databases when somebody cuts the cables.
+- Kyle Kingsbury, [*The trouble with timestamps*](https://aphyr.com/posts/299-the-trouble-with-timestamps): why we never compare clocks.
