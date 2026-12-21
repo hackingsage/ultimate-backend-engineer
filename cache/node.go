@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,6 +36,7 @@ type node struct {
 	ring   *ring
 	shards []*shard
 	outbox []chan message // by node
+	heard  []atomic.Int64 // by node: when it last said something, for telling a cut cable from a quiet one
 	others []*passer      // by node
 	log    *slog.Logger
 
@@ -44,7 +47,7 @@ type node struct {
 }
 
 func newNode(c config, self int, log *slog.Logger) (*node, error) {
-	n := &node{cfg: c, self: self, ring: newRing(len(c.Nodes), pointsPerShard), log: log}
+	n := &node{cfg: c, self: self, ring: newRing(len(c.Nodes), pointsPerShard), log: log, heard: make([]atomic.Int64, len(c.Nodes))}
 	saved, err := n.loadBallots()
 	if err != nil {
 		return nil, err
@@ -90,7 +93,15 @@ func (n *node) saveBallot(shard int, b ballot) error {
 		n.log.Error("can't save a vote, so it isn't given", "error", err.Error())
 		return err
 	}
-	return os.Rename(f.Name(), n.ballotPath(shard))
+	if err := os.Rename(f.Name(), n.ballotPath(shard)); err != nil || runtime.GOOS == "windows" {
+		return err
+	}
+	dir, err := os.Open(n.cfg.DataDir) // elsewhere, the new name is safe only once the folder is
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return dir.Sync()
 }
 
 func (n *node) loadBallots() ([]ballot, error) {
@@ -123,18 +134,18 @@ func (n *node) listen() (err error) {
 }
 
 // run does everything until ctx ends.
-func (n *node) run(ctx context.Context) error {
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
+func (n *node) run(ctx context.Context) {
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	failed := make(chan error, 2)
 	accept := func(ln net.Listener, serve func(net.Conn)) {
 		for {
 			conn, err := ln.Accept()
-			if err != nil {
-				failed <- err
+			if errors.Is(err, net.ErrClosed) {
 				return
+			} else if err != nil { // too many open files, for example: that passes
+				n.log.Error("can't accept a connection", "error", err.Error())
+				pause(ctx, 100*time.Millisecond)
+				continue
 			}
 			wg.Go(func() {
 				defer context.AfterFunc(ctx, func() { conn.Close() })()
@@ -153,15 +164,9 @@ func (n *node) run(ctx context.Context) error {
 		}
 	}
 	wg.Go(func() { n.tick(ctx) })
-	var err error
-	select {
-	case <-ctx.Done():
-	case err = <-failed:
-	}
-	stop()
+	<-ctx.Done()
 	n.client.Close()
 	n.peerplane.Close()
-	return err
 }
 
 // tick moves the elections along and removes what has expired.
@@ -196,10 +201,18 @@ func (n *node) serveClient(conn net.Conn) {
 	}
 	defer n.clients.Add(-1)
 	w := bufio.NewWriter(patient{conn})
-	r := bufio.NewReader(flushFirst{conn, w})
+	from := &limited{conn, math.MaxInt64}
+	r := bufio.NewReader(flushFirst{from, w})
 	allowed, routed := n.cfg.Password == "", false
+	if !allowed {
+		from.left = 4 << 10 // enough to log in
+	}
 	for {
-		conn.SetReadDeadline(time.Now().Add(idleLimit))
+		wait := idleLimit
+		if !allowed {
+			wait = 5 * time.Second
+		}
+		conn.SetReadDeadline(time.Now().Add(wait))
 		args, err := readCommand(r)
 		if err != nil {
 			return
@@ -217,6 +230,8 @@ func (n *node) serveClient(conn net.Conn) {
 			answer = "OK"
 			if !allowed {
 				answer = respError("WRONGPASS wrong password")
+			} else {
+				from.left = math.MaxInt64
 			}
 		case !allowed:
 			answer = respError("NOAUTH Authentication required.")
@@ -287,18 +302,23 @@ func (n *node) do(name string, args [][]byte, mayPassOn bool) any {
 	}
 	shard := n.ring.shard(string(args[1]))
 	s := n.shards[shard]
-	epoch, ok := s.lead(clock())
+	// With the shard's lock held, from the question whether we lead until the work is done. Otherwise we could stand still in
+	// between, become somebody's copy meanwhile, and then change the new leader's data.
+	s.mu.Lock()
+	epoch, ok := s.leadLocked(clock())
+	var answer any
+	if ok {
+		answer = c.run(s.store, args)
+	}
+	leader, _, someone := s.election.leader()
+	s.mu.Unlock()
 	if !ok {
-		s.mu.Lock()
-		leader, _, someone := s.election.leader()
-		s.mu.Unlock()
 		if !someone || leader == n.self || !mayPassOn {
 			return respError("NOLEADER " + errNoLeader.Error())
 		}
 		n.passed.Add(1)
 		return n.others[leader].do(args)
 	}
-	answer := c.run(s.store, args)
 	// Ask again, right before answering. We may have been frozen in between, for so long that somebody else is in charge now.
 	if now, ok := s.lead(clock()); !ok || now != epoch {
 		return respError("NOLEADER this node lost its place while it worked on the command; it may or may not have been done")
@@ -516,6 +536,10 @@ func (p *passer) do(args [][]byte) any {
 	if err != nil {
 		p.mu.Lock()
 		p.pausedUntil = time.Now().Add(passOnPause)
+		for _, c := range p.free { // if the node has restarted, all of them are dead
+			c.Close()
+		}
+		p.free = nil
 		p.mu.Unlock()
 		return respError("NOLEADER the node in charge of this key didn't answer; the command may or may not have been done")
 	}

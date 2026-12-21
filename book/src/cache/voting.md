@@ -56,7 +56,8 @@ One thing is left. The clocks must run at about the same *speed*. If the voter's
 
 At a speed ratio of 2, it's safe. At 2.01, there are two leaders. Real clocks are off by far less than one in a thousand. But it's good to *know* where a design breaks.
 
-A clock must also never jump. When a computer corrects its time by a minute, a lease must not get a minute longer:
+A clock must also never jump. When a computer corrects its time by a minute, a lease must not get a minute longer. And it must never stand still. On some systems, even the steady clock stops while the whole machine sleeps. A leader on a laptop whose lid was closed may wake up and believe, for a moment, that its lease has hardly aged. Our rules can't protect against that. They assume that time passes, so nodes belong on machines
+that don't sleep:
 
 ```go
 {{#include ../../../cache/shard.go:clock}}
@@ -128,6 +129,8 @@ Every answer that a node gives goes through this function:
 >
 > We check that we're the leader, do the work, and check **again** before the answer goes out. Why? The program can be frozen between any two lines, for as long as the operating system likes. It may wake up seconds later, with somebody else in charge, and not have noticed anything. The second check makes the gap tiny. It isn't zero: we could be frozen between the check and the
 > sending. The service registry, our ninth project, closes it completely.
+>
+> For a while, we *had* the second check, and no test that would have noticed if it were gone. A reviewer removed it, and everything stayed green. Now `TestLeaderFrozenInTheMiddle` freezes a leader at exactly that point.
 
 > [!NOTE]
 > **What could be different**

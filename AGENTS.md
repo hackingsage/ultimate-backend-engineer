@@ -34,8 +34,9 @@ python book/check_links.py && mdbook build book
 - **Every `pool.pick` needs exactly one `pool.done`**, on every path.
 - **Nothing in the ledger or the gateway may need the cache.** Every use has a way to go on without it, within 50 ms. Balances, transfers,
   idempotency keys and login attempts never go into it.
-- **`api/cache.go` and `gateway/cache.go` are the same file.** A test compares them. Run both suites with `TEST_CACHE=1` too (a fake cache), or
-  `TEST_CACHE=127.0.0.1:7001,...` for the ledger with a real one.
+- **`api/cache.go` and `gateway/cache.go` are the same file.** A test compares them. Run both suites with
+  `TEST_CACHE=fake` too, or the ledger's with a real one, `TEST_CACHE=127.0.0.1:7001,...`. In `api/`, any other word is taken for an address,
+  and then the tests pass without testing anything.
 - **`cache/election.go` has no clock, network or goroutines**, so that a simulation can test it. After any change, run
   `go test -run Election . -args -election.seeds=20000`, and put a bug in to see that it's still found.
 - **The chaos tests aim on purpose.** Before you simplify one, put a bug back in and check that it's still caught, several times.

@@ -1,42 +1,42 @@
 # 2026-12-21, Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, Go 1.27.4; three cache nodes, clients and everything else on the same laptop
 # values of 100 bytes; 1-second runs, in the order they ran
 # commands per second, asked at the node in charge, and at another one that passes them on
-leader  GET  clients=1   pipeline=1       20607 commands/s
-leader  SET  clients=1   pipeline=1       13776 commands/s
-leader  GET  clients=32  pipeline=1      115613 commands/s
-leader  SET  clients=32  pipeline=1       98468 commands/s
-leader  GET  clients=32  pipeline=100   1222005 commands/s
-leader  SET  clients=32  pipeline=100    775535 commands/s
-other  GET  clients=1   pipeline=1        7963 commands/s
-other  SET  clients=1   pipeline=1        9463 commands/s
-other  GET  clients=32  pipeline=1       55385 commands/s
-other  SET  clients=32  pipeline=1       52270 commands/s
-other  GET  clients=32  pipeline=100    108554 commands/s
-other  SET  clients=32  pipeline=100     94863 commands/s
-leader  GET  clients=1   pipeline=1       21547 commands/s
-leader  SET  clients=1   pipeline=1       13461 commands/s
-leader  GET  clients=32  pipeline=1      102732 commands/s
-leader  SET  clients=32  pipeline=1       91841 commands/s
-leader  GET  clients=32  pipeline=100   1123946 commands/s
-leader  SET  clients=32  pipeline=100    726125 commands/s
-other  GET  clients=1   pipeline=1        9281 commands/s
-other  SET  clients=1   pipeline=1        5668 commands/s
-other  GET  clients=32  pipeline=1       53712 commands/s
-other  SET  clients=32  pipeline=1       51447 commands/s
-other  GET  clients=32  pipeline=100     96802 commands/s
-other  SET  clients=32  pipeline=100     74098 commands/s
-leader  GET  clients=1   pipeline=1       15356 commands/s
-leader  SET  clients=1   pipeline=1       10212 commands/s
-leader  GET  clients=32  pipeline=1       94827 commands/s
-leader  SET  clients=32  pipeline=1       69652 commands/s
-leader  GET  clients=32  pipeline=100    889524 commands/s
-leader  SET  clients=32  pipeline=100    565926 commands/s
-other  GET  clients=1   pipeline=1        7139 commands/s
-other  SET  clients=1   pipeline=1        6031 commands/s
-other  GET  clients=32  pipeline=1       47729 commands/s
-other  SET  clients=32  pipeline=1       36950 commands/s
-other  GET  clients=32  pipeline=100     73836 commands/s
-other  SET  clients=32  pipeline=100     68213 commands/s
+leader  GET  clients=1   pipeline=1       26179 commands/s
+leader  SET  clients=1   pipeline=1       12383 commands/s
+leader  GET  clients=32  pipeline=1      117904 commands/s
+leader  SET  clients=32  pipeline=1       99123 commands/s
+leader  GET  clients=32  pipeline=100    923569 commands/s
+leader  SET  clients=32  pipeline=100    592569 commands/s
+other  GET  clients=1   pipeline=1        9543 commands/s
+other  SET  clients=1   pipeline=1        7780 commands/s
+other  GET  clients=32  pipeline=1       55998 commands/s
+other  SET  clients=32  pipeline=1       49735 commands/s
+other  GET  clients=32  pipeline=100    100164 commands/s
+other  SET  clients=32  pipeline=100     65153 commands/s
+leader  GET  clients=1   pipeline=1       13456 commands/s
+leader  SET  clients=1   pipeline=1       17555 commands/s
+leader  GET  clients=32  pipeline=1       90425 commands/s
+leader  SET  clients=32  pipeline=1       60478 commands/s
+leader  GET  clients=32  pipeline=100    749183 commands/s
+leader  SET  clients=32  pipeline=100    441430 commands/s
+other  GET  clients=1   pipeline=1        8783 commands/s
+other  SET  clients=1   pipeline=1        6928 commands/s
+other  GET  clients=32  pipeline=1       36965 commands/s
+other  SET  clients=32  pipeline=1       34013 commands/s
+other  GET  clients=32  pipeline=100     70127 commands/s
+other  SET  clients=32  pipeline=100     60558 commands/s
+leader  GET  clients=1   pipeline=1       13673 commands/s
+leader  SET  clients=1   pipeline=1       17688 commands/s
+leader  GET  clients=32  pipeline=1       83655 commands/s
+leader  SET  clients=32  pipeline=1       62752 commands/s
+leader  GET  clients=32  pipeline=100    686331 commands/s
+leader  SET  clients=32  pipeline=100    437033 commands/s
+other  GET  clients=1   pipeline=1        6464 commands/s
+other  SET  clients=1   pipeline=1        7758 commands/s
+other  GET  clients=32  pipeline=1       37716 commands/s
+other  SET  clients=32  pipeline=1       32449 commands/s
+other  GET  clients=32  pipeline=100     72370 commands/s
+other  SET  clients=32  pipeline=100     60678 commands/s
 # the ledger, reading accounts, with and without the cache
 without cache          accounts=50    concurrency=1     2542.5 reads/s   p50    0.5 ms   p95    1.0 ms   p99    1.3 ms   max    5.2 ms   status 200: 5087  
 with cache             accounts=50    concurrency=1     2102.5 reads/s   p50    0.5 ms   p95    1.1 ms   p99    2.2 ms   max   21.0 ms   status 200: 4206  
@@ -72,14 +72,14 @@ gateway, shared limits     accounts=50    concurrency=1     1211.1 reads/s   p50
 gateway, counting alone    accounts=50    concurrency=32    8124.3 reads/s   p50    3.7 ms   p95    7.2 ms   p99    9.5 ms   max   16.7 ms   status 200: 16270  
 gateway, shared limits     accounts=50    concurrency=32    4767.9 reads/s   p50    6.4 ms   p95   11.0 ms   p99   13.8 ms   max   18.9 ms   status 200: 9562  
 # the leader of a key that is being counted is killed after 1 second, by the operating system; another node is asked
-longest time without an answer: 1943 ms   (2624 commands worked, 1252 were refused)
-longest time without an answer: 1887 ms   (2503 commands worked, 1273 were refused)
-longest time without an answer: 1982 ms   (2414 commands worked, 1091 were refused)
-longest time without an answer: 2129 ms   (2188 commands worked, 1331 were refused)
-longest time without an answer: 2382 ms   (2242 commands worked, 1401 were refused)
-longest time without an answer: 2002 ms   (2516 commands worked, 1264 were refused)
-longest time without an answer: 1992 ms   (2381 commands worked, 1389 were refused)
-longest time without an answer: 1938 ms   (2543 commands worked, 1214 were refused)
+longest time without an answer: 2118 ms   (2364 commands worked, 1258 were refused)
+longest time without an answer: 2454 ms   (2195 commands worked, 1479 were refused)
+longest time without an answer: 1952 ms   (2342 commands worked, 1184 were refused)
+longest time without an answer: 2065 ms   (2454 commands worked, 1291 were refused)
+longest time without an answer: 2128 ms   (2413 commands worked, 1300 were refused)
+longest time without an answer: 1926 ms   (2489 commands worked, 1186 were refused)
+longest time without an answer: 2396 ms   (2223 commands worked, 1505 were refused)
+longest time without an answer: 2292 ms   (2347 commands worked, 1458 were refused)
 # the ledger with cache, 16 clients, 6 seconds; one of the three nodes is killed after about 2
 round 1 accounts=50    concurrency=16   14822.7 reads/s   p50    1.1 ms   p95    2.1 ms   p99    2.6 ms   max   68.8 ms   status 200: 88946  
 round 2 accounts=50    concurrency=16   16022.2 reads/s   p50    1.1 ms   p95    1.8 ms   p99    2.3 ms   max    4.4 ms   status 200: 96143  

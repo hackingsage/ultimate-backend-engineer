@@ -7,6 +7,8 @@ import (
 	"crypto/subtle"
 	"encoding/gob"
 	"errors"
+	"io"
+	"math"
 	"net"
 	"time"
 )
@@ -46,10 +48,20 @@ func (n *node) talkTo(ctx context.Context, peer int) {
 			// next message, and that could be the vote that a restarted node is waiting for.
 			gone := make(chan struct{})
 			go func() { conn.Read(make([]byte, 1)); close(gone) }()
+			// And if a cable was cut, the system tries to deliver old data again at ever longer intervals, up to minutes. So if
+			// the other side has been silent for a while, a new connection is quicker when the cable is mended.
+			beat := time.NewTicker(time.Second)
+			since := time.Now()
 			for err == nil {
 				select {
 				case <-gone:
 					err = net.ErrClosed
+				case <-beat.C:
+					conn.SetWriteDeadline(time.Now().Add(peerTimeout))
+					err = out.Encode(message{Kind: "here", From: n.self, To: peer})
+					if heard := time.Unix(0, n.heard[peer].Load()); err == nil && time.Since(since) > quietLimit && time.Since(heard) > quietLimit {
+						err = errors.New("silent for too long")
+					}
 				case m := <-n.outbox[peer]:
 					conn.SetWriteDeadline(time.Now().Add(peerTimeout))
 					err = out.Encode(m)
@@ -57,6 +69,7 @@ func (n *node) talkTo(ctx context.Context, peer int) {
 					err = ctx.Err()
 				}
 			}
+			beat.Stop()
 			conn.Close()
 		}
 		pause(ctx, greetEvery)
@@ -79,6 +92,10 @@ func (n *node) send(messages []message) {
 
 func (n *node) deliver(m message) {
 	if m.Shard < 0 || m.Shard >= len(n.shards) || m.From < 0 || m.From >= len(n.shards) {
+		return
+	}
+	n.heard[m.From].Store(time.Now().UnixNano())
+	if m.Kind == "here" {
 		return
 	}
 	s := n.shards[m.Shard]
@@ -130,11 +147,18 @@ func (n *node) feedOnce(ctx context.Context, s *shard, copy int, epoch uint64) e
 	if err := send(hello{Password: n.cfg.Password, From: n.self, Data: true, Shard: s.id, Epoch: epoch}); err != nil {
 		return err
 	}
-	if !s.feed.begin(epoch) {
+	everything, ok := s.feed.begin(epoch)
+	if !ok {
 		return errors.New("we don't lead any more")
 	}
 	complete := false
 	for ctx.Err() == nil {
+		ready := false // look before taking: what was added until then is part of what we take
+		select {
+		case <-everything:
+			ready = !complete
+		default:
+		}
 		changes, ok := s.feed.take(epoch)
 		if !ok {
 			return errors.New("it fell too far behind, or we don't lead any more")
@@ -150,10 +174,10 @@ func (n *node) feedOnce(ctx context.Context, s *shard, copy int, epoch uint64) e
 			}
 			changes = changes[i:]
 		}
-		if err := send(dataFrame{Complete: !complete}); err != nil {
+		if err := send(dataFrame{Complete: ready}); err != nil {
 			return err
 		}
-		complete = true
+		complete = complete || ready
 		select {
 		case <-s.feed.more:
 		case <-time.After(greetEvery): // an empty frame, or the copy would think that its data is getting old
@@ -168,12 +192,14 @@ func (n *node) feedOnce(ctx context.Context, s *shard, copy int, epoch uint64) e
 // servePeer answers one connection from another node.
 func (n *node) servePeer(conn net.Conn) {
 	defer conn.Close()
-	in := gob.NewDecoder(bufio.NewReader(conn))
+	stranger := &limited{conn, 4 << 10} // until we know the password, anybody could be talking to us
+	in := gob.NewDecoder(bufio.NewReader(stranger))
 	conn.SetReadDeadline(time.Now().Add(peerTimeout))
 	var h hello
 	if in.Decode(&h) != nil || !same(h.Password, n.cfg.Password) || h.Shard < 0 || h.Shard >= len(n.shards) {
 		return
 	}
+	stranger.left = math.MaxInt64
 	if !h.Data {
 		conn.SetReadDeadline(time.Time{})
 		for {
@@ -197,6 +223,21 @@ func (n *node) servePeer(conn net.Conn) {
 			return
 		}
 	}
+}
+
+// limited lets only so many bytes through, until somebody raises left.
+type limited struct {
+	from io.Reader
+	left int64
+}
+
+func (l *limited) Read(b []byte) (int, error) {
+	if l.left <= 0 {
+		return 0, errTooLarge
+	}
+	n, err := l.from.Read(b[:min(int64(len(b)), l.left)])
+	l.left -= int64(n)
+	return n, err
 }
 
 func (n *node) dialPeer(ctx context.Context, peer int) (net.Conn, error) {

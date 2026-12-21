@@ -43,7 +43,7 @@ So there are two limits. One question may take 50 milliseconds, connecting inclu
 
 Without the second rule, a frozen cache would cost *every* request 50 ms. With it, it's one request per second.
 
-The nodes help too. If you ask one node, and the leader of your key is frozen, it doesn't let you wait. It answers after 10 milliseconds: "nobody is in charge right now".
+The nodes help too. If you ask one node, and the leader of your key is frozen, it doesn't let you wait. It answers after 10 milliseconds that it can't help you with this key.
 
 ## The late answer
 
@@ -69,7 +69,7 @@ The cure is a strict rule: after *any* error or timeout, the connection is close
 | 1 client | 1,329 (1,184 to 1,833) | 1,019 (978 to 1,211) |
 | 32 clients | 7,810 (7,691 to 8,124) | 5,568 (4,768 to 5,596) |
 
-These are medians of three rounds, with the slowest and fastest, on the usual laptop. So the shared limits cost **a quarter to a third** of the throughput. Each request now makes one or two extra trips to the cache.
+These are medians of three rounds, with the slowest and fastest, on the usual laptop. So the shared limits cost about **a quarter** of the throughput. Each request now makes one or two extra trips to the cache.
 
 Is that worth it? With one gateway, certainly not: there's nothing to share. With three, it depends on what the limit is *for*. If "a bit too much" is good enough, let each gateway count to a third of the limit, and you need no cache at all. For password guessing, exactness is worth a millisecond.
 

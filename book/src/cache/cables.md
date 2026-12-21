@@ -59,37 +59,39 @@ Now a test makes a connection go quiet, lets the other side restart, and checks 
 
 ## How long is the pause?
 
-With the bug fixed, I killed the leader eight times: **1.89 to 2.38 seconds** without an answer, with a median of 1.99.
+With the bug fixed, I killed the leader eight times: **1.93 to 2.45 seconds** without an answer, with a median of 2.12.
 
 That's just what the design says: 2 seconds of patience, and a bit of chance. We could make it shorter, with less patience. Then a short hiccup would cost you a leader. It's the same trade as with the leases of the job queue, and it won't be the last time.
 
 What did the *ledger* notice? With 16 clients, one of the three nodes was killed in the middle, three times. Not one of 275,681 requests failed, and the slowest took 69 ms. It simply asked Postgres.
 
-## A million commands
+## Three quarters of a million commands
 
 | Commands per second, 100-byte values | At the leader | At another node |
 |---|---|---|
-| `GET`, 1 client | 20,607 | 7,963 |
-| `GET`, 32 clients | 102,732 | 53,712 |
-| `SET`, 32 clients | 91,841 | 51,447 |
-| `GET`, 32 clients, 100 commands per trip | **1,123,946** | 96,802 |
-| `SET`, 32 clients, 100 commands per trip | 726,125 | 74,098 |
+| `GET`, 1 client | 13,673 | 8,783 |
+| `GET`, 32 clients | 90,425 | 37,716 |
+| `SET`, 32 clients | 62,752 | 34,013 |
+| `GET`, 32 clients, 100 commands per trip | **749,183** | 72,370 |
+| `SET`, 32 clients, 100 commands per trip | 441,430 | 60,678 |
 
-(Medians of three rounds. The spread is large, up to a third. It's in the raw data.)
+(Medians of three rounds. The spread is large: the fastest round of one client was nearly twice as fast as the slowest. It's all in the raw data.)
 
 > [!IMPORTANT]
 > **Pause and predict**
 >
-> Same node, same store, same command. Why are there eleven times as many with 100 commands per trip?
+> Same node, same store, same command. Why are there eight times as many with 100 commands per trip?
 
 Because the *work* was never the problem. Finding a value in a map takes well under a microsecond. The rest is the trip: waking up a program, copying a few bytes, waiting for the next message. If 100 questions share a trip, that cost is divided by 100. It's the same lesson as in the ledger and in the queue. Count the trips.
 
 And why is the other node so much slower, especially then? It takes your 100 commands and passes them to the leader **one at a time**. Any node can be asked, and that's comfortable. If you want speed, ask the right one.
 
 > [!WARNING]
-> **Common mistake: "a million per second" on a slide**
+> **Common mistake: "750,000 per second" on a slide**
 >
 > The number is true. It's true for 32 clients, tiny values, one single key, 100 commands per trip, and no network, because everything ran on one laptop. Take any of that away, and it's a different number. When you read one like it, ask for the small print. When you write one, add it.
+
+An earlier version of our cache even managed 1.1 million. Then a reviewer found a tiny gap: a leader could stand still between "am I in charge?" and the change itself, and afterwards write into the *new* leader's data. Now a lock is held across both, and that costs speed. We took the slower number.
 
 > [!NOTE]
 > **What could be different**
@@ -138,7 +140,7 @@ We've deliberately allowed one thing: the last changes before a crash can be los
 <summary><b>Solution hints</b></summary>
 
 1. The first one hangs until its time is up. The chaos test stays green, most of the time. Both are needed.
-2. "nobody is in charge of this key right now". It can't know whether the other two are dead, or have just elected somebody.
+2. That nobody is in charge of the key, or that the node in charge didn't answer. It can't know whether the other two are dead, or have just elected somebody.
 3. The leader would have to wait until a majority has the change *on disk*, before it says "OK". Every change would cost at least a trip to another node and a write there. And a copy could only be elected if it has everything. That's Raft, and it's our ninth project.
 
 </details>

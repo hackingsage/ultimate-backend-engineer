@@ -67,6 +67,7 @@ type cluster struct {
 	cfgs   []config // each node sees the others through its own wires
 	cuts   map[[2]int]*atomic.Bool
 	served func(node, shard int, epoch uint64)
+	slow   atomic.Int64 // how long the stores of all nodes stand still whenever they look at the clock
 	idle   []chan *passage
 
 	mu    sync.Mutex
@@ -145,6 +146,14 @@ func (c *cluster) start(i int) {
 	}
 	if err != nil {
 		c.t.Fatal(err)
+	}
+	for _, s := range n.shards {
+		if s.store != nil {
+			s.store.now = func() time.Time {
+				time.Sleep(time.Duration(c.slow.Load()))
+				return time.Now()
+			}
+		}
 	}
 	if c.served != nil {
 		n.served = func(shard int, epoch uint64) { c.served(i, shard, epoch) }

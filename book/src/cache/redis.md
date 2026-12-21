@@ -51,7 +51,7 @@ A gigabyte of memory for 13 bytes. A hundred of them, and the machine is dead. T
 
 We start with 4 KiB and double each time it's full. To make us hold a megabyte, you have to send at least half of one.
 
-There are limits on everything else too: the number of arguments, the size of a command, how deep arrays may be nested. A test throws random junk at the reader for as long as you let it. It found a real mistake: a lonely `\r` in the middle of a line was accepted.
+There are limits on everything else too: the number of arguments, the size of a command, how deep arrays may be nested. And whoever hasn't given the password yet gets 4 KiB in all, and 5 seconds. That's enough to log in, and too little to do harm. A test throws random junk at the reader for as long as you let it. It found a real mistake: a lonely `\r` in the middle of a line was accepted.
 
 ## A hundred questions in one go
 
@@ -88,7 +88,7 @@ Our reader has another mode. If a line doesn't begin with `*`, it takes it as a 
 
 The page can tell *your browser* to send a request to `http://127.0.0.1:7001`. The browser runs on your computer, so it gets through. HTTP is just lines of text, and the page chooses what's in the body. A line there that says `DEL everything` would be a perfectly good typed command.
 
-It has happened, with real Redis servers. So as soon as we see a line that begins with `Host:` or `POST`, we hang up. Browsers send those before the body:
+It has happened, with real Redis servers. So as soon as we see a line that begins with `POST` or `Host:`, we hang up, just as Redis does. Browsers send those before the body:
 
 ```go
 {{#include ../../../cache/resp.go:inline}}

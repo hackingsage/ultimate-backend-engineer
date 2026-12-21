@@ -116,8 +116,8 @@ it is. Neither needs it: if it's gone, they go on without. Standard library only
 | | |
 |---|---|
 | One leader | the nodes vote, and a leader without a majority stops; 100,000 simulated disasters, never two leaders |
-| A dying node | about 2 seconds until its copy has taken over (eight times: 1.9 to 2.4 s); the ledger lost 0 of 275,681 requests meanwhile |
-| Speed | about 100,000 reads/s from 32 clients, and a million with 100 commands per trip, on one laptop. [Small print](https://hackingsage.github.io/ultimate-backend-engineer/cache/cables.html) |
+| A dying node | about 2 seconds until its copy has taken over (eight times: 1.9 to 2.5 s); the ledger lost 0 of 275,681 requests meanwhile |
+| Speed | about 90,000 reads/s from 32 clients, and 750,000 with 100 commands per trip, on one laptop. [Small print](https://hackingsage.github.io/ultimate-backend-engineer/cache/cables.html) |
 | Worth it? | not on one machine: the ledger is [no faster with it](https://hackingsage.github.io/ultimate-backend-engineer/cache/tokens.html), so it's off by default |
 
 ```powershell

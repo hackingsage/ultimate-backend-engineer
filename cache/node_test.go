@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -211,5 +212,144 @@ func TestFirstMessageAfterARestart(t *testing.T) {
 		}
 		conn.Close() // it dies, and comes back
 		time.Sleep(300 * time.Millisecond)
+	}
+}
+
+// Taking a snapshot of a large shard can take longer than the copy is willing to listen to silence.
+func TestSlowSnapshot(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	cfg := config{MaxBytes: 1 << 20, DataDir: t.TempDir(), Nodes: []nodeConfig{{Name: "a"}, {Name: "b", Peer: ln.Addr().String()}, {Name: "c"}}}
+	n, err := newNode(cfg, 0, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	s := n.shards[0]
+	s.store.set("k", []byte("v"), 0, "")
+	s.feed.start(7, s.store)
+	s.store.mu.Lock() // the snapshot can't even begin
+	go n.feedOnce(ctx, s, 1, 7)
+	conn, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := gob.NewDecoder(conn)
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	var h hello
+	in.Decode(&h)
+	for i := range 3 {
+		var f dataFrame
+		if err := in.Decode(&f); err != nil || f.Complete || len(f.Changes) > 0 {
+			t.Fatalf("frame %d: %+v %v", i, f, err)
+		}
+	}
+	s.store.mu.Unlock()
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	seen := 0
+	for {
+		var f dataFrame
+		if err := in.Decode(&f); err != nil {
+			t.Fatal(err)
+		}
+		seen += len(f.Changes)
+		if f.Complete {
+			break
+		}
+	}
+	if seen != 1 {
+		t.Errorf("complete after %d changes", seen)
+	}
+}
+
+// Without the password, nobody may use up our memory, on either port.
+func TestStrangersGetLittle(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t, 1, nil)
+	for name, addr := range map[string]string{"client": c.real[0].Client, "peer": c.real[0].Peer} {
+		conn, err := net.Dial("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		if name == "client" {
+			fmt.Fprint(conn, "*3\r\n$3\r\nSET\r\n$1\r\nk\r\n$1000000\r\n")
+		} else {
+			conn.Write([]byte{0xfc, 0x3f, 0, 0, 0}) // gob: a message of one gigabyte follows
+		}
+		sent := 0
+		conn.SetWriteDeadline(time.Now().Add(3 * time.Second))
+		for junk := make([]byte, 10_000); sent < 50_000_000; {
+			n, err := conn.Write(junk)
+			sent += n
+			if err != nil {
+				break
+			}
+			time.Sleep(time.Millisecond)
+		}
+		if sent > 1_000_000 { // what fits into the buffers of the system, and a little for us
+			t.Errorf("%s port: it took %d bytes from a stranger", name, sent)
+		}
+	}
+}
+
+func TestDeadConnectionsAreDroppedTogether(t *testing.T) {
+	t.Parallel()
+	serve := func(ln net.Listener, conns chan net.Conn) {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			conns <- conn
+			go func() {
+				r := bufio.NewReader(conn)
+				for {
+					if _, err := readCommand(r); err != nil {
+						return
+					}
+					fmt.Fprint(conn, "+OK\r\n")
+				}
+			}()
+		}
+	}
+	addr := freeAddr(t)
+	first, err := net.Listen("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conns := make(chan net.Conn, 100)
+	go serve(first, conns)
+	p := &passer{addr: addr}
+	var wg sync.WaitGroup
+	for range 20 { // many at once, so that it opens several connections
+		wg.Go(func() {
+			for range 20 {
+				p.try([][]byte{[]byte("PING")})
+			}
+		})
+	}
+	wg.Wait()
+	first.Close() // a restart
+	for len(conns) > 0 {
+		(<-conns).Close()
+	}
+	second, err := net.Listen("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	go serve(second, conns)
+	start := time.Now()
+	for p.do([][]byte{[]byte("PING")}) != "OK" {
+		time.Sleep(time.Millisecond)
+	}
+	if took := time.Since(start); took > 2*passOnPause {
+		t.Errorf("reachable again after %v", took)
 	}
 }

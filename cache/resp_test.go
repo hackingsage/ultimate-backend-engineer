@@ -82,6 +82,7 @@ func TestReadCommandRefuses(t *testing.T) {
 		"typed, too long":          "GET " + big[:maxInline-5] + "\r\n",
 		"typed, 65 arguments":      strings.Repeat("a ", 65) + "\r\n",
 		"a browser":                "Host: localhost:7001\r\n",
+		"a browser with a body":    "POST / HTTP/1.1\r\n",
 	} {
 		r := respReader(in)
 		got, err := readCommand(r)

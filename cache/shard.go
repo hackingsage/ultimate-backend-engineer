@@ -20,6 +20,9 @@ const (
 // clock is the time for everything about elections. It never jumps: when somebody corrects the computer's clock, an ordinary
 // time.Now would stretch a lease by as much. Go's times do carry a second, steady clock along, but lose it on the way
 // through the network and back. So this one is built from the steady clock alone.
+//
+// One thing it can't do: on some systems, the steady clock stands still while the whole computer sleeps. A leader that wakes
+// up may then believe in its old lease until the first message from the others. Don't let a machine with a node on it sleep.
 var clock = func() func() time.Time {
 	start := time.Now()
 	return func() time.Time { return start.Round(0).Add(time.Since(start)) }
@@ -178,19 +181,23 @@ func (f *feed) wake() {
 
 // ANCHOR_END: feed
 
-// begin fills the feed with everything there is. New changes line up behind it, in the right order, because the store
-// calls add for both with its own lock held.
-func (f *feed) begin(epoch uint64) bool {
+// begin fills the feed with everything there is, in the background, and closes done when that's over. New changes line up
+// in the right order, because the store calls add for both with its own lock held.
+func (f *feed) begin(epoch uint64) (done chan struct{}, ok bool) {
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.epoch != epoch {
-		f.mu.Unlock()
-		return false
+		return nil, false
 	}
 	f.changes, f.bytes, f.behind = nil, 0, false
 	s := f.store
-	f.mu.Unlock()
-	s.snapshot(f.add)
-	return true
+	done = make(chan struct{})
+	go func() {
+		s.snapshot(f.add)
+		close(done)
+		f.wake()
+	}()
+	return done, true
 }
 
 // take returns what's waiting. ok is false if the copy must start again, or if we don't lead in this epoch any more.

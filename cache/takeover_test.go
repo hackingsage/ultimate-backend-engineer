@@ -121,6 +121,34 @@ func TestAskingForAFrozenLeader(t *testing.T) {
 	}
 }
 
+// ANCHOR: frozen_in_the_middle
+
+// The leader starts to work on a command, and stands still in the middle of it. When it goes on, it has been cut off for
+// longer than its lease. It must not send the answer that it already has.
+func TestLeaderFrozenInTheMiddle(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t, 3, nil)
+	c.ready()
+	key := c.home(0)
+	old := c.leaderOf(key)
+	c.want(time.Second, "OK", old, "SET", key, "v")
+
+	c.slow.Store(int64(1300 * time.Millisecond))
+	answer := make(chan string)
+	go func() {
+		got, err := c.ask(old, "GET", key)
+		answer <- fmt.Sprint(show(got), err)
+	}()
+	time.Sleep(50 * time.Millisecond)
+	c.slow.Store(0)
+	c.isolate(old, true)
+	if got := <-answer; !strings.Contains(got, "NOLEADER") {
+		t.Errorf("it answered %q", got)
+	}
+}
+
+// ANCHOR_END: frozen_in_the_middle
+
 func TestNoMajorityNoAnswers(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t, 3, nil)
@@ -188,9 +216,11 @@ func TestCopyThatIsTooSlow(t *testing.T) {
 	t.Parallel()
 	f, s := newFeed(100<<10), newStore(1<<20, time.Now)
 	f.start(3, s)
-	if !f.begin(3) {
+	done, ok := f.begin(3)
+	if !ok {
 		t.Fatal("it leads")
 	}
+	<-done
 	for i := range 1000 {
 		s.set(fmt.Sprint("k", i), make([]byte, 500), 0, "")
 	}
@@ -200,7 +230,8 @@ func TestCopyThatIsTooSlow(t *testing.T) {
 	if _, ok := f.take(3); ok {
 		t.Error("the copy must start again")
 	}
-	f.begin(3)
+	done, _ = f.begin(3)
+	<-done
 	if changes, ok := f.take(3); ok || len(changes) > 0 {
 		t.Error("everything there is doesn't fit under this limit")
 	}

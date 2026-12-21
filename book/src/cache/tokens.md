@@ -115,7 +115,7 @@ We didn't switch it on by default. It's extra code, extra machines, and a promis
 > [!NOTE]
 > **What's left**
 >
-> If the note itself gets lost, the token can live for up to 5 seconds more. That can happen if a cache node dies at that very moment, or if the cache can't be reached. The ledger keeps trying for 5 seconds, and writes a warning to its log. If even that is too much for you, don't cache tokens. Not every problem should be solved with more cleverness.
+> If the note itself gets lost, the token can live for up to 5 seconds more. That can happen if a cache node dies at that very moment, if the cache can't be reached, or if the ledger revokes a key and loses its connection to Postgres before it hears that it worked. The ledger keeps trying for 5 seconds, and writes a warning to its log. If even that is too much for you, don't cache tokens. Not every problem should be solved with more cleverness.
 
 > [!TIP]
 > **Try it**

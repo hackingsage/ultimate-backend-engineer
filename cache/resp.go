@@ -198,8 +198,8 @@ func readInline(r *bufio.Reader) ([][]byte, error) {
 		case len(args) > maxArgs:
 			return nil, errTooLarge
 		// Any web page can make its visitor's browser send a request to a port on the visitor's own machine.
-		// The body would be our commands. But the browser always sends this line first.
-		case bytes.EqualFold(args[0], []byte("Host:")):
+		// The body would be our commands. But the browser always sends these lines first.
+		case bytes.EqualFold(args[0], []byte("POST")), bytes.EqualFold(args[0], []byte("Host:")):
 			return nil, errBrowser
 		}
 		return args, nil

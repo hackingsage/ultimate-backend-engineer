@@ -46,7 +46,8 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		log.Info("listening", "node", args[2], "clients", n.client.Addr().String(), "peers", n.peerplane.Addr().String())
-		return n.run(ctx)
+		n.run(ctx)
+		return nil
 	case len(args) >= 2 && args[0] == "cli":
 		return cli(args[1], args[2:], os.Stdin, os.Stdout)
 	}
