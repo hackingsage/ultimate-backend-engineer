@@ -94,7 +94,7 @@ There's no free way out of the first problem:
 > **What could be different**
 >
 > - **Counting per calendar minute**: one number, set to zero every minute. Simple. But somebody can send a whole minute's worth at 11:59:59 and another at 12:00:00.
-> - **A shared count for several gateways.** With two gateways, everybody gets twice the limit. Our next project, the cache, gives them a place to count together.
+> - **A shared count for several gateways.** With two gateways, everybody gets twice the limit, because each counts alone. That's what `g.cache` in `limit` is for. It's empty unless you configure a cache, and our next project builds one: a place where they can count together.
 
 > [!TIP]
 > **Try it**
@@ -115,7 +115,7 @@ There's no free way out of the first problem:
 
 1. In `limit`, use `r.Header.Get("X-Forwarded-For")` for the address, and run `go test -run TestLimits .` What does it say?
 2. Move `countLogin` in `api/users.go` behind the password check, so that it counts only failures. Run `go test -run ManyGuesses .` in the `api` folder.
-3. The limits are per gateway, and you run three gateways behind a DNS name. What limit does an attacker get? And an ordinary customer?
+3. Without a shared cache, the limits are per gateway, and you run three gateways behind a DNS name. What limit does an attacker get? And an ordinary customer?
 
 <details>
 <summary><b>Solution hints</b></summary>

@@ -90,6 +90,9 @@ help tools that search for secrets published by accident.
 In the [route table](http.md), each route says what it needs: `a.auth(needWrite, a.createTransfer)`. The handler receives a
 `principal`, and it can't run without one. You can't forget the check inside a handler, because it isn't inside the handler.
 
+`a.tokens` is empty unless you switch a cache on, and that's a story for Part IV. Until then, every request goes straight to
+`lookUp`, and asks Postgres.
+
 An API key can't create more keys, whatever its scope. Otherwise somebody with a leaked key could make themselves a second one,
 and keep it after you've revoked the first.
 
@@ -134,6 +137,10 @@ repair is a list of revoked tokens, which is a lookup on every request again.
 We have one database, and we ask it something on every request anyway. So a random token and one lookup is simpler, and logging
 out really logs you out.
 
+In Part IV, the ledger may remember the answer for up to 5 seconds. Logging out still has to work at once, and that turns out to
+be the hard part. It costs a little, too: if the cache breaks down at the wrong moment, a logged-out token can live for 5 seconds
+more.
+
 > [!NOTE]
 > **What could be different**
 >
@@ -168,7 +175,8 @@ out really logs you out.
 1. `b.RunParallel` shows the limit of the slots. Twice the memory takes roughly twice the time.
 2. `needSession`. Both tests in `contract_test.go` complain: one wants the route in `openapi.yaml`, the other wants a row. Then
    the matrix fails again, with 401s on rows you didn't touch, because your route logs its own callers out. Make `order` put it
-   last, like the deletes.
+   last, like the deletes. With a cache, each session that you delete also needs its marker, as in `logout`: get the hashes with
+   `returning token_hash`.
 3. It's the only moment when you have the password itself. After a successful check, compare the stored settings with the current
    ones, and hash again if they differ.
 4. No. We look up the *hash* of the token. Timing could at most reveal something about the hash, and you can't work backwards from
