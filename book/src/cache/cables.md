@@ -1,7 +1,8 @@
 # Cutting Cables
 
 > **Source:** `cache/takeover_test.go`, `cache/cluster_test.go`, `book/data/cache-bench.txt` · **You'll learn:** testing real nodes, what to check when
-> you can't know what's right, a bug that only a measurement found, and what a million commands per second depend on.
+> you can't know what's right, a bug that only a measurement found, and what a big number
+> depends on.
 
 The election has survived a hundred thousand simulated disasters. That was the *rule*. Now for the *program*: real connections, real copies, real goroutines, and all the code in between.
 
