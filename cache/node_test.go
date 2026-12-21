@@ -23,7 +23,7 @@ func TestRealRedisClient(t *testing.T) {
 	defer r.Close()
 	check := func(what string, got any, err error, want any) {
 		t.Helper()
-		if fmt.Sprint(got, err) != fmt.Sprint(want) {
+		if fmt.Sprintf("%v %v", got, err) != fmt.Sprint(want) {
 			t.Errorf("%s: %v %v, want %v", what, got, err, want)
 		}
 	}
@@ -122,6 +122,7 @@ func TestClientThatDoesNotRead(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t, 1, nil)
 	c.want(5*time.Second, "OK", 0, "SET", "big", strings.Repeat("x", 1<<20-100))
+	before := c.nodes[0].clients.Load()
 	conn, err := net.Dial("tcp", c.real[0].Client)
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +133,7 @@ func TestClientThatDoesNotRead(t *testing.T) {
 	if took := c.want(time.Second, "PONG", 0, "PING"); took > 500*time.Millisecond {
 		t.Errorf("somebody else waited %v", took)
 	}
-	for start := time.Now(); c.nodes[0].clients.Load() > 0; time.Sleep(50 * time.Millisecond) {
+	for start := time.Now(); c.nodes[0].clients.Load() > before; time.Sleep(50 * time.Millisecond) {
 		if time.Since(start) > unreadLimit+3*time.Second {
 			t.Fatal("it is still connected")
 		}

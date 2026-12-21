@@ -97,7 +97,7 @@ func (s *shard) follow(from *source, now time.Time) bool {
 // ANCHOR: receive
 
 // receive takes what the leader sends. It returns false if this leader isn't ours any more.
-func (s *shard) receive(from *source, f frame, now time.Time) bool {
+func (s *shard) receive(from *source, f dataFrame, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.source != from {

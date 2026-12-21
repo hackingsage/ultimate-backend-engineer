@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net"
 	"strings"
 	"sync"
@@ -66,26 +67,37 @@ type cluster struct {
 	cfgs   []config // each node sees the others through its own wires
 	cuts   map[[2]int]*atomic.Bool
 	served func(node, shard int, epoch uint64)
+	idle   []chan *passage
 
 	mu    sync.Mutex
 	nodes []*node
 	stops []func()
 }
 
+var nextPort atomic.Int64
+
+func init() { nextPort.Store(20000 + rand.Int64N(9000)) }
+
+// freeAddr finds an address that a node can come back to after a restart. The system takes ports for outgoing connections
+// from 32768 upwards, so one of those could be gone by then.
 func freeAddr(t *testing.T) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for range 100 {
+		addr := fmt.Sprintf("127.0.0.1:%d", nextPort.Add(1))
+		if ln, err := net.Listen("tcp", addr); err == nil {
+			ln.Close()
+			return addr
+		}
 	}
-	defer ln.Close()
-	return ln.Addr().String()
+	t.Fatal("no free port")
+	return ""
 }
 
 func newCluster(t *testing.T, size int, served func(node, shard int, epoch uint64)) *cluster {
 	t.Helper()
 	c := &cluster{t: t, dir: t.TempDir(), cuts: map[[2]int]*atomic.Bool{}, served: served, nodes: make([]*node, size), stops: make([]func(), size)}
 	for i := range size {
+		c.idle = append(c.idle, make(chan *passage, 20))
 		c.real = append(c.real, nodeConfig{Name: string(rune('a' + i)), Client: freeAddr(t), Peer: freeAddr(t)})
 	}
 	for i := range size {
@@ -170,23 +182,39 @@ func (c *cluster) isolate(i int, yes bool) {
 	}
 }
 
-// ask sends one command to one node.
+// ask sends one command to one node. It keeps its connections: opening a new one each time uses up all of a computer's ports.
 func (c *cluster) ask(i int, words ...string) (any, error) {
-	conn, err := net.DialTimeout("tcp", c.real[i].Client, time.Second)
-	if err != nil {
-		return nil, err
-	}
-	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(3 * time.Second))
-	p := &passage{Conn: conn, r: bufio.NewReader(conn), w: bufio.NewWriter(conn)}
-	if answer, err := p.ask([]byte("AUTH"), []byte("secret")); err != nil || answer != "OK" {
-		return answer, err
+	var p *passage
+	select {
+	case p = <-c.idle[i]:
+	default:
+		conn, err := net.DialTimeout("tcp", c.real[i].Client, time.Second)
+		if err != nil {
+			return nil, err
+		}
+		conn.(*net.TCPConn).SetLinger(0) // the same reason
+		p = &passage{Conn: conn, r: bufio.NewReader(conn), w: bufio.NewWriter(conn)}
+		if answer, err := p.ask([]byte("AUTH"), []byte("secret")); err != nil || answer != "OK" {
+			conn.Close()
+			return answer, err
+		}
 	}
 	args := make([][]byte, len(words))
 	for i, w := range words {
 		args[i] = []byte(w)
 	}
-	return p.ask(args...)
+	p.SetDeadline(time.Now().Add(3 * time.Second))
+	answer, err := p.ask(args...)
+	if err != nil {
+		p.Close()
+		return nil, err
+	}
+	select {
+	case c.idle[i] <- p:
+	default:
+		p.Close()
+	}
+	return answer, nil
 }
 
 // want asks until the answer is right, or the time is up, and returns how long that took.

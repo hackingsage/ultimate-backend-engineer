@@ -26,8 +26,8 @@ type hello struct {
 	Epoch    uint64 // for data
 }
 
-// frame is a piece of a shard's data on its way to the copy. An empty one says "I'm still here, and that's all there is".
-type frame struct {
+// dataFrame is a piece of a shard's data on its way to the copy. An empty one says "I'm still here, and that's all there is".
+type dataFrame struct {
 	Changes  []change
 	Complete bool // from here on, the copy has everything
 }
@@ -139,12 +139,12 @@ func (n *node) feedOnce(ctx context.Context, s *shard, copy int, epoch uint64) e
 				size += len(changes[i].Key) + len(changes[i].Value)
 				i++
 			}
-			if err := send(frame{Changes: changes[:i]}); err != nil {
+			if err := send(dataFrame{Changes: changes[:i]}); err != nil {
 				return err
 			}
 			changes = changes[i:]
 		}
-		if err := send(frame{Complete: !complete}); err != nil {
+		if err := send(dataFrame{Complete: !complete}); err != nil {
 			return err
 		}
 		complete = true
@@ -186,7 +186,7 @@ func (n *node) servePeer(conn net.Conn) {
 	}
 	for {
 		conn.SetReadDeadline(time.Now().Add(quietLimit))
-		var f frame
+		var f dataFrame
 		if in.Decode(&f) != nil || !s.receive(from, f, clock()) {
 			return
 		}

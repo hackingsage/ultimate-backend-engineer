@@ -346,10 +346,7 @@ func init() { // not in the declaration, because info refers to commands, which 
 	}
 }
 
-const (
-	errNotInteger = respError("ERR value is not an integer or out of range")
-	errSyntax     = respError("ERR syntax error")
-)
+const errSyntax = respError("ERR syntax error")
 
 func number(yes bool) int64 {
 	if yes {
@@ -388,7 +385,7 @@ func runSet(s *store, args [][]byte) any {
 	if only != "" {
 		return nil
 	}
-	return respError("OOM the value doesn't fit into this cache")
+	return errNoRoom
 }
 
 func parseTTL(arg []byte, unit time.Duration) (time.Duration, error) {
@@ -424,7 +421,7 @@ func runTTL(s *store, args [][]byte, unit time.Duration) any {
 func runIncr(s *store, key []byte, by int64) any {
 	value, err := s.incr(string(key), by)
 	if err != nil {
-		return respError("ERR " + err.Error())
+		return err // a respError
 	}
 	return value
 }
