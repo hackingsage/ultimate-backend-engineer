@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,6 +75,9 @@ func newTestGateway(t *testing.T, change func(*config), copies ...string) *gatew
 	g, err := newGateway(c, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if g.cache == nil && os.Getenv("TEST_CACHE") != "" { // runs all the other tests with a cache, too
+		g.cache = patient(testCache("", newFakeCache(t).addr))
 	}
 	return g
 }

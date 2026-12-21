@@ -1,7 +1,10 @@
 package main
 
 import (
+	"fmt"
+	"math"
 	"net/netip"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -58,6 +61,53 @@ func (l *limiter) allow(key string) (ok bool, wait time.Duration) {
 }
 
 // ANCHOR_END: allow
+
+// ANCHOR: shared_limit
+
+// limit is one line of the configuration. With a cache, all gateways count together, and alone is for the times when
+// the cache doesn't answer. Better a limit that's too generous for a moment than a gateway that stands still.
+type limit struct {
+	name  string
+	rate  rate
+	alone *limiter
+}
+
+func newLimit(name string, r rate) *limit {
+	return &limit{name, r, newLimiter(r.PerMinute, r.Burst, time.Now)}
+}
+
+func (g *gateway) allow(l *limit, key string, deadline time.Time) (ok bool, wait time.Duration) {
+	if g.cache == nil {
+		return l.alone.allow(key)
+	}
+	ok, wait, err := g.cache.take(deadline, "gateway:"+l.name+":"+key, l.rate)
+	counted := "together"
+	if err != nil {
+		counted = "alone"
+		ok, wait = l.alone.allow(key)
+	}
+	g.metrics.count(fmt.Sprintf("gateway_limit_checks_total{limit=%q,counted=%q}", l.name, counted))
+	return ok, wait
+}
+
+// take takes a token from a bucket in the cache. It's one command there. If we read the bucket, decided, and wrote it
+// back, then two gateways could both take the last token.
+func (c *cache) take(deadline time.Time, key string, r rate) (ok bool, wait time.Duration, err error) {
+	replies, err := c.do(deadline, []string{"TAKE", key, strconv.FormatFloat(r.PerMinute, 'f', -1, 64), strconv.Itoa(r.Burst)})
+	if err != nil {
+		return false, 0, err
+	}
+	if list, _ := replies[0].([]any); len(list) == 2 {
+		taken, ok1 := list[0].(int64)
+		ms, ok2 := list[1].(int64)
+		if ok1 && ok2 && (taken == 0 || taken == 1) && ms >= 0 && ms <= math.MaxInt64/int64(time.Millisecond) {
+			return taken == 1, max(time.Duration(ms), 1) * time.Millisecond, nil // "come back in 0 seconds" helps nobody
+		}
+	}
+	return false, 0, fmt.Errorf("the cache answered %v", replies[0])
+}
+
+// ANCHOR_END: shared_limit
 
 // ANCHOR: client_address
 
