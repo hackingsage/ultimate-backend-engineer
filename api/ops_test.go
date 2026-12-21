@@ -137,6 +137,7 @@ func TestHealthWithoutDatabase(t *testing.T) {
 	f.start(t)
 	a := newApp(openPool(t, strings.Replace(url, target, f.addr, 1)), slog.New(slog.DiscardHandler))
 	app := &testApp{a, a.routes()}
+	app.cacheForSuite(t)
 	_, token := app.user(t)
 
 	check := func(when string, healthz, readyz, accounts int) {
@@ -245,6 +246,7 @@ func TestKillDuringTransfers(t *testing.T) {
 	// Set the scene without the program, over the same tables.
 	a := newApp(openPool(t, url), slog.New(slog.DiscardHandler))
 	app := &testApp{a, a.routes()}
+	env = append(env, app.cacheForSuite(t)...)
 	admin := app.admin(t)
 	_, token := app.user(t)
 	from, to := app.account(t, token, "INR"), app.account(t, token, "INR")

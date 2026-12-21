@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -53,13 +54,17 @@ func (a *App) revokeAPIKey(w http.ResponseWriter, r *http.Request, p principal) 
 	if err != nil {
 		return err
 	}
-	tag, err := a.pool.Exec(r.Context(), "update api_keys set revoked_at = now() where id = $1 and user_id = $2 and revoked_at is null",
-		id, p.UserID)
+	var hash []byte
+	err = a.pool.QueryRow(r.Context(), `update api_keys set revoked_at = now() where id = $1 and user_id = $2 and revoked_at is null
+		returning token_hash`, id, p.UserID).Scan(&hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errNotFound
+	}
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return errNotFound
+	if a.tokens != nil {
+		a.tokens.over(hash)
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

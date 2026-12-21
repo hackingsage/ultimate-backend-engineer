@@ -159,8 +159,12 @@ func (a *App) countLogin(w http.ResponseWriter, r *http.Request, email string) e
 
 func (a *App) logout(w http.ResponseWriter, r *http.Request, _ principal) error {
 	token := r.Header.Get("Authorization")[len("Bearer "):] // auth has checked it
-	if _, err := a.pool.Exec(r.Context(), "delete from sessions where token_hash = $1", hashToken(token)); err != nil {
+	hash := hashToken(token)
+	if _, err := a.pool.Exec(r.Context(), "delete from sessions where token_hash = $1", hash); err != nil {
 		return err
+	}
+	if a.tokens != nil {
+		a.tokens.over(hash)
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

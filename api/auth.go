@@ -8,10 +8,12 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"runtime"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/argon2"
@@ -156,18 +158,29 @@ func (a *App) identify(r *http.Request) (principal, error) {
 	}
 	var p principal
 	var err error
-	if strings.HasPrefix(token, "ses_") {
-		p.Session, p.Scope = true, "write"
-		err = a.pool.QueryRow(r.Context(), `select u.id, u.is_admin from sessions s join users u on u.id = s.user_id
-			where s.token_hash = $1 and s.expires_at > now()`, hashToken(token)).Scan(&p.UserID, &p.Admin)
+	if a.tokens != nil {
+		p, err = a.tokens.flights.who(r.Context(), token) // remembers the answer for a few seconds
 	} else {
-		err = a.pool.QueryRow(r.Context(), `select u.id, u.is_admin, k.scope from api_keys k join users u on u.id = k.user_id
-			where k.token_hash = $1 and k.revoked_at is null`, hashToken(token)).Scan(&p.UserID, &p.Admin, &p.Scope)
+		p, _, err = a.lookUp(r.Context(), token)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return principal{}, denied
 	}
 	return p, err
+}
+
+// lookUp asks Postgres whose token this is, and for how long it will be valid.
+func (a *App) lookUp(ctx context.Context, token string) (p principal, left time.Duration, err error) {
+	if strings.HasPrefix(token, "ses_") {
+		p.Session, p.Scope = true, "write"
+		var seconds float64
+		err = a.pool.QueryRow(ctx, `select u.id, u.is_admin, extract(epoch from s.expires_at - now()) from sessions s join users u on u.id = s.user_id
+			where s.token_hash = $1 and s.expires_at > now()`, hashToken(token)).Scan(&p.UserID, &p.Admin, &seconds)
+		return p, time.Duration(seconds * float64(time.Second)), err
+	}
+	err = a.pool.QueryRow(ctx, `select u.id, u.is_admin, k.scope from api_keys k join users u on u.id = k.user_id
+		where k.token_hash = $1 and k.revoked_at is null`, hashToken(token)).Scan(&p.UserID, &p.Admin, &p.Scope)
+	return p, math.MaxInt64, err // until somebody revokes it
 }
 
 // ANCHOR_END: auth
