@@ -15,6 +15,18 @@ const (
 	tooOld = 10 * time.Second
 )
 
+// ANCHOR: clock
+
+// clock is the time for everything about elections. It never jumps: when somebody corrects the computer's clock, an ordinary
+// time.Now would stretch a lease by as much. Go's times do carry a second, steady clock along, but lose it on the way
+// through the network and back. So this one is built from the steady clock alone.
+var clock = func() func() time.Time {
+	start := time.Now()
+	return func() time.Time { return start.Round(0).Add(time.Since(start)) }
+}()
+
+// ANCHOR_END: clock
+
 // shard is one part of the keys, as one node sees it.
 type shard struct {
 	id    int

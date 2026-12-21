@@ -18,12 +18,11 @@ import (
 )
 
 const (
-	pointsPerShard = 100
-	maxClients     = 10_000
-	maxKey         = 512
-	idleLimit      = 5 * time.Minute
-	unreadLimit    = 5 * time.Second // for a client that doesn't read its answers
-	passOnLimit    = time.Second
+	maxClients  = 10_000
+	maxKey      = 512
+	idleLimit   = 5 * time.Minute
+	unreadLimit = 5 * time.Second // for a client that doesn't read its answers
+	passOnLimit = time.Second
 )
 
 type node struct {
@@ -57,7 +56,7 @@ func newNode(c config, self int, log *slog.Logger) (*node, error) {
 		}
 		s.election = newElection(electionConfig{Shard: i, Self: self, Nodes: len(c.Nodes), Candidate: s.store != nil,
 			GreetEvery: greetEvery, Lease: leaseTime, Patience: patience, Random: randomFloat,
-			Save: func(b ballot) error { return n.saveBallot(i, b) }}, saved[i], time.Now())
+			Save: func(b ballot) error { return n.saveBallot(i, b) }}, saved[i], clock())
 		n.shards = append(n.shards, s)
 	}
 	return n, nil
@@ -167,7 +166,7 @@ func (n *node) tick(ctx context.Context) {
 	leading := make([]bool, len(n.shards))
 	for ctx.Err() == nil {
 		for i, s := range n.shards {
-			now := time.Now()
+			now := clock()
 			s.mu.Lock()
 			messages := s.election.tick(now)
 			epoch, ok := s.leadLocked(now)
@@ -275,7 +274,7 @@ func (n *node) do(name string, args [][]byte, mayPassOn bool) any {
 	}
 	shard := n.ring.shard(string(args[1]))
 	s := n.shards[shard]
-	epoch, ok := s.lead(time.Now())
+	epoch, ok := s.lead(clock())
 	if !ok {
 		s.mu.Lock()
 		leader, _, someone := s.election.leader()
@@ -288,7 +287,7 @@ func (n *node) do(name string, args [][]byte, mayPassOn bool) any {
 	}
 	answer := c.run(s.store, args)
 	// Ask again, right before answering. We may have been frozen in between, for so long that somebody else is in charge now.
-	if now, ok := s.lead(time.Now()); !ok || now != epoch {
+	if now, ok := s.lead(clock()); !ok || now != epoch {
 		return respError("NOLEADER this node lost its place while it worked on the command; it may or may not have been done")
 	}
 	if n.served != nil {
@@ -445,7 +444,7 @@ func runTake(s *store, args [][]byte) any {
 func (n *node) size() int64 {
 	total := int64(0)
 	for _, s := range n.shards {
-		if _, ok := s.lead(time.Now()); ok {
+		if _, ok := s.lead(clock()); ok {
 			keys, _ := s.store.stats()
 			total += int64(keys)
 		}
@@ -457,7 +456,7 @@ func (n *node) info() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "node:%s\r\nclients:%d\r\ncommands:%d\r\npassed_on:%d\r\n", n.cfg.Nodes[n.self].Name, n.clients.Load(), n.commands.Load(), n.passed.Load())
 	for i, s := range n.shards {
-		now := time.Now()
+		now := clock()
 		epoch, leads := s.lead(now)
 		s.mu.Lock()
 		leader, known, someone := s.election.leader()

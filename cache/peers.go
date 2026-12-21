@@ -76,7 +76,7 @@ func (n *node) deliver(m message) {
 		return
 	}
 	s := n.shards[m.Shard]
-	now := time.Now()
+	now := clock()
 	s.mu.Lock()
 	answers := s.election.receive(m, now)
 	if _, epoch, known := s.election.leader(); m.Kind == "greet" && known && epoch == m.Epoch {
@@ -181,13 +181,13 @@ func (n *node) servePeer(conn net.Conn) {
 		}
 	}
 	s, from := n.shards[h.Shard], &source{epoch: h.Epoch}
-	if !s.follow(from, time.Now()) {
+	if !s.follow(from, clock()) {
 		return
 	}
 	for {
 		conn.SetReadDeadline(time.Now().Add(quietLimit))
 		var f frame
-		if in.Decode(&f) != nil || !s.receive(from, f, time.Now()) {
+		if in.Decode(&f) != nil || !s.receive(from, f, clock()) {
 			return
 		}
 	}
