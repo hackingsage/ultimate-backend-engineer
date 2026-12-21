@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -192,7 +193,8 @@ func (n *node) serveClient(conn net.Conn) {
 		return
 	}
 	defer n.clients.Add(-1)
-	r, w := bufio.NewReader(conn), bufio.NewWriter(patient{conn})
+	w := bufio.NewWriter(patient{conn})
+	r := bufio.NewReader(flushFirst{conn, w})
 	allowed, routed := n.cfg.Password == "", false
 	for {
 		conn.SetReadDeadline(time.Now().Add(idleLimit))
@@ -228,12 +230,21 @@ func (n *node) serveClient(conn net.Conn) {
 		if err := writeReply(w, answer); err != nil {
 			return
 		}
-		if r.Buffered() == 0 { // no more commands waiting, so the client is waiting for us
-			if err := w.Flush(); err != nil {
-				return
-			}
-		}
 	}
+}
+
+// flushFirst sends the waiting answers right before we wait for the client. So a hundred commands in one go get their
+// answers in one go too, and nobody waits for an answer that sits in our buffer.
+type flushFirst struct {
+	from io.Reader
+	w    *bufio.Writer
+}
+
+func (f flushFirst) Read(b []byte) (int, error) {
+	if err := f.w.Flush(); err != nil {
+		return 0, err
+	}
+	return f.from.Read(b)
 }
 
 // patient gives every write to a client a deadline of its own. Somebody who never reads must not keep us for ever.
@@ -430,8 +441,9 @@ func runIncr(s *store, key []byte, by int64) any {
 func runTake(s *store, args [][]byte) any {
 	perMinute, err1 := strconv.ParseFloat(string(args[2]), 64)
 	burst, err2 := strconv.Atoi(string(args[3]))
-	if err1 != nil || err2 != nil || !(perMinute > 0 && perMinute <= 1e9) || burst < 1 || burst > 1e9 {
-		return respError("ERR per_minute must be a positive number and burst a positive integer, up to 1000000000")
+	const year = 365 * 24 * 60 // minutes
+	if err1 != nil || err2 != nil || !(perMinute > 0 && perMinute <= 1e9) || burst < 1 || burst > 1e9 || float64(burst)/perMinute > year {
+		return respError("ERR per_minute must be a positive number and burst a positive integer, up to 1000000000, and an empty bucket must be full within a year")
 	}
 	ok, wait := s.take(string(args[1]), perMinute, burst)
 	return []any{number(ok), int64((wait + time.Millisecond - 1) / time.Millisecond)}

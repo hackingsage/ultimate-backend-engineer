@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"strings"
 	"testing"
@@ -86,6 +87,7 @@ func TestCommandErrors(t *testing.T) {
 		"TAKE k 0 1":                      "ERR per_minute",
 		"TAKE k NaN 1":                    "ERR per_minute",
 		"TAKE k 5 0":                      "ERR per_minute",
+		"TAKE k 1e-300 1":                 "ERR per_minute",
 		"GET " + strings.Repeat("k", 513): "ERR a key can have at most 512 bytes",
 	} {
 		got, err := c.ask(0, strings.Fields(words)...)
@@ -137,6 +139,23 @@ func TestClientThatDoesNotRead(t *testing.T) {
 		if time.Since(start) > unreadLimit+3*time.Second {
 			t.Fatal("it is still connected")
 		}
+	}
+}
+
+// One whole command, and the beginning of the next. The first answer mustn't wait for the rest.
+func TestHalfACommand(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t, 1, nil)
+	conn, err := net.Dial("tcp", c.real[0].Client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(2 * time.Second))
+	fmt.Fprint(conn, "AUTH secret\r\nPING\r\n*2\r\n$3\r\nGE")
+	answer := make([]byte, len("+OK\r\n+PONG\r\n"))
+	if _, err := io.ReadFull(conn, answer); err != nil || string(answer) != "+OK\r\n+PONG\r\n" {
+		t.Errorf("%q %v", answer, err)
 	}
 }
 
