@@ -43,11 +43,16 @@ func TestLeaderThatIsCutOff(t *testing.T) {
 	c.ready()
 	key := c.home(0)
 	old := c.leaderOf(key)
+	other := key + "-"
+	for newRing(3, pointsPerShard).shard(other) != 0 {
+		other += "-"
+	}
 	c.want(time.Second, "OK", old, "SET", key, "before")
 	time.Sleep(100 * time.Millisecond)
 
 	c.isolate(old, true)
 	c.want(time.Second, "OK", old, "SET", key, "written alone") // it doesn't know yet
+	c.want(time.Second, "OK", old, "SET", other, "written alone")
 	time.Sleep(leaseTime)
 	if got, err := c.ask(old, "GET", key); err != nil || !strings.HasPrefix(show(got), "(error) NOLEADER") {
 		t.Errorf("cut off for longer than its lease, it still answers: %s %v", show(got), err)
@@ -57,9 +62,38 @@ func TestLeaderThatIsCutOff(t *testing.T) {
 
 	c.isolate(old, false)
 	c.want(8*time.Second, "after", old, "GET", key)
+
+	// Now the old one is the copy. If the new leader dies, it leads again, and must have forgotten what it did alone.
+	c.ready()
+	c.kill(c.leaderOf(key))
+	c.want(8*time.Second, "after", old, "GET", key)
+	c.want(time.Second, "(nothing)", old, "GET", other)
 }
 
 // ANCHOR_END: cut_off
+
+func TestWhoMayChangeACopy(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	e := newElection(electionConfig{Shard: 0, Self: 1, Nodes: 3, Candidate: true, GreetEvery: greetEvery, Lease: leaseTime, Patience: patience,
+		Random: func() float64 { return 0 }, Save: func(ballot) error { return nil }}, ballot{}, now)
+	e.receive(message{Kind: "greet", Epoch: 5, From: 0, To: 1, Sent: now}, now)
+	s := &shard{store: newStore(1<<20, time.Now), election: e, feed: newFeed(1 << 20)}
+	old, leader, again := &source{epoch: 4}, &source{epoch: 5}, &source{epoch: 5}
+	news := dataFrame{Changes: []change{{Key: "k", Value: []byte("v")}}, Complete: true}
+	if s.follow(old, now) || s.receive(old, news, now) {
+		t.Error("a leader that was replaced changed the copy")
+	}
+	if !s.follow(leader, now) || !s.receive(leader, news, now) || s.dataEpoch != 5 {
+		t.Error("the leader couldn't change the copy")
+	}
+	if !s.follow(again, now) || s.receive(leader, news, now) {
+		t.Error("after a new connection, the old one must be dead")
+	}
+	if _, there := s.store.get("k"); there || s.dataEpoch != 0 {
+		t.Error("a copy that starts again must start empty, and not count as complete")
+	}
+}
 
 func TestNoMajorityNoAnswers(t *testing.T) {
 	t.Parallel()
