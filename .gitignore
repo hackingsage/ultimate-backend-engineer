@@ -4,6 +4,8 @@
 /api/loadgen
 /queue/queue
 /gateway/gateway
+/cache/cache
+/cache/votes-*.json
 /gateway/tls.json
 *.pem
 # built book
