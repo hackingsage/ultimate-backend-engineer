@@ -1,0 +1,86 @@
+# 2026-12-21, Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, Go 1.27.4; three cache nodes, clients and everything else on the same laptop
+# values of 100 bytes; 1-second runs, in the order they ran
+# commands per second, asked at the node in charge, and at another one that passes them on
+leader  GET  clients=1   pipeline=1       20607 commands/s
+leader  SET  clients=1   pipeline=1       13776 commands/s
+leader  GET  clients=32  pipeline=1      115613 commands/s
+leader  SET  clients=32  pipeline=1       98468 commands/s
+leader  GET  clients=32  pipeline=100   1222005 commands/s
+leader  SET  clients=32  pipeline=100    775535 commands/s
+other  GET  clients=1   pipeline=1        7963 commands/s
+other  SET  clients=1   pipeline=1        9463 commands/s
+other  GET  clients=32  pipeline=1       55385 commands/s
+other  SET  clients=32  pipeline=1       52270 commands/s
+other  GET  clients=32  pipeline=100    108554 commands/s
+other  SET  clients=32  pipeline=100     94863 commands/s
+leader  GET  clients=1   pipeline=1       21547 commands/s
+leader  SET  clients=1   pipeline=1       13461 commands/s
+leader  GET  clients=32  pipeline=1      102732 commands/s
+leader  SET  clients=32  pipeline=1       91841 commands/s
+leader  GET  clients=32  pipeline=100   1123946 commands/s
+leader  SET  clients=32  pipeline=100    726125 commands/s
+other  GET  clients=1   pipeline=1        9281 commands/s
+other  SET  clients=1   pipeline=1        5668 commands/s
+other  GET  clients=32  pipeline=1       53712 commands/s
+other  SET  clients=32  pipeline=1       51447 commands/s
+other  GET  clients=32  pipeline=100     96802 commands/s
+other  SET  clients=32  pipeline=100     74098 commands/s
+leader  GET  clients=1   pipeline=1       15356 commands/s
+leader  SET  clients=1   pipeline=1       10212 commands/s
+leader  GET  clients=32  pipeline=1       94827 commands/s
+leader  SET  clients=32  pipeline=1       69652 commands/s
+leader  GET  clients=32  pipeline=100    889524 commands/s
+leader  SET  clients=32  pipeline=100    565926 commands/s
+other  GET  clients=1   pipeline=1        7139 commands/s
+other  SET  clients=1   pipeline=1        6031 commands/s
+other  GET  clients=32  pipeline=1       47729 commands/s
+other  SET  clients=32  pipeline=1       36950 commands/s
+other  GET  clients=32  pipeline=100     73836 commands/s
+other  SET  clients=32  pipeline=100     68213 commands/s
+# the ledger, reading accounts, with and without the cache
+without cache          accounts=50    concurrency=1     2542.5 reads/s   p50    0.5 ms   p95    1.0 ms   p99    1.3 ms   max    5.2 ms   status 200: 5087  
+with cache             accounts=50    concurrency=1     2102.5 reads/s   p50    0.5 ms   p95    1.1 ms   p99    2.2 ms   max   21.0 ms   status 200: 4206  
+without cache          accounts=50    concurrency=32   10324.9 reads/s   p50    2.6 ms   p95    6.3 ms   p99    9.2 ms   max  250.9 ms   status 200: 20665  
+with cache             accounts=50    concurrency=32    9633.6 reads/s   p50    2.8 ms   p95    6.1 ms   p99   11.6 ms   max  282.6 ms   status 200: 19278  
+without cache          accounts=50    concurrency=1     2081.7 reads/s   p50    0.5 ms   p95    1.0 ms   p99    1.2 ms   max    3.7 ms   status 200: 4164  
+with cache             accounts=50    concurrency=1     1779.5 reads/s   p50    0.5 ms   p95    1.1 ms   p99    1.7 ms   max    3.8 ms   status 200: 3559  
+without cache          accounts=50    concurrency=32   11297.4 reads/s   p50    2.6 ms   p95    6.0 ms   p99    8.0 ms   max   15.1 ms   status 200: 22608  
+with cache             accounts=50    concurrency=32   13208.9 reads/s   p50    2.2 ms   p95    4.7 ms   p99    6.1 ms   max   12.6 ms   status 200: 26426  
+without cache          accounts=50    concurrency=1     1726.0 reads/s   p50    0.5 ms   p95    1.5 ms   p99    6.1 ms   max   28.2 ms   status 200: 3452  
+with cache             accounts=50    concurrency=1     1301.9 reads/s   p50    0.5 ms   p95    2.3 ms   p99    5.4 ms   max   49.5 ms   status 200: 2604  
+without cache          accounts=50    concurrency=32   15460.8 reads/s   p50    1.8 ms   p95    4.4 ms   p99    5.8 ms   max   10.0 ms   status 200: 30932  
+with cache             accounts=50    concurrency=32   12828.4 reads/s   p50    2.3 ms   p95    4.5 ms   p99    5.8 ms   max    9.5 ms   status 200: 25684  
+without cache          accounts=50    concurrency=1     1858.5 reads/s   p50    0.5 ms   p95    1.2 ms   p99    2.5 ms   max   47.3 ms   status 200: 3727  
+with cache             accounts=50    concurrency=1     2555.8 reads/s   p50    0.5 ms   p95    0.8 ms   p99    1.5 ms   max    4.9 ms   status 200: 5112  
+without cache          accounts=50    concurrency=32   11403.7 reads/s   p50    2.5 ms   p95    6.1 ms   p99    8.3 ms   max   14.4 ms   status 200: 22826  
+with cache             accounts=50    concurrency=32   10834.7 reads/s   p50    2.7 ms   p95    5.8 ms   p99    7.6 ms   max   12.8 ms   status 200: 21683  
+without cache          accounts=50    concurrency=1     2785.3 reads/s   p50    0.5 ms   p95    0.7 ms   p99    1.2 ms   max   11.6 ms   status 200: 5571  
+with cache             accounts=50    concurrency=1     2790.9 reads/s   p50    0.5 ms   p95    0.8 ms   p99    1.5 ms   max    9.9 ms   status 200: 5587  
+without cache          accounts=50    concurrency=32   11842.1 reads/s   p50    2.4 ms   p95    5.8 ms   p99    7.7 ms   max   13.7 ms   status 200: 23710  
+with cache             accounts=50    concurrency=32   11361.5 reads/s   p50    2.7 ms   p95    5.1 ms   p99    6.5 ms   max   10.3 ms   status 200: 22747  
+# the gateway, its limits counted alone or together
+gateway, counting alone    accounts=50    concurrency=1     1184.3 reads/s   p50    1.0 ms   p95    1.3 ms   p99    1.8 ms   max    3.6 ms   status 200: 2369  
+gateway, shared limits     accounts=50    concurrency=1     1018.8 reads/s   p50    1.1 ms   p95    1.7 ms   p99    2.2 ms   max    4.4 ms   status 200: 2038  
+gateway, counting alone    accounts=50    concurrency=32    7810.4 reads/s   p50    3.8 ms   p95    7.5 ms   p99    9.8 ms   max   16.9 ms   status 200: 15643  
+gateway, shared limits     accounts=50    concurrency=32    5567.9 reads/s   p50    5.5 ms   p95    9.5 ms   p99   11.7 ms   max   22.0 ms   status 200: 11156  
+gateway, counting alone    accounts=50    concurrency=1     1328.6 reads/s   p50    0.5 ms   p95    1.4 ms   p99    2.0 ms   max   28.8 ms   status 200: 2659  
+gateway, shared limits     accounts=50    concurrency=1      977.8 reads/s   p50    1.0 ms   p95    1.8 ms   p99    2.7 ms   max   24.4 ms   status 200: 1957  
+gateway, counting alone    accounts=50    concurrency=32    7691.1 reads/s   p50    3.9 ms   p95    7.6 ms   p99    9.5 ms   max   15.1 ms   status 200: 15415  
+gateway, shared limits     accounts=50    concurrency=32    5596.3 reads/s   p50    5.4 ms   p95    9.6 ms   p99   11.9 ms   max   17.4 ms   status 200: 11219  
+gateway, counting alone    accounts=50    concurrency=1     1832.5 reads/s   p50    0.5 ms   p95    1.1 ms   p99    1.7 ms   max    7.6 ms   status 200: 3666  
+gateway, shared limits     accounts=50    concurrency=1     1211.1 reads/s   p50    0.6 ms   p95    1.6 ms   p99    2.3 ms   max   19.1 ms   status 200: 2423  
+gateway, counting alone    accounts=50    concurrency=32    8124.3 reads/s   p50    3.7 ms   p95    7.2 ms   p99    9.5 ms   max   16.7 ms   status 200: 16270  
+gateway, shared limits     accounts=50    concurrency=32    4767.9 reads/s   p50    6.4 ms   p95   11.0 ms   p99   13.8 ms   max   18.9 ms   status 200: 9562  
+# the leader of a key that is being counted is killed after 1 second, by the operating system; another node is asked
+longest time without an answer: 1943 ms   (2624 commands worked, 1252 were refused)
+longest time without an answer: 1887 ms   (2503 commands worked, 1273 were refused)
+longest time without an answer: 1982 ms   (2414 commands worked, 1091 were refused)
+longest time without an answer: 2129 ms   (2188 commands worked, 1331 were refused)
+longest time without an answer: 2382 ms   (2242 commands worked, 1401 were refused)
+longest time without an answer: 2002 ms   (2516 commands worked, 1264 were refused)
+longest time without an answer: 1992 ms   (2381 commands worked, 1389 were refused)
+longest time without an answer: 1938 ms   (2543 commands worked, 1214 were refused)
+# the ledger with cache, 16 clients, 6 seconds; one of the three nodes is killed after about 2
+round 1 accounts=50    concurrency=16   14822.7 reads/s   p50    1.1 ms   p95    2.1 ms   p99    2.6 ms   max   68.8 ms   status 200: 88946  
+round 2 accounts=50    concurrency=16   16022.2 reads/s   p50    1.1 ms   p95    1.8 ms   p99    2.3 ms   max    4.4 ms   status 200: 96143  
+round 3 accounts=50    concurrency=16   15096.8 reads/s   p50    1.1 ms   p95    1.7 ms   p99    2.3 ms   max    5.9 ms   status 200: 90592  

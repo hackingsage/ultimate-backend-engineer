@@ -3,8 +3,11 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/gob"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"strings"
 	"testing"
@@ -172,5 +175,41 @@ func TestAnyNodeCanBeAsked(t *testing.T) {
 	}
 	if got, _ := c.ask(1, "DEL", c.home(0), c.home(1), c.home(2), "none"); got != int64(3) {
 		t.Errorf("deleted %v", got)
+	}
+}
+
+// A node restarts, and nobody had anything to say to it for a while. The first message afterwards may be the vote that it
+// needs. It must not go into the old, dead connection.
+func TestFirstMessageAfterARestart(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	cfg := config{MaxBytes: 1 << 20, DataDir: t.TempDir(), Nodes: []nodeConfig{{Name: "a"}, {Name: "b", Peer: ln.Addr().String()}, {Name: "c"}}}
+	n, err := newNode(cfg, 0, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	go n.talkTo(ctx, 1)
+	for life := range 3 {
+		conn, err := ln.Accept()
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(300 * time.Millisecond) // nothing to say
+		n.send([]message{{Kind: "vote", To: 1, Epoch: uint64(life)}})
+		conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		in := gob.NewDecoder(conn)
+		var h hello
+		var m message
+		if err := errors.Join(in.Decode(&h), in.Decode(&m)); err != nil || m.Epoch != uint64(life) {
+			t.Fatalf("after %d restarts: %+v %v", life, m, err)
+		}
+		conn.Close() // it dies, and comes back
+		time.Sleep(300 * time.Millisecond)
 	}
 }

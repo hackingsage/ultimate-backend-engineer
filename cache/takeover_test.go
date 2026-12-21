@@ -288,7 +288,7 @@ func TestChaos(t *testing.T) {
 				takeovers++
 			}
 		}
-		if gap := time.Duration(longest[shard].Load()); gap > 10*time.Second {
+		if gap := time.Duration(longest[shard].Load()); gap > 5*time.Second {
 			t.Errorf("shard %d had no leader for %v", shard, gap)
 		}
 	}

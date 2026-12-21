@@ -42,8 +42,14 @@ func (n *node) talkTo(ctx context.Context, peer int) {
 		if err == nil {
 			out := gob.NewEncoder(conn)
 			err = out.Encode(hello{Password: n.cfg.Password, From: n.self})
+			// The other side never says anything here. So if reading ends, it's gone. Without this, we'd find out by losing the
+			// next message, and that could be the vote that a restarted node is waiting for.
+			gone := make(chan struct{})
+			go func() { conn.Read(make([]byte, 1)); close(gone) }()
 			for err == nil {
 				select {
+				case <-gone:
+					err = net.ErrClosed
 				case m := <-n.outbox[peer]:
 					conn.SetWriteDeadline(time.Now().Add(peerTimeout))
 					err = out.Encode(m)
