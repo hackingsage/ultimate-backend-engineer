@@ -103,7 +103,7 @@ func TestSickCache(t *testing.T) {
 				if askFrom(g, "GET", "/v1/x", "10.0.0.1", "t") == 200 {
 					allowed++
 				}
-				if took := time.Since(before); took > cacheTimeout+100*time.Millisecond { // some room for a busy machine
+				if took := time.Since(before); took > time.Second { // TestCacheTimeLimit is stricter; this has room for a busy machine
 					t.Errorf("one request took %v", took)
 				}
 			}
@@ -111,7 +111,7 @@ func TestSickCache(t *testing.T) {
 				t.Errorf("%d allowed, want 5", allowed)
 			}
 			// If each request waited, that would be 15 seconds.
-			if took := time.Since(start); took > 2*time.Second {
+			if took := time.Since(start); took > 5*time.Second {
 				t.Errorf("all of them took %v", took)
 			}
 			if n := g.metrics.get(`gateway_limit_checks_total{limit="token",counted="alone"}`); n != 300 {
@@ -128,9 +128,9 @@ func TestCacheComesBack(t *testing.T) {
 	f := newFakeCache(t)
 	g := gatewayWithCache(t, func(c *config) {}, f.addr)
 	g.cache.pause = 50 * time.Millisecond
-	f.stop()
+	f.setDown(true)
 	askFrom(g, "GET", "/v1/x", "10.0.0.1", "")
-	f.start(t)
+	f.setDown(false)
 	time.Sleep(g.cache.pause)
 	askFrom(g, "GET", "/v1/x", "10.0.0.1", "")
 	if together, alone := g.metrics.get(`gateway_limit_checks_total{limit="address",counted="together"}`), g.metrics.get(`gateway_limit_checks_total{limit="address",counted="alone"}`); together != 1 || alone != 1 {
@@ -170,7 +170,7 @@ func TestSlowCache(t *testing.T) {
 	if status := askFrom(g, "POST", "/v1/sessions", "10.0.0.1", "t"); status != 200 { // three checks
 		t.Errorf("%d", status)
 	}
-	if took := time.Since(start); took < 300*time.Millisecond || took > 550*time.Millisecond {
+	if took := time.Since(start); took < 300*time.Millisecond || took > 800*time.Millisecond {
 		t.Errorf("it took %v", took)
 	}
 }

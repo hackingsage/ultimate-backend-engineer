@@ -246,7 +246,7 @@ func TestKillDuringTransfers(t *testing.T) {
 	// Set the scene without the program, over the same tables.
 	a := newApp(openPool(t, url), slog.New(slog.DiscardHandler))
 	app := &testApp{a, a.routes()}
-	env = append(env, app.cacheForSuite(t)...)
+	env = append(env, app.cacheForSuite(t)...) // nothing, unless the whole suite runs with a cache
 	admin := app.admin(t)
 	_, token := app.user(t)
 	from, to := app.account(t, token, "INR"), app.account(t, token, "INR")

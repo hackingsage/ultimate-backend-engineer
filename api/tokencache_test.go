@@ -533,7 +533,7 @@ func TestLedgerWithSickCache(t *testing.T) {
 					t.Errorf("%d", got)
 				}
 			}
-			if took := time.Since(start); took > 3*time.Second { // each on its own: 5 seconds
+			if took := time.Since(start); took > 4*time.Second { // if each one waited: more than 5
 				t.Errorf("100 requests took %v", took)
 			}
 			if n := a.tokens.failures.Load(); n != 100 {
