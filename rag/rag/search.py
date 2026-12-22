@@ -1,0 +1,161 @@
+"""Finding passages: by their words, by their meaning, or both."""
+
+import asyncio
+import dataclasses
+import re
+from dataclasses import dataclass
+
+import numpy as np
+from psycopg_pool import AsyncConnectionPool
+
+from rag.embed import Embedder
+
+MODES = ("words", "meaning", "both", "every-word")  # every-word: Postgres's own rule, for comparison
+CANDIDATES = 20  # how many each list gives to the fusion: a passage just below the top k of both lists can deserve a place
+
+
+@dataclass
+class Hit:
+    passage_id: int
+    document_id: str
+    title: str
+    heading: str
+    text: str
+    score: float
+
+
+# ANCHOR: by_words
+# A question splits into phrases in quotes, words to leave out (-word), and the other words.
+PARTS = re.compile(r'"[^"]*"|\S+')
+
+
+def query(question: str, every: bool) -> tuple[str, list[str]]:
+    """The tsquery for a question, as SQL with placeholders, and the values that go into them.
+
+    Postgres's own websearch_to_tsquery wants *every* word. A question in everyday words rarely has all of them in one passage, so by
+    default any word counts, and ts_rank_cd puts the passages with more of them first. Phrases and -words keep their meaning.
+    """
+    question = question.replace("\x00", " ")  # Postgres text can't hold a NUL
+    if every:
+        return "websearch_to_tsquery('english', %s)", [question]
+    wanted, unwanted = [], []
+    for part in PARTS.findall(question):
+        (unwanted if part.startswith("-") and len(part) > 1 else wanted).append(part.lstrip("-") if part.startswith("-") else part)
+    if not wanted:
+        return "''::tsquery", []
+    # Each part is still read by websearch_to_tsquery, as a value, never as SQL: it knows stop words, stems and phrases.
+    sql = "(" + " || ".join(["websearch_to_tsquery('english', %s)"] * len(wanted)) + ")"
+    sql += "".join(" && !!websearch_to_tsquery('english', %s)" for _ in unwanted)
+    return sql, wanted + unwanted
+
+
+async def by_words(pool: AsyncConnectionPool, question: str, k: int, every: bool = False) -> list[Hit]:
+    q, values = query(question, every)
+    async with pool.connection() as conn:
+        rows = await (await conn.execute(
+            f"""
+            select p.id, p.document_id::text, d.title, p.heading, p.text, ts_rank_cd(p.words, t.q) as score
+            from passages p
+            join documents d on d.id = p.document_id
+            cross join (select {q} as q) t
+            where d.state = 'ready' and p.words @@ t.q
+            order by score desc, p.id
+            limit %s
+            """,
+            (*values, k),
+        )).fetchall()
+    return [Hit(*row) for row in rows]
+# ANCHOR_END: by_words
+
+
+class VectorIndex:
+    """The numbers of every passage of every ready document, in one matrix, in memory.
+
+    shortcut: compares the question with every passage, fine up to some hundred thousand; beyond that, an index such as HNSW.
+    """
+
+    def __init__(self, dims: int):
+        self.version: str | None = None
+        self.ids = np.zeros(0, np.int64)
+        self.vectors = np.zeros((0, dims), np.float32)
+
+    async def refresh(self, pool: AsyncConnectionPool) -> None:
+        """Reloads when the set of ready documents has changed. A ready document's passages never change, so that's enough."""
+        async with pool.connection() as conn:
+            # The version is read first: a document that becomes ready meanwhile is loaded now, and again next time. Never missed.
+            (version,) = await (await conn.execute(
+                "select md5(coalesce(string_agg(id::text, ',' order by id), '')) from documents where state = 'ready'"
+            )).fetchone()
+            if version == self.version:
+                return
+            rows = await (await conn.execute(
+                """
+                select p.id, p.embedding from passages p join documents d on d.id = p.document_id
+                where d.state = 'ready' order by p.id
+                """
+            )).fetchall()
+        # All three at once, with no await between: a question never sees ids from one load and numbers from another.
+        self.version = version
+        self.ids = np.array([r[0] for r in rows], np.int64)
+        self.vectors = np.array([r[1] for r in rows], np.float32).reshape(len(rows), self.vectors.shape[1])
+
+    # ANCHOR: nearest
+    def nearest(self, vector: np.ndarray, k: int) -> list[tuple[int, float]]:
+        # Rows of length 1: the dot product is the cosine. One matrix product compares the question with every passage.
+        scores = self.vectors @ vector
+        # Highest first; stable, so equal scores keep the order of the ids.
+        best = np.argsort(-scores, kind="stable")[:k]
+        return [(int(self.ids[i]), float(scores[i])) for i in best]
+    # ANCHOR_END: nearest
+
+
+async def by_meaning(pool: AsyncConnectionPool, index: VectorIndex, embedder: Embedder, question: str, k: int) -> list[Hit]:
+    await index.refresh(pool)
+    # The model takes some milliseconds of processor time: off the event loop, so that other requests go on meanwhile.
+    vector = (await asyncio.to_thread(embedder.embed, [question]))[0]
+    nearest = dict(index.nearest(vector, k))
+    async with pool.connection() as conn:
+        # A passage deleted since the index was loaded is simply not found here.
+        rows = await (await conn.execute(
+            """
+            select p.id, p.document_id::text, d.title, p.heading, p.text from passages p join documents d on d.id = p.document_id
+            where p.id = any(%s)
+            """,
+            (list(nearest),),
+        )).fetchall()
+    hits = [Hit(*row, score=nearest[row[0]]) for row in rows]
+    return sorted(hits, key=lambda h: (-h.score, h.passage_id))
+
+
+# ANCHOR: fuse
+def fuse(lists: list[list[Hit]], k: int, c: int = 60) -> list[Hit]:
+    """Reciprocal rank fusion: a passage scores 1/(c + rank) in each list it's in, and the sums decide.
+
+    Ranks, not scores: a words score and a cosine aren't on one scale, and adding them would let one list decide alone.
+    """
+    scores: dict[int, float] = {}
+    hits: dict[int, Hit] = {}
+    for hit_list in lists:
+        for rank, hit in enumerate(hit_list, start=1):
+            scores[hit.passage_id] = scores.get(hit.passage_id, 0.0) + 1 / (c + rank)
+            hits.setdefault(hit.passage_id, hit)
+    # Equal sums are common (first in one list each): the lower id wins, so the same question always gives the same order.
+    best = sorted(scores, key=lambda pid: (-scores[pid], pid))[:k]
+    return [dataclasses.replace(hits[pid], score=scores[pid]) for pid in best]
+# ANCHOR_END: fuse
+
+
+async def search(
+    pool: AsyncConnectionPool, index: VectorIndex, embedder: Embedder, mode: str, question: str, k: int
+) -> list[Hit]:
+    if mode == "words":
+        return await by_words(pool, question, k)
+    if mode == "every-word":
+        return await by_words(pool, question, k, every=True)
+    if mode == "meaning":
+        return await by_meaning(pool, index, embedder, question, k)
+    if mode == "both":
+        n = max(k, CANDIDATES)
+        lists = await asyncio.gather(by_words(pool, question, n), by_meaning(pool, index, embedder, question, n))
+        return fuse(list(lists), k)
+    raise ValueError(f"mode must be one of {', '.join(MODES)}, not {mode!r}")
