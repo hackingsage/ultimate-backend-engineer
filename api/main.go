@@ -23,7 +23,7 @@ func main() {
 	}
 }
 
-const usage = "usage: api serve | migrate | create-admin <email> | reconcile"
+const usage = "usage: api serve | migrate | create-admin <email> | reconcile | events resend --since <RFC 3339 time>"
 
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
@@ -51,6 +51,10 @@ func run(ctx context.Context, args []string) error {
 		if len(cfg.cacheAddrs) > 0 {
 			a.rememberTokens(newCache(cfg.cacheAddrs, cfg.cachePassword, log), cfg.cacheKey)
 		}
+		if cfg.brokerURL != "" {
+			a.events = newSender(pool, cfg.brokerURL, cfg.brokerPassword, log)
+			go a.events.run(ctx)
+		}
 		return serve(ctx, ln, a.routes())
 	case "migrate":
 		return migrate(ctx, pool)
@@ -70,6 +74,17 @@ func run(ctx context.Context, args []string) error {
 		} else if err == nil {
 			fmt.Println("the books balance")
 		}
+		return err
+	case "events":
+		if len(args) != 4 || args[1] != "resend" || args[2] != "--since" {
+			return errors.New(usage)
+		}
+		since, err := time.Parse(time.RFC3339, args[3])
+		if err != nil {
+			return err
+		}
+		added, err := resend(ctx, pool, since)
+		fmt.Printf("%d entries added to the outbox\n", added)
 		return err
 	default:
 		return errors.New(usage)

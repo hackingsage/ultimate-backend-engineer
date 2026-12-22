@@ -72,7 +72,7 @@ func TestDeleteOldKeysOutOfTime(t *testing.T) {
 	a := newTestApp(t)
 	user, _ := a.user(t)
 	a.oldKeys(t, user, 2500, 31)
-	n, more, err := a.deleteOldKeys(context.Background(), 30, 0) // no time at all: one batch, then stop
+	n, more, err := a.deleteOld(context.Background(), cleanupSQL, 30, 0) // no time at all: one batch, then stop
 	if n != 1000 || !more || err != nil {
 		t.Errorf("got %d %t %v, want 1000 true", n, more, err)
 	}
@@ -127,3 +127,20 @@ func TestForgottenKeyPaysTwice(t *testing.T) {
 }
 
 // ANCHOR_END: forgotten_key
+
+func TestCleanupForgetsOldOutboxRows(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	admin := a.admin(t)
+	_, token := a.user(t)
+	a.deposit(t, admin, a.account(t, token, "INR"), 5)
+	a.deposit(t, admin, a.account(t, token, "INR"), 5)
+	if _, err := a.pool.Exec(context.Background(), `update outbox set created_at = now() - interval '8 days'
+		where entry_id = (select min(entry_id) from outbox)`); err != nil {
+		t.Fatal(err)
+	}
+	a.want(t, 200, "DELETE", "/v1/idempotency-keys?older_than_days=30", admin, nil)
+	if n := a.number(t, "select count(*) from outbox where created_at > now() - interval '1 day'"); n != 1 || a.number(t, "select count(*) from outbox") != 1 {
+		t.Error("want only the row from 8 days ago gone")
+	}
+}

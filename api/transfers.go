@@ -104,7 +104,10 @@ func postTransfer(ctx context.Context, tx pgx.Tx, kind, from, to string, amount 
 		values ($1, $2, $3, $4, $5, $6) returning id, created_at`, kind, from, to, amount, memo, createdBy).Scan(&t.ID, &t.CreatedAt); err != nil {
 		return none, err
 	}
-	if _, err := tx.Exec(ctx, "insert into entries (transfer_id, account_id, amount, balance_after) values ($1, $2, $3, $4), ($1, $5, $6, $7)",
+	// The outbox gets the entries of customers' accounts, in this same transaction: both happen, or neither.
+	if _, err := tx.Exec(ctx, `with e as (insert into entries (transfer_id, account_id, amount, balance_after)
+		values ($1, $2, $3, $4), ($1, $5, $6, $7) returning id, account_id)
+		insert into outbox (entry_id) select e.id from e join accounts a on a.id = e.account_id where a.user_id is not null`,
 		t.ID, from, -amount, source.Balance-amount, to, amount, target.Balance+amount); err != nil {
 		return none, err
 	}

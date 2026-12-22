@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -10,7 +11,7 @@ import (
 
 // These tests run code that is wrong on purpose, one step at a time, so that the bug happens every time.
 // The book's chapter on transactions walks through the first two, whose real code is postTransfer.
-// The third is about the cache. Its real code is tokenCache.over.
+// The third is about the cache. Its real code is tokenCache.over. The fourth is about events. Its real code is sender.sendBatch.
 
 // threeAccounts makes accounts A and B holding 100 each, and C holding nothing.
 func threeAccounts(t *testing.T, a *testApp) (ids [3]string) {
@@ -146,3 +147,90 @@ func TestDeletingIsNotEnough(t *testing.T) {
 }
 
 // ANCHOR_END: deleting_is_not_enough
+
+// ANCHOR: after_last_id
+
+// fourAccounts belong to one user and hold 100 each.
+func fourAccounts(t *testing.T, a *testApp) (userID string, ids [4]string) {
+	t.Helper()
+	userID, token := a.user(t)
+	admin := a.admin(t)
+	for i := range ids {
+		ids[i] = a.account(t, token, "INR")
+		a.deposit(t, admin, ids[i], 100)
+	}
+	return userID, ids
+}
+
+// twoTransfers starts moving 10 from the first account to the second, and doesn't commit yet. Then it moves 10 from the third
+// to the fourth, and commits that. The second transfer's entries have the higher ids, and become visible first.
+func twoTransfers(t *testing.T, a *testApp, userID string, ids [4]string) (first pgx.Tx) {
+	t.Helper()
+	ctx := context.Background()
+	move := func(from, to string) pgx.Tx {
+		tx := must[pgx.Tx](t)(a.pool.Begin(ctx))
+		must[transfer](t)(postTransfer(ctx, tx, "transfer", from, to, 10, "INR", "", userID))
+		return tx
+	}
+	first = move(ids[0], ids[1])
+	t.Cleanup(func() { first.Rollback(ctx) })
+	if err := move(ids[2], ids[3]).Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return first
+}
+
+// Sending the entries "after the last id I sent". TestOutboxSendsBoth has the same steps, and the right ending.
+func TestAfterLastIDLosesEntries(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	userID, ids := fourAccounts(t, a)
+	start := a.number(t, "select max(id) from entries")
+	sent := start // everything so far went out
+
+	readAfter := func() int {
+		rows, _ := a.pool.Query(ctx, "select id from entries where id > $1 order by id", sent)
+		got := must[[]int64](t)(pgx.CollectRows(rows, pgx.RowTo[int64]))
+		if len(got) > 0 {
+			sent = got[len(got)-1] // the last id I sent
+		}
+		return len(got)
+	}
+	first := twoTransfers(t, a, userID, ids)
+	seen := readAfter() // the second transfer's two entries
+	if err := first.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	seen += readAfter() // the first transfer's entries have lower ids than the last one sent
+
+	if all := a.number(t, "select count(*) from entries where id > $1", start); seen != 2 || all != 4 {
+		t.Errorf("sent %d entries of %d; this demonstration should lose two", seen, all)
+	}
+}
+
+// ANCHOR_END: after_last_id
+
+// ANCHOR: outbox_sends_both
+func TestOutboxSendsBoth(t *testing.T) {
+	t.Parallel()
+	a, f := newTestApp(t), newFakeBroker(t)
+	ctx := context.Background()
+	s := newSender(a.pool, f.URL, "secret", slog.New(slog.DiscardHandler))
+	userID, ids := fourAccounts(t, a)
+	must[int](t)(s.sendBatch(ctx)) // everything so far went out
+	before := len(f.got())
+
+	first := twoTransfers(t, a, userID, ids)
+	must[int](t)(s.sendBatch(ctx)) // the second transfer's entries
+	if err := first.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	must[int](t)(s.sendBatch(ctx)) // the first transfer's entries are still in the outbox
+
+	if got := len(f.got()) - before; got != 4 {
+		t.Errorf("sent %d entries; want all 4", got)
+	}
+}
+
+// ANCHOR_END: outbox_sends_both

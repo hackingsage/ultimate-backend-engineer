@@ -97,6 +97,18 @@ func (a *App) serveMetrics(w http.ResponseWriter, r *http.Request) error {
 		fmt.Fprintf(&b, "token_cache_lookups_total{result=\"failure\"} %d\n", c.failures.Load())
 		fmt.Fprintf(&b, "token_cache_lookups_total{result=\"bad_seal\"} %d\n", c.badSeals.Load())
 	}
+	// The outbox fills with or without a broker, so its age is always worth seeing.
+	var oldest float64
+	if a.pool.QueryRow(r.Context(), "select coalesce(extract(epoch from now() - min(created_at)), 0) from outbox").Scan(&oldest) == nil {
+		b.WriteString("# TYPE outbox_oldest_seconds gauge\n")
+		fmt.Fprintf(&b, "outbox_oldest_seconds %g\n", oldest)
+	}
+	if s := a.events; s != nil {
+		b.WriteString("# TYPE events_sent_total counter\n")
+		fmt.Fprintf(&b, "events_sent_total %d\n", s.sent.Load())
+		b.WriteString("# TYPE event_send_failures_total counter\n")
+		fmt.Fprintf(&b, "event_send_failures_total %d\n", s.failures.Load())
+	}
 
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	_, err := w.Write(b.Bytes())

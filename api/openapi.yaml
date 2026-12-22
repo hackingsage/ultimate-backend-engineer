@@ -170,7 +170,7 @@ paths:
       summary: Forget old idempotency keys. Admins only
       description: >
         Works for about 5 seconds at most. If `more` is true, call it again. A request whose key is gone
-        counts as new, so nobody may still be retrying it.
+        counts as new, so nobody may still be retrying it. Also forgets the outbox's rows that are older than 7 days.
       parameters:
         - { name: older_than_days, in: query, required: true, schema: { type: integer, minimum: 30, maximum: 3650 } }
       responses:

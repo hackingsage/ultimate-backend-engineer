@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"strings"
 )
@@ -17,12 +18,16 @@ type config struct {
 	cacheAddrs    []string
 	cachePassword string
 	cacheKey      string
+	// Empty: the outbox fills, and nothing sends it.
+	brokerURL      string
+	brokerPassword string
 }
 
 func loadConfig() (config, error) {
 	c := config{
 		databaseURL: os.Getenv("DATABASE_URL"),
 		addr:        cmp.Or(os.Getenv("ADDR"), "127.0.0.1:8081"),
+		brokerURL:   strings.TrimSuffix(os.Getenv("BROKER_URL"), "/"),
 	}
 	if c.databaseURL == "" {
 		return c, errors.New("DATABASE_URL is not set")
@@ -38,6 +43,12 @@ func loadConfig() (config, error) {
 		}
 		if len(c.cacheKey) < 32 {
 			return c, errors.New("CACHE_ADDRS needs a CACHE_KEY of at least 32 characters, the same one for all ledgers")
+		}
+	}
+	if c.brokerURL != "" {
+		c.brokerPassword = os.Getenv("BROKER_PASSWORD")
+		if u, err := url.Parse(c.brokerURL); err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
+			return c, errors.New("BROKER_URL must look like http://127.0.0.1:9092")
 		}
 	}
 	return c, nil
