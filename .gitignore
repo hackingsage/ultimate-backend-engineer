@@ -8,6 +8,8 @@
 /cache/votes-*.json
 /broker/broker
 /broker/data/
+/rag/models/
+*.egg-info/
 /gateway/tls.json
 /gateway/shared*.json
 *.pem
