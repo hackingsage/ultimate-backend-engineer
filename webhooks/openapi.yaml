@@ -1,0 +1,253 @@
+openapi: 3.1.0
+info:
+  title: Webhooks
+  version: "1.0"
+  description: >
+    Register a web address, and it's called whenever money moves on your accounts. The token is the one you use with the ledger:
+    a session or an API key. An endpoint or a delivery that isn't yours is answered with 404, like one that doesn't exist.
+    Every error is a problem document (RFC 9457); programs should look at its `code`. Any route can also answer 500 or 503.
+servers:
+  - url: http://127.0.0.1:8095
+security: [{ ledger: [] }]
+paths:
+  /v1/endpoints:
+    post:
+      summary: Register an address for up to 100 of your accounts
+      description: The answer is the only one with the secret, until you change it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewEndpoint' }
+      responses:
+        "201": { description: Registered, content: { application/json: { schema: { $ref: '#/components/schemas/EndpointWithSecret' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "409": { $ref: '#/components/responses/E409' }
+        "413": { $ref: '#/components/responses/E413' }
+        "422": { $ref: '#/components/responses/E422' }
+        "503": { $ref: '#/components/responses/E503' }
+    get:
+      summary: The endpoints of one account
+      parameters:
+        - { name: account, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EndpointList' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "503": { $ref: '#/components/responses/E503' }
+  /v1/endpoints/{id}:
+    parameters: [{ $ref: '#/components/parameters/EndpointId' }]
+    get:
+      summary: How an endpoint is doing
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Endpoint' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "503": { $ref: '#/components/responses/E503' }
+    delete:
+      summary: Remove an endpoint, with everything that waits for it
+      description: A call that is on its way at this moment can still arrive.
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "503": { $ref: '#/components/responses/E503' }
+  /v1/endpoints/{id}/enable:
+    parameters: [{ $ref: '#/components/parameters/EndpointId' }]
+    post:
+      summary: Use a disabled or paused endpoint again
+      description: It starts with a ping. When that is accepted, everything that waited is sent. For a paused endpoint, the next ping is sent now.
+      responses:
+        "200": { description: The endpoint as it is now, content: { application/json: { schema: { $ref: '#/components/schemas/Endpoint' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "503": { $ref: '#/components/responses/E503' }
+  /v1/endpoints/{id}/rotate:
+    parameters: [{ $ref: '#/components/parameters/EndpointId' }]
+    post:
+      summary: Get a new secret
+      description: >
+        For 24 hours, calls are signed with the old one as well, and another rotation is refused. If a secret has leaked,
+        send leaked: true. Then only the new one counts, at once.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Rotation' }
+      responses:
+        "200": { description: The new secret, content: { application/json: { schema: { $ref: '#/components/schemas/EndpointWithSecret' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "409": { $ref: '#/components/responses/E409' }
+        "413": { $ref: '#/components/responses/E413' }
+        "503": { $ref: '#/components/responses/E503' }
+  /v1/endpoints/{id}/replay:
+    parameters: [{ $ref: '#/components/parameters/EndpointId' }]
+    post:
+      summary: Send everything since a moment again
+      description: Only what was already delivered or given up since then, and isn't waiting to be sent anyway.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewReplay' }
+      responses:
+        "202": { description: How many will be sent again, content: { application/json: { schema: { $ref: '#/components/schemas/Replayed' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "409": { $ref: '#/components/responses/E409' }
+        "413": { $ref: '#/components/responses/E413' }
+        "503": { $ref: '#/components/responses/E503' }
+  /v1/endpoints/{id}/deliveries:
+    parameters: [{ $ref: '#/components/parameters/EndpointId' }]
+    get:
+      summary: What was sent, newest first, with every attempt
+      parameters:
+        - { name: before, in: query, description: next_before from the page before, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryPage' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "503": { $ref: '#/components/responses/E503' }
+  /v1/deliveries/{id}/retry:
+    post:
+      summary: Send one event again, also one that was given up
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "202": { description: It will be sent again, content: { application/json: { schema: { $ref: '#/components/schemas/Replayed' } } } }
+        "401": { $ref: '#/components/responses/E401' }
+        "404": { $ref: '#/components/responses/E404' }
+        "409": { $ref: '#/components/responses/E409' }
+        "503": { $ref: '#/components/responses/E503' }
+  /healthz:
+    get:
+      summary: The program runs
+      security: []
+      responses:
+        "200": { description: OK, content: { text/plain: { schema: { type: string } } } }
+  /metrics:
+    get:
+      summary: Numbers for Prometheus
+      security: []
+      responses:
+        "200": { description: OK, content: { text/plain: { schema: { type: string } } } }
+components:
+  securitySchemes:
+    ledger: { type: http, scheme: bearer, description: A session token or an API key of the ledger }
+  parameters:
+    EndpointId: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    E400: { description: Malformed request, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E401: { description: "No token, or one that the ledger doesn't know", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E404: { description: "Nothing with this id, or it isn't yours", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E409: { description: Not possible at the moment, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E413: { description: Body over 64 KiB, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E422: { description: "An address we don't call, or an account that isn't yours", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E503: { description: The ledger or our database is away. Ask again after Retry-After, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  schemas:
+    NewEndpoint:
+      type: object
+      required: [url, accounts]
+      additionalProperties: false
+      properties:
+        url: { type: string, maxLength: 2000, description: "https, port 443 or 8443, at a public address" }
+        accounts: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+    Rotation:
+      type: object
+      additionalProperties: false
+      properties:
+        leaked: { type: boolean, default: false }
+    NewReplay:
+      type: object
+      required: [since]
+      additionalProperties: false
+      properties:
+        since: { type: string, format: date-time }
+    Replayed:
+      type: object
+      required: [replayed]
+      properties:
+        replayed: { type: integer }
+    Endpoint:
+      type: object
+      required: [id, url, state, reason, state_since, last_accepted_at, deleted_until, created_at, old_secret_until, accounts, pending, waiting]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        state: { type: string, enum: [active, paused, disabled] }
+        reason: { type: [string, "null"], description: Why it is paused or disabled }
+        state_since: { type: string, format: date-time }
+        last_accepted_at: { type: string, format: date-time, description: "The last 2xx, or when it was registered" }
+        deleted_until: { type: [string, "null"], format: date-time, description: News that arrived until then was deleted without being sent. The endpoint was disabled for too long }
+        created_at: { type: string, format: date-time }
+        old_secret_until: { type: [string, "null"], format: date-time, description: Until then calls carry a signature with the old secret too }
+        accounts: { type: array, items: { type: string, format: uuid } }
+        pending: { type: integer, description: Events that are still to be sent }
+        waiting: { type: integer, description: "Events that wait for an earlier one, which hasn't reached us" }
+    EndpointWithSecret:
+      allOf:
+        - { $ref: '#/components/schemas/Endpoint' }
+        - type: object
+          required: [secret]
+          properties:
+            secret: { type: string, description: "whsec_..., as in Standard Webhooks" }
+    EndpointList:
+      type: object
+      required: [endpoints]
+      properties:
+        endpoints: { type: array, items: { $ref: '#/components/schemas/Endpoint' } }
+    DeliveryPage:
+      type: object
+      required: [deliveries, waiting, kept_since]
+      properties:
+        deliveries: { type: array, items: { $ref: '#/components/schemas/Delivery' } }
+        waiting: { type: array, items: { $ref: '#/components/schemas/WaitingEvent' }, description: "On the first page only: the oldest 100" }
+        kept_since: { type: [string, "null"], format: date-time, description: Finished deliveries of events that arrived before this are deleted. null if there can't be any }
+        next_before: { type: integer, description: Missing on the last page }
+    Delivery:
+      type: object
+      required: [id, account, entry, state, replay, created_at, first_attempt_at, finished_at, attempt_count, attempts, event]
+      properties:
+        id: { type: integer }
+        account: { type: string, format: uuid }
+        entry: { type: integer }
+        state: { type: string, enum: [pending, delivered, given_up] }
+        replay: { type: boolean }
+        created_at: { type: string, format: date-time }
+        first_attempt_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+        attempt_count: { type: integer }
+        attempts: { type: array, items: { $ref: '#/components/schemas/Attempt' }, description: "The latest 100, oldest first" }
+        event: { type: object, description: "The ledger's event" }
+    Attempt:
+      type: object
+      required: [at, milliseconds, status, error]
+      properties:
+        at: { type: string, format: date-time }
+        milliseconds: { type: integer }
+        status: { type: [integer, "null"], description: null if there was no answer }
+        error: { type: [string, "null"] }
+    WaitingEvent:
+      type: object
+      required: [account, entry, state, arrived_at, reason]
+      properties:
+        account: { type: string, format: uuid }
+        entry: { type: integer }
+        state: { type: string, const: waiting }
+        arrived_at: { type: string, format: date-time }
+        reason: { type: string }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
