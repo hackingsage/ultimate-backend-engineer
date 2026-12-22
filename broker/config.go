@@ -61,10 +61,12 @@ func loadConfig(path string) (config, error) {
 	return c, nil
 }
 
+// ANCHOR: only_here
 func (c *config) check() error {
 	if (c.WritePassword == "" || c.ReadPassword == "") && !loopback(c.Addr) {
 		return errors.New("without both passwords, addr must be on this machine only, like 127.0.0.1:9001")
 	}
+	// ANCHOR_END: only_here
 	if len(c.Topics) == 0 {
 		return errors.New("there are no topics")
 	}
@@ -84,8 +86,11 @@ func (c *config) check() error {
 	return nil
 }
 
+// ANCHOR: loopback
 func loopback(addr string) bool {
 	host, _, err := net.SplitHostPort(addr)
 	ip := net.ParseIP(host)
 	return err == nil && (host == "localhost" || ip != nil && ip.IsLoopback()) // ":9001" has no host and means everybody
 }
+
+// ANCHOR_END: loopback

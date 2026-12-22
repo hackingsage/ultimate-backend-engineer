@@ -301,6 +301,7 @@ func TestGroupExpiry(t *testing.T) {
 	}
 }
 
+// ANCHOR: frozen
 func TestGroupFrozenMemberCantCommit(t *testing.T) {
 	g := openTestGroups(t, newGroupTestFS())
 	a := mustJoin(t, g, "a", t0)
@@ -335,6 +336,8 @@ func TestGroupFrozenMemberCantCommit(t *testing.T) {
 		t.Fatalf("b's progress was overwritten: %v", p)
 	}
 }
+
+// ANCHOR_END: frozen
 
 func TestGroupCommitOnlyOwnPartitions(t *testing.T) {
 	g := openTestGroups(t, newGroupTestFS())

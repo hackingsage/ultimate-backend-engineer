@@ -104,6 +104,7 @@ func postTransfer(ctx context.Context, tx pgx.Tx, kind, from, to string, amount 
 		values ($1, $2, $3, $4, $5, $6) returning id, created_at`, kind, from, to, amount, memo, createdBy).Scan(&t.ID, &t.CreatedAt); err != nil {
 		return none, err
 	}
+	// ANCHOR: outbox_insert
 	// The outbox gets the entries of customers' accounts, in this same transaction: both happen, or neither.
 	if _, err := tx.Exec(ctx, `with e as (insert into entries (transfer_id, account_id, amount, balance_after)
 		values ($1, $2, $3, $4), ($1, $5, $6, $7) returning id, account_id)
@@ -111,6 +112,7 @@ func postTransfer(ctx context.Context, tx pgx.Tx, kind, from, to string, amount 
 		t.ID, from, -amount, source.Balance-amount, to, amount, target.Balance+amount); err != nil {
 		return none, err
 	}
+	// ANCHOR_END: outbox_insert
 	_, err = tx.Exec(ctx, "update accounts set balance = balance + case when id = $1 then -$3::bigint else $3 end where id in ($1, $2)",
 		from, to, amount)
 	return t, err

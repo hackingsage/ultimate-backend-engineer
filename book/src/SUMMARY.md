@@ -58,6 +58,19 @@
 - [Whose Token Is This?](cache/tokens.md)
 - [Cutting Cables](cache/cables.md)
 
+# Part V: The Message Broker (Go)
+
+- [A Log, Not a Queue](broker/log.md)
+- [Appending](broker/appending.md)
+- [What "Saved" Means](broker/saved.md)
+- [Waking Up](broker/waking.md)
+- [Keys and Partitions](broker/partitions.md)
+- [Reading](broker/reading.md)
+- [Reader Groups](broker/groups.md)
+- [The Outbox](broker/outbox.md)
+- [At Least Once, Counted Once](broker/once.md)
+- [Killing Everything](broker/killing.md)
+
 ---
 
 [Glossary](appendix/glossary.md)

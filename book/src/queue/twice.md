@@ -75,6 +75,10 @@ The ledger's keys fill up its disk, so they have to go at some point. Part I lef
 {{#include ../../../api/cleanup.go:cleanup}}
 ```
 
+`deleteOld` runs one of these deletes in batches until nothing is left or its time is up. The second query, for the `outbox`, came later,
+with the message broker: when the keys are done, the same cleanup drops outbox rows that waited more than 7 days for a broker. [The
+Outbox](../broker/outbox.md) explains why that loses nothing.
+
 Meanwhile, the queue lets you run a dead job again.
 
 > [!IMPORTANT]

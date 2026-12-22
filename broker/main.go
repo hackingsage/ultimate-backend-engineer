@@ -52,6 +52,9 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		log.Info("listening", "addr", ln.Addr().String())
 		return b.serve(ctx, ln)
 	case len(args) == 6 && args[0] == "cli" && args[1] == "produce":
+		if !json.Valid([]byte(args[5])) {
+			return fmt.Errorf("the value isn't JSON: %s", args[5])
+		}
 		body, _ := json.Marshal(map[string]any{"events": []event{{Key: args[4], Value: json.RawMessage(args[5])}}})
 		return call(ctx, "POST", args[2]+"/topics/"+args[3]+"/events", body, out)
 	case len(args) == 6 && args[0] == "cli" && args[1] == "read":

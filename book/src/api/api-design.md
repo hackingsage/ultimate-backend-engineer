@@ -82,7 +82,7 @@ one. A reader who has already gone past would miss it.
 
 `postTransfer` locks the account before it inserts, and holds the lock until the commit. So two transfers on the same account
 never overlap. The lock from [Transactions](transactions.md) gives us correct paging as a present. For a feed of *all* entries it
-would not hold, and we'll have to face that when the message broker wants one.
+would not hold, and we'll have to face that when the message broker wants one. (We do, in [The Outbox](../broker/outbox.md).)
 
 ## Changing without breaking
 

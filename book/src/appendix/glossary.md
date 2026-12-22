@@ -64,3 +64,19 @@ Terms in the order you'll usually meet them. The chapter that explains each one 
 | **Majority / quorum** | More than half of *all* nodes. Two majorities always share one. [Voting](../cache/voting.md) |
 | **Tombstone** | A note that says "this is gone", instead of nothing. [Whose token is this?](../cache/tokens.md) |
 | **Stampede** | Everybody asks the same question at the same moment, because the remembered answer has just expired. [Whose token is this?](../cache/tokens.md) |
+| **Log** | Events appended in order and kept, for many readers. [A log, not a queue](../broker/log.md) |
+| **Event** | A note that something happened. It's never changed afterwards. [A log, not a queue](../broker/log.md) |
+| **Offset** | An event's number within its partition: 0, 1, 2, and so on. [Appending](../broker/appending.md) |
+| **Segment** | One file of a partition's log. Old ones are deleted whole. [Appending](../broker/appending.md) |
+| **Checksum (CRC-32C)** | A number computed from the bytes. If they change, it no longer fits. [Appending](../broker/appending.md) |
+| **Sync (fsync)** | Waiting until the data is on the disk, not only handed to the system. [What "saved" means](../broker/saved.md) |
+| **Group commit** | One sync for everything that arrived while the last one ran. [What "saved" means](../broker/saved.md) |
+| **Crash model** | What we assume a crash can do to a file. [Waking up](../broker/waking.md) |
+| **Topic / partition** | A topic is a few logs side by side; each is a partition. [Keys and partitions](../broker/partitions.md) |
+| **Key** | Decides an event's partition. The same key, the same partition, in order. [Keys and partitions](../broker/partitions.md) |
+| **Reader group** | Readers that share a topic's partitions, each partition read by one of them. [Reader groups](../broker/groups.md) |
+| **Generation** | A number that goes up whenever a group's members change. Old numbers are refused. [Reader groups](../broker/groups.md) |
+| **Dual write** | Changing two systems that can't share a transaction. One of them can fail in between. [The outbox](../broker/outbox.md) |
+| **Outbox** | A table of what still has to be sent, written in the same transaction as the change. [The outbox](../broker/outbox.md) |
+| **Advisory lock** | A lock in Postgres on a number of our choosing, not on a row. [The outbox](../broker/outbox.md) |
+| **Exactly-once effect** | Events may arrive twice, and still count once, because the reader recognises repeats. [At least once, counted once](../broker/once.md) |

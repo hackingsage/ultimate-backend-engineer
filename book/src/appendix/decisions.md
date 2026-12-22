@@ -162,3 +162,38 @@ answering.
 that can't keep up.
 
 **What we gave up.** With it switched on, a logged-out token can live for up to 5 seconds more if the cache breaks down at that very moment.
+
+## 20. Confirmed means on one broker's disk
+
+**Decision.** An event is confirmed once it's synced to the disk of a single broker. Events that arrive together share one sync.
+
+**Why.** The disk is this part's lesson. Copies on several machines need leaders and voting, which the cache taught and the service
+registry will do properly.
+
+**What we gave up.** A dead disk loses its events. The ledger can [send them again](../broker/once.md).
+
+## 21. The ledger always writes an outbox, and sends it only when told
+
+**Decision.** Every entry of a customer's account gets an outbox row in the same transaction. Only `BROKER_URL` decides whether anything
+is sent. One lock per schema lets one sender at a time work through it, in id order.
+
+**Why.** A setting per ledger would silently lose the events of one that lacks it. Sending in id order keeps each account's events in order.
+
+**What we gave up.** About a tenth of the ledger's transfers per second at 32 clients ([measured](../broker/outbox.md)), and a short delay:
+about 100 ms until a reader has the event.
+
+## 22. Readers count each event once by its entry and previous entry
+
+**Decision.** Each event carries the account's previous entry id. A reader ignores what it has seen, and stops at a gap.
+
+**Why.** Delivery is at least once. With this rule, duplicates are harmless and a lost event can't go unnoticed.
+
+**What we gave up.** It works only because one account's events stay in one partition, in order. The number of partitions can never change.
+
+## 23. HTTP and JSON, not a protocol of our own
+
+**Decision.** Producers and readers talk HTTP; readers wait for news with long polling.
+
+**Why.** The next projects are in Python, and need nothing but its standard library. You can try everything with `curl`.
+
+**What we gave up.** Speed: a binary protocol would carry more events per second.

@@ -351,3 +351,31 @@ func rangeTo(n int) []int {
 	}
 	return out
 }
+
+// Keys would move to other partitions, and one key's events would no longer be in order. So the number can't change.
+func TestPartitionsCantChange(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	_, stop := startBroker(t, dir, nil)
+	stop()
+	for _, n := range []int{5, 3} {
+		c := config{Addr: "127.0.0.1:0", DataDir: dir, Topics: []topicConfig{{Name: "t", Partitions: n}}}
+		if err := c.check(); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := newBroker(c, osFS{}, slog.New(slog.DiscardHandler)); err == nil {
+			b.close()
+			t.Errorf("it started with %d partitions instead of 4", n)
+		}
+	}
+}
+
+func TestJoinAnswersInLowercase(t *testing.T) {
+	t.Parallel()
+	tb, _ := startBroker(t, t.TempDir(), nil)
+	var raw map[string]any
+	tb.call("POST", "/groups/g/join", "", map[string]any{"member": "one", "topics": []string{"t"}}, &raw)
+	if _, ok := raw["generation"]; !ok || raw["partitions"] == nil {
+		t.Errorf("%v", raw)
+	}
+}

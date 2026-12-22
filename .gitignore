@@ -6,6 +6,8 @@
 /gateway/gateway
 /cache/cache
 /cache/votes-*.json
+/broker/broker
+/broker/data/
 /gateway/tls.json
 /gateway/shared*.json
 *.pem

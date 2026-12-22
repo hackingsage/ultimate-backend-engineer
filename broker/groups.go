@@ -48,8 +48,8 @@ type group struct {
 }
 
 type assignment struct {
-	Generation int64
-	Partitions map[string][]int // topic → partitions
+	Generation int64            `json:"generation"`
+	Partitions map[string][]int `json:"partitions"` // topic → partitions
 }
 
 // ANCHOR_END: state
@@ -245,6 +245,7 @@ func (g *groups) join(group, member string, topics map[string]int, now time.Time
 
 // ANCHOR_END: join
 
+// ANCHOR: heartbeat
 func (g *groups) heartbeat(group, member string, generation int64, now time.Time) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -261,6 +262,8 @@ func (g *groups) heartbeat(group, member string, generation int64, now time.Time
 	gr.members[member] = now
 	return nil
 }
+
+// ANCHOR_END: heartbeat
 
 func (g *groups) leave(group, member string, now time.Time) error {
 	g.mu.Lock()

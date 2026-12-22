@@ -55,3 +55,12 @@ send  accounts=1000  concurrency=32    3864.6 transfers/s   p50    8.0 ms   p95 
 latency n=200   from the ledger's answer to a reader: p50  100.7 ms   p95  108.9 ms   max  168.5 ms
 latency n=200   from the ledger's answer to a reader: p50  101.2 ms   p95  119.9 ms   max  159.8 ms
 latency n=200   from the ledger's answer to a reader: p50  101.4 ms   p95  115.2 ms   max  256.2 ms
+
+# the chaos test (broker/chaos_test.go): go test -count=1 -run TestChaos -v ., three runs one after the other, same laptop;
+# other work may have been running on it (this is a correctness test, not a load test). Its t.Log lines and duration:
+chaos run 1: map[all at once:3 broker:3 ledger:3 reader:3 readers away:3]; 54821 transfers, 1075 refused; readers applied 109672 events and skipped 21118 duplicates
+chaos run 1: 109672 entries added to the outbox   (PASS, 44.73 s)
+chaos run 2: map[all at once:3 broker:3 ledger:3 reader:3 readers away:3]; 32726 transfers, 331 refused; readers applied 65482 events and skipped 13475 duplicates
+chaos run 2: 65482 entries added to the outbox   (PASS, 60.40 s)
+chaos run 3: map[all at once:3 broker:3 ledger:3 reader:3 readers away:3]; 30024 transfers, 523 refused; readers applied 60078 events and skipped 17256 duplicates
+chaos run 3: 60078 entries added to the outbox   (PASS, 52.27 s)

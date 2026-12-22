@@ -409,6 +409,7 @@ func powerCuts(t *testing.T, seed int64, withSync bool) (lost, crashes int) {
 	return lost, crashes
 }
 
+// ANCHOR: check_after_crash
 // checkAfterCrash checks a partition after a reboot: offsets without gaps, records whole and as they were
 // sent, each at most once, and every confirmed one there. It returns how many confirmed ones are missing,
 // and then forgets them, so that the next round starts from what's really there.
@@ -443,3 +444,5 @@ func checkAfterCrash(t *testing.T, p *partition, confirmed map[int64]string, tri
 	}
 	return lost
 }
+
+// ANCHOR_END: check_after_crash

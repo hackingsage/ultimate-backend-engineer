@@ -1,6 +1,6 @@
 # The Big Picture: Nine Systems, One Ledger
 
-Here is where we're going. The ledger API, the job queue, the gateway and the cache exist today. Everything with a dashed border is the
+Here is where we're going. The ledger API, the job queue, the gateway, the cache and the broker exist today. Everything with a dashed border is the
 rest of the journey.
 
 ```mermaid
@@ -12,13 +12,13 @@ flowchart LR
     Q --- P
     G -- "rate-limit counters" --> K["cache (4)"]
     A -- "whose token?" --> K
-    A -. "events" .-> B["broker (5)"]
+    A -- "events" --> B["broker (5)"]
     B -.-> W["webhooks (7)"]
     B -.-> N["analytics (8)"]
     R["registry (9)"] -. "where is everyone?" .-> G
     D["RAG platform (6)"] -. "ingestion jobs" .-> Q
     classDef plan stroke-dasharray: 5 5
-    class B,W,N,R,D plan
+    class W,N,R,D plan
 ```
 
 ## Why a ledger?
@@ -34,8 +34,8 @@ It's play money. We never talk to a bank. But the techniques are the ones real p
 
 ## Two threads to watch
 
-**One transfer, many systems.** A transfer made through the API in Part I is scheduled by the queue in Part II. Later it will be
-announced by the broker, delivered to a customer by the webhooks, and counted by the analytics.
+**One transfer, many systems.** A transfer made through the API in Part I is scheduled by the queue in Part II. Part V announces it
+through the broker. Later it will be delivered to a customer by the webhooks, and counted by the analytics.
 
 **Who's in charge?** In Part I, Postgres is the single source of truth, and that makes everything easier. Then the
 cache gets copies, copies need a leader, and leaders die. Part IV shows a simple takeover going wrong, with two

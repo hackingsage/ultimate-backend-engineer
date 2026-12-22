@@ -15,6 +15,7 @@ cd api && go vet ./... && go test -race ./...     # needs TEST_DATABASE_URL, see
 cd queue && go vet ./... && go test -race ./...   # needs its own TEST_DATABASE_URL, and builds ../api
 cd gateway && go vet ./... && go test -race ./... # needs the ledger's TEST_DATABASE_URL, and builds ../api
 cd cache && go vet ./... && go test -race ./...   # needs nothing, takes a minute
+cd broker && go vet ./... && go test -race ./...  # needs the ledger's TEST_DATABASE_URL, and builds ../api
 python book/check_links.py && mdbook build book
 ```
 
@@ -24,6 +25,11 @@ python book/check_links.py && mdbook build book
   change code inside one, read the chapter that includes it and correct the text around it.
 - **All money moves through `postTransfer`.** It locks both accounts in id order. Don't update a balance anywhere else.
 - **Answer only after the commit.** A response sent inside a transaction can promise something that gets undone.
+- **Every entry of a customer's account gets an outbox row, in the same transaction.** The broker's readers rely on it, and on the
+  account lock in `postTransfer`, which keeps one account's entry ids in the order they happened. The sender sends in id order, deletes
+  only after the broker confirmed, and holds the per-schema lock that `events resend` takes too.
+- **The broker confirms only what's synced, and readers only see what's synced.** Change `partition.go`, and run the power-cut test.
+- **Run the ledger's test suite on its own.** Next to another suite, the two need more than Postgres's 100 connections.
 - **`races_test.go` is wrong on purpose**, in both projects. The book teaches from it. Don't fix it.
 - **A job can run twice.** Every handler in `queue/` must be safe to repeat. `ledger.transfer` sends the job's id as its
   `Idempotency-Key`; never make that key depend on the attempt.

@@ -42,12 +42,27 @@ func (f osFile) Size() (int64, error) {
 	return st.Size(), nil
 }
 
+// OpenFile opens a file and puts the position at its end, where writes go. Not with O_APPEND: on Windows, a file opened that way
+// can't be truncated, and repairing a file after a crash needs exactly that.
 func (osFS) OpenFile(name string, flag int) (file, error) {
-	f, err := os.OpenFile(name, flag|os.O_APPEND, 0o644)
+	f, err := os.OpenFile(name, flag, 0o644)
 	if err != nil {
 		return nil, err
 	}
+	if _, err := f.Seek(0, io.SeekEnd); err != nil {
+		f.Close()
+		return nil, err
+	}
 	return osFile{f}, nil
+}
+
+// Truncate cuts the file, and moves the position to the new end, where the next write belongs.
+func (f osFile) Truncate(size int64) error {
+	if err := f.File.Truncate(size); err != nil {
+		return err
+	}
+	_, err := f.Seek(size, io.SeekStart)
+	return err
 }
 
 func (osFS) Remove(name string) error     { return os.Remove(name) }
@@ -63,6 +78,7 @@ func (osFS) ReadDir(dir string) ([]string, error) {
 	return names, err
 }
 
+// ANCHOR: syncdir
 // SyncDir: on Linux, a new name is only safe once its folder is synced. Windows has no such step, and can't open a folder to sync it.
 func (osFS) SyncDir(dir string) error {
 	if runtime.GOOS == "windows" {
@@ -75,3 +91,5 @@ func (osFS) SyncDir(dir string) error {
 	defer d.Close()
 	return d.Sync()
 }
+
+// ANCHOR_END: syncdir

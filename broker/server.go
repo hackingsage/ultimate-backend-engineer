@@ -20,6 +20,7 @@ import (
 	"time"
 )
 
+// ANCHOR: limits
 const (
 	maxEvent    = 1 << 20 // key and value of one event
 	maxBatch    = 4 << 20 // all of one request
@@ -29,6 +30,8 @@ const (
 	maxConns    = 2000
 	groupSilent = 10 * time.Second
 )
+
+// ANCHOR_END: limits
 
 type broker struct {
 	cfg     config
@@ -48,6 +51,10 @@ func newBroker(c config, fs fsys, log *slog.Logger) (*broker, error) {
 	b := &broker{cfg: c, topics: map[string][]*partition{}, log: log, waiting: make(chan struct{}, maxWaiting),
 		requests: map[string]int64{}, appended: map[string]int64{}, read: map[string]int64{}}
 	for _, t := range c.Topics {
+		if err := samePartitions(fs, filepath.Join(c.DataDir, "topics", t.Name), t.Partitions); err != nil {
+			b.close()
+			return nil, err
+		}
 		for i := range t.Partitions {
 			p, err := openPartition(fs, filepath.Join(c.DataDir, "topics", t.Name, strconv.Itoa(i)),
 				retention{MaxAge: t.MaxAge.Duration, MaxBytes: t.MaxBytes, SegmentBytes: 64 << 20})
@@ -55,9 +62,11 @@ func newBroker(c config, fs fsys, log *slog.Logger) (*broker, error) {
 				b.close()
 				return nil, fmt.Errorf("topic %s, partition %d: %w", t.Name, i, err)
 			}
+			// ANCHOR: cut_log
 			if p.cut > 0 { // the end of a write that a crash interrupted, and that nobody was told about
 				log.Warn("cut off an unfinished end", "topic", t.Name, "partition", i, "bytes", p.cut)
 			}
+			// ANCHOR_END: cut_log
 			b.topics[t.Name] = append(b.topics[t.Name], p)
 		}
 	}
@@ -68,6 +77,23 @@ func newBroker(c config, fs fsys, log *slog.Logger) (*broker, error) {
 	}
 	b.groups = g
 	return b, nil
+}
+
+// samePartitions refuses a topic whose number of partitions isn't what's on disk. With another number, a key would go to another
+// partition, and its events would no longer be in order.
+func samePartitions(fs fsys, dir string, want int) error {
+	names, _ := fs.ReadDir(dir) // a topic that doesn't exist yet has no folder
+	have := 0
+	for _, n := range names {
+		if _, err := strconv.Atoi(n); err == nil {
+			have++
+		}
+	}
+	if have > 0 && have != want {
+		return fmt.Errorf("topic %s has %d partitions on disk, and the configuration says %d. The number can't change: keys would "+
+			"go to other partitions, out of order. Make a new topic instead", filepath.Base(dir), have, want)
+	}
+	return nil
 }
 
 func (b *broker) close() {
@@ -184,6 +210,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) error {
 	return err
 }
 
+// ANCHOR: allowed
+
 // allowed checks the password for a role. The write password may also read. Without passwords, the broker listens on this machine only.
 func (b *broker) allowed(r *http.Request, role string) error {
 	want := map[string][]string{"write": {b.cfg.WritePassword}, "read": {b.cfg.ReadPassword, b.cfg.WritePassword}}[role]
@@ -198,6 +226,8 @@ func (b *broker) allowed(r *http.Request, role string) error {
 	}
 	return fail(http.StatusUnauthorized, "unauthorized", "a "+role+" password is needed")
 }
+
+// ANCHOR_END: allowed
 
 func (b *broker) topic(r *http.Request) ([]*partition, error) {
 	ps, ok := b.topics[r.PathValue("topic")]
@@ -243,6 +273,7 @@ type placed struct {
 	Offset    int64 `json:"offset"`
 }
 
+// ANCHOR: produce_handler
 // produce stores a batch, and answers only once all of it is on disk.
 func (b *broker) produce(w http.ResponseWriter, r *http.Request) error {
 	ps, err := b.topic(r)
@@ -294,12 +325,17 @@ func (b *broker) produce(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, map[string]any{"events": where})
 }
 
+// ANCHOR_END: produce_handler
+
+// ANCHOR: partition_of
 // partitionOf: the same key always goes to the same partition, which keeps its events in order.
 func partitionOf(key string, partitions int) int {
 	h := fnv.New32a()
 	h.Write([]byte(key))
 	return int(h.Sum32() % uint32(partitions))
 }
+
+// ANCHOR_END: partition_of
 
 // ANCHOR_END: produce
 
@@ -335,8 +371,9 @@ func (b *broker) fetch(w http.ResponseWriter, r *http.Request) error {
 		}
 		wait = time.Duration(ms) * time.Millisecond
 	}
+	// ANCHOR: fetch_wait
 	if next := p.next(); offset > next {
-		e := &apiError{Status: http.StatusUnprocessableEntity, Code: "beyond_end", Detail: "nothing will ever be at that offset; the next one is next", Next: &next}
+		e := &apiError{Status: http.StatusUnprocessableEntity, Code: "beyond_end", Detail: "nothing is at that offset yet; next says where the end is", Next: &next}
 		return e
 	}
 
@@ -355,6 +392,7 @@ func (b *broker) fetch(w http.ResponseWriter, r *http.Request) error {
 		default:
 		}
 	}
+	// ANCHOR_END: fetch_wait
 	if err != nil {
 		return err
 	}

@@ -63,3 +63,13 @@ wins.
 - Nishtala et al., 2013, *Scaling Memcache at Facebook*: stampedes, stale answers and leases, at a size that's hard to imagine.
 - [Jepsen](https://jepsen.io/analyses): what happens to real databases when somebody cuts the cables.
 - Kyle Kingsbury, [*The trouble with timestamps*](https://aphyr.com/posts/299-the-trouble-with-timestamps): why we never compare clocks.
+
+## Logs and events
+
+- Jay Kreps, [*The Log: What every software engineer should know about real-time data's unifying abstraction*](https://engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying): why a log is the heart of so many systems.
+- Pillai et al., 2014, *All File Systems Are Not Created Equal: On the Complexity of Crafting Crash-Consistent Applications*: what a crash
+  really does to files, and how often programs get it wrong.
+- The [Kafka documentation](https://kafka.apache.org/documentation/#design), its design part: partitions, consumer groups, and an idempotent
+  producer.
+- Chris Richardson, [*Transactional outbox*](https://microservices.io/patterns/data/transactional-outbox.html): the pattern of Part V, with
+  its relatives.

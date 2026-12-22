@@ -14,7 +14,7 @@ Nine backend systems, built for real and then connected, with a book that teache
 | 2 | Job queue | [`queue/`](queue/) | Go | concurrency, workers, retries, reliability | **built** |
 | 3 | API gateway | [`gateway/`](gateway/) | Go | networking, proxies, load balancing, timeouts | **built** |
 | 4 | Distributed cache | [`cache/`](cache/) | Go | caching, consistency, coordination | **built** |
-| 5 | Message broker | `broker/` | Go | streaming, persistence, delivery guarantees | planned |
+| 5 | Message broker | [`broker/`](broker/) | Go | streaming, persistence, delivery guarantees | **built** |
 | 6 | RAG platform | `rag/` | Python | async APIs, ingestion pipelines, AI infrastructure | planned |
 | 7 | Webhook delivery | `webhooks/` | Python | background processing, event-driven design | planned |
 | 8 | Real-time analytics | `analytics/` | Go + Python | ingestion, processing, querying | planned |
@@ -126,6 +126,28 @@ go run . serve dev.json a     # and b and c, each in a terminal of its own
 go run . cli 127.0.0.1:7001 SET greeting hello
 ```
 
+## Project 5: the message broker
+
+A log of events on disk that many programs can read, each at its own pace. It carries the ledger's events: every change of a customer's
+balance. Standard library only.
+
+| | |
+|---|---|
+| Saved | an event is confirmed only once it's on disk; a test cuts the power thousands of times and never loses a confirmed one |
+| Never missing | the ledger writes each event into an outbox, in the same transaction as the transfer, and passes it on afterwards |
+| Counted once | events can arrive twice; each carries the account's previous entry, so a reader skips duplicates and notices gaps |
+| Chaos | a test kills the broker, the ledgers and the readers again and again, then throws the broker's disk away; the readers still know every balance exactly. [How](https://hackingsage.github.io/ultimate-backend-engineer/broker/killing.html) |
+| Speed | 1,522 to 1,971 events/s when each waits for its own sync; 517,175 to 945,675 with 64 requests of 100 events in flight. The outbox costs the ledger about a tenth of its transfers per second. [Small print](https://hackingsage.github.io/ultimate-backend-engineer/broker/saved.html) |
+
+```powershell
+cd broker
+go run . serve dev.json                                                      # http://127.0.0.1:9001
+go run . cli produce http://127.0.0.1:9001 ledger.entries greeting '{\"hello\": 1}'   # Windows PowerShell needs the backslashes
+go run . cli read http://127.0.0.1:9001 ledger.entries 0 0
+```
+
+To send the ledger's events there, start the ledger with `$env:BROKER_URL = "http://127.0.0.1:9001"`.
+
 ## Tests
 
 ```powershell
@@ -140,10 +162,14 @@ $env:TEST_DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_test"
 go vet ./...; go test ./...          # about 20 seconds: one test kills, freezes and mutes ledgers
 cd ../cache
 go vet ./...; go test ./...          # about a minute: one test cuts cables between real nodes. No database needed
+cd ../broker
+$env:TEST_DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_test"
+go vet ./...; go test ./...          # about a minute: one test kills the broker, ledgers and readers
 cd ..; python book/check_links.py; mdbook build book
 ```
 
-Tests use a real Postgres, and fail when they can't find it.
+Tests use a real Postgres, and fail when they can't find it. Run the ledger's suite on its own: next to another suite, they need more than
+Postgres's 100 connections.
 
 ## About
 

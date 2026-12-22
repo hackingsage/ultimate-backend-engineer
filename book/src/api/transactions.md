@@ -103,6 +103,8 @@ Find these in the code:
   you have to learn whether the account is there. What protects it is that nobody can guess its id.
 - The limit check is written `target.Balance > math.MaxInt64-amount`. The obvious `target.Balance+amount >
   math.MaxInt64` is never true, because the addition wraps around to a negative number first.
+- The entries are inserted together with rows in a table called `outbox`, in one statement. That came later, in Part V: it's how the
+  message broker hears of every transfer without ever being told about one that didn't commit. [The Outbox](../broker/outbox.md) explains it.
 
 > [!WARNING]
 > **Common mistake: doing slow things while holding a lock**
