@@ -1,0 +1,57 @@
+# 2026-12-22, Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, Go 1.27.4, PostgreSQL 18.7 with default settings; NVMe SSD
+# broker, ledgers, database and load tools on the same laptop, nothing else running; each line one run, in the order they ran
+# (an earlier set of broker runs was thrown away: three programs left over from a crashed test were still running)
+
+# the broker: events of 100 bytes, 4 partitions, 4-second runs. concurrency = requests in flight, batch = events per request
+# each request is answered only after its events are synced to disk
+produce concurrency=1   batch=1         1522 events/s   p50    0.5 ms   p99    1.2 ms   failed 0
+produce concurrency=64  batch=1        25532 events/s   p50    2.3 ms   p99    5.2 ms   failed 0
+produce concurrency=1   batch=100      91425 events/s   p50    1.0 ms   p99    2.1 ms   failed 0
+produce concurrency=64  batch=100     831800 events/s   p50    7.2 ms   p99   16.5 ms   failed 0
+read 3801117 events in 21.94 s:    173260 events/s
+produce concurrency=1   batch=1         1881 events/s   p50    0.5 ms   p99    1.1 ms   failed 0
+produce concurrency=64  batch=1        28436 events/s   p50    2.2 ms   p99    4.8 ms   failed 0
+produce concurrency=1   batch=100      93125 events/s   p50    1.0 ms   p99    1.8 ms   failed 0
+produce concurrency=64  batch=100     517175 events/s   p50   11.3 ms   p99   29.5 ms   failed 0
+read 6363584 events in 51.02 s:    124719 events/s
+produce concurrency=1   batch=1         1971 events/s   p50    0.5 ms   p99    1.1 ms   failed 0
+produce concurrency=64  batch=1        34438 events/s   p50    1.7 ms   p99    3.8 ms   failed 0
+produce concurrency=1   batch=100      91300 events/s   p50    1.0 ms   p99    1.8 ms   failed 0
+produce concurrency=64  batch=100     945675 events/s   p50    6.4 ms   p99   13.3 ms   failed 0
+read 10657121 events in 60.39 s:    176470 events/s
+
+# the ledger: transfers per second over 1000 accounts, 4-second runs; old = before the outbox (commit b996266),
+# new = with the outbox, send = with the outbox and its sender passing events to a running broker
+old   accounts=1000  concurrency=32    5768.9 transfers/s   p50    5.0 ms   p95    8.6 ms   p99   11.9 ms   max  288.7 ms   status 201: 23104  
+new   accounts=1000  concurrency=32    5110.8 transfers/s   p50    5.6 ms   p95    9.6 ms   p99   13.1 ms   max  327.8 ms   status 201: 20462  
+send  accounts=1000  concurrency=32    4416.3 transfers/s   p50    6.5 ms   p95   11.3 ms   p99   19.0 ms   max  325.1 ms   status 201: 17683  
+old   accounts=1000  concurrency=1      695.3 transfers/s   p50    1.2 ms   p95    2.4 ms   p99    3.2 ms   max    7.8 ms   status 201: 2782  
+new   accounts=1000  concurrency=1      652.3 transfers/s   p50    1.3 ms   p95    2.5 ms   p99    4.1 ms   max   17.1 ms   status 201: 2610  
+send  accounts=1000  concurrency=1      685.9 transfers/s   p50    1.2 ms   p95    2.4 ms   p99    3.9 ms   max   12.3 ms   status 201: 2744  
+old   accounts=1000  concurrency=32    5517.4 transfers/s   p50    5.5 ms   p95    9.1 ms   p99   11.8 ms   max   29.8 ms   status 201: 22089  
+new   accounts=1000  concurrency=32    4907.1 transfers/s   p50    6.2 ms   p95   10.4 ms   p99   13.2 ms   max   22.1 ms   status 201: 19693  
+send  accounts=1000  concurrency=32    1683.9 transfers/s   p50   14.7 ms   p95   43.5 ms   p99   93.0 ms   max  262.6 ms   status 201: 6755  
+old   accounts=1000  concurrency=1      404.7 transfers/s   p50    2.3 ms   p95    4.3 ms   p99    7.4 ms   max   15.4 ms   status 201: 1619  
+new   accounts=1000  concurrency=1      415.6 transfers/s   p50    1.8 ms   p95    5.6 ms   p99   12.4 ms   max   53.2 ms   status 201: 1663  
+send  accounts=1000  concurrency=1      302.6 transfers/s   p50    3.0 ms   p95    5.8 ms   p99    8.3 ms   max   12.1 ms   status 201: 1211  
+old   accounts=1000  concurrency=32    2469.9 transfers/s   p50   11.3 ms   p95   26.9 ms   p99   40.8 ms   max   74.6 ms   status 201: 9908  
+new   accounts=1000  concurrency=32    2024.4 transfers/s   p50   14.2 ms   p95   28.6 ms   p99   40.0 ms   max   92.9 ms   status 201: 8127  
+send  accounts=1000  concurrency=32    2220.1 transfers/s   p50   13.1 ms   p95   25.6 ms   p99   36.3 ms   max   68.9 ms   status 201: 8905  
+old   accounts=1000  concurrency=1      387.7 transfers/s   p50    2.2 ms   p95    5.3 ms   p99   10.8 ms   max   26.5 ms   status 201: 1551  
+new   accounts=1000  concurrency=1      464.4 transfers/s   p50    1.7 ms   p95    4.7 ms   p99   12.4 ms   max   53.3 ms   status 201: 1858  
+send  accounts=1000  concurrency=1      455.9 transfers/s   p50    1.9 ms   p95    4.0 ms   p99    7.2 ms   max   15.3 ms   status 201: 1824  
+# three more rounds at 32 clients, on fresh tables
+old   accounts=1000  concurrency=32    5724.6 transfers/s   p50    5.1 ms   p95    7.9 ms   p99   10.9 ms   max  348.0 ms   status 201: 22917  
+new   accounts=1000  concurrency=32    5318.3 transfers/s   p50    5.4 ms   p95    8.3 ms   p99   11.4 ms   max  338.1 ms   status 201: 21289  
+send  accounts=1000  concurrency=32    5344.3 transfers/s   p50    5.4 ms   p95    8.3 ms   p99   15.8 ms   max  439.8 ms   status 201: 21398  
+old   accounts=1000  concurrency=32    5082.2 transfers/s   p50    6.0 ms   p95    9.4 ms   p99   12.1 ms   max   20.7 ms   status 201: 20358  
+new   accounts=1000  concurrency=32    4152.2 transfers/s   p50    7.4 ms   p95   11.6 ms   p99   14.7 ms   max   24.7 ms   status 201: 16633  
+send  accounts=1000  concurrency=32    3756.5 transfers/s   p50    7.8 ms   p95   14.0 ms   p99   20.6 ms   max  116.6 ms   status 201: 15045  
+old   accounts=1000  concurrency=32    3750.2 transfers/s   p50    8.0 ms   p95   13.5 ms   p99   19.7 ms   max   48.6 ms   status 201: 15018  
+new   accounts=1000  concurrency=32    3913.2 transfers/s   p50    7.8 ms   p95   12.1 ms   p99   17.4 ms   max   58.7 ms   status 201: 15677  
+send  accounts=1000  concurrency=32    3864.6 transfers/s   p50    8.0 ms   p95   12.0 ms   p99   15.1 ms   max   31.0 ms   status 201: 15490  
+
+# from the ledger's answer until a reader that long-polls every partition has the event; 200 transfers one after the other
+latency n=200   from the ledger's answer to a reader: p50  100.7 ms   p95  108.9 ms   max  168.5 ms
+latency n=200   from the ledger's answer to a reader: p50  101.2 ms   p95  119.9 ms   max  159.8 ms
+latency n=200   from the ledger's answer to a reader: p50  101.4 ms   p95  115.2 ms   max  256.2 ms
