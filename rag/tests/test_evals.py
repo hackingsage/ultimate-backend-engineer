@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from rag import evals
@@ -107,6 +108,42 @@ class TestEval(SelectorLoopTestCase):
         table = evals.table(results)
         for word in ("words", "meaning", "both", "other-words", "recall@5", "MRR"):
             self.assertIn(word, table)
+
+
+class TestAnswers(unittest.IsolatedAsyncioTestCase):
+    def test_says_something(self):
+        for text in ("[1], [2], [3]", "[1, 2]", " [1] and [2].", "2, 3", ""):
+            self.assertFalse(evals.says_something(text), text)
+        for text in ("40P01 [2]", "I don't know.", "A log keeps events [1]."):
+            self.assertTrue(evals.says_something(text), text)
+
+    def test_refusing_and_taking_back(self):
+        for text, refuses, takes_back in [("I don't know.", True, False), ("I don\u2019t know.\n\nThe passages are about tests.", True, False),
+                                          ("It locks both rows [1]. I don't know.", False, True), ("It locks both rows [1].", False, False)]:
+            self.assertEqual((evals.refuses(text), evals.takes_back(text)), (refuses, takes_back), text)
+
+    async def test_goes_on_where_it_stopped(self):
+        asked = []
+
+        async def fake_answer(url, question, hits, first_word, total):
+            asked.append(question)
+            yield "I don't know."
+
+        async def nothing(*args):
+            return []
+
+        questions = {"book_commit": "x", "questions": [
+            {"id": f"q{i}", "kind": "unanswerable", "question": f"{i}?", "chapter": None, "quote": None} for i in range(3)]}
+        progress = Path(tempfile.mkdtemp()) / "progress.jsonl"
+        with mock.patch("rag.answer.answer", fake_answer), mock.patch("rag.search.search", nothing), mock.patch("builtins.print"):
+            first = await evals.measure_answers(None, Synonyms(), questions, "", progress=progress)
+            lines = progress.read_text(encoding="utf-8").splitlines()
+            progress.write_text(lines[0] + "\n", encoding="utf-8")  # the computer was switched off after the first
+            asked.clear()
+            second = await evals.measure_answers(None, Synonyms(), questions, "", progress=progress)
+        self.assertEqual(asked, ["1?", "2?"])
+        self.assertEqual([a["id"] for a in second["answers"]], ["q0", "q1", "q2"])
+        self.assertIn("said I don't know: 3 of 3", evals.answer_table(first))
 
 
 if __name__ == "__main__":

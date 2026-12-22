@@ -1,0 +1,117 @@
+{
+ "book_commit": "f6779c75a82265a4d347324a54b866e349b4cb24",
+ "questions": [
+  {
+   "id": "p01",
+   "question": "Why do two users with the same password get different hashes?",
+   "kind": "same-words",
+   "chapter": "api/auth.md",
+   "quote": "is random and different for each user."
+  },
+  {
+   "id": "p02",
+   "question": "Which two scopes can an API key have?",
+   "kind": "exact-term",
+   "chapter": "api/auth.md",
+   "quote": "and has a **scope**: `read` or `write`."
+  },
+  {
+   "id": "p03",
+   "question": "Why isn't it enough to know how long a request takes on average?",
+   "kind": "other-words",
+   "chapter": "api/operations.md",
+   "quote": "If 99 requests take 1 ms and one takes 10 seconds, the average is 101 ms, which describes nobody."
+  },
+  {
+   "id": "p04",
+   "question": "How do several queue servers avoid adding the same scheduled job twice?",
+   "kind": "same-words",
+   "chapter": "queue/cron.md",
+   "quote": "The first one locks the schedule's row, adds the job, and moves `next_at`, all in **one transaction**."
+  },
+  {
+   "id": "p05",
+   "question": "A thousand failed jobs all wait exactly the same time and then return together. What do we do against that?",
+   "kind": "other-words",
+   "chapter": "queue/retries.md",
+   "quote": "Chance spreads them out."
+  },
+  {
+   "id": "p06",
+   "question": "What is exponential backoff in the job queue, and what is the longest wait?",
+   "kind": "exact-term",
+   "chapter": "queue/retries.md",
+   "quote": "So each failure doubles the wait: up to 2 seconds, then 4, 8, 16, and never more than an hour."
+  },
+  {
+   "id": "p07",
+   "question": "When does the circuit breaker stop sending requests to a copy?",
+   "kind": "same-words",
+   "chapter": "gateway/breaker.md",
+   "quote": "Five bad endings in a row, and we stop sending anything to that copy."
+  },
+  {
+   "id": "p08",
+   "question": "If somebody closes a slow page before it loads, does that count against the server behind it?",
+   "kind": "other-words",
+   "chapter": "gateway/breaker.md",
+   "quote": "It says nothing about the copy, so there's a third outcome, `unknown`."
+  },
+  {
+   "id": "p09",
+   "question": "What does the certificate add to encryption?",
+   "kind": "same-words",
+   "chapter": "gateway/tls.md",
+   "quote": "**You're talking to whom you think you are.** That's the certificate."
+  },
+  {
+   "id": "p10",
+   "question": "How many bytes does a cache entry need besides its key and value?",
+   "kind": "exact-term",
+   "chapter": "cache/forgetting.md",
+   "quote": "About **160 bytes** more than the two that you see"
+  },
+  {
+   "id": "p11",
+   "question": "How does Redis decide what to throw out without keeping everything in order?",
+   "kind": "other-words",
+   "chapter": "cache/forgetting.md",
+   "quote": "It looks at a few random keys, and throws out the one that has waited longest among them."
+  },
+  {
+   "id": "p12",
+   "question": "Why is a job stored as a row in a database?",
+   "kind": "same-words",
+   "chapter": "queue/first-job.md",
+   "quote": "Once we've said \"accepted\", it survives us."
+  },
+  {
+   "id": "p13",
+   "question": "How do I start all nine systems with Docker Compose?",
+   "kind": "unanswerable",
+   "chapter": null,
+   "quote": null
+  },
+  {
+   "id": "p14",
+   "question": "Can the ledger store its accounts in MongoDB instead of Postgres?",
+   "kind": "unanswerable",
+   "chapter": null,
+   "quote": null
+  },
+  {
+   "id": "p15",
+   "question": "How do I let users log in with their Google account?",
+   "kind": "unanswerable",
+   "chapter": null,
+   "quote": null
+  },
+  {
+   "id": "p16",
+   "question": "Which Terraform module creates the gateway in the cloud?",
+   "kind": "unanswerable",
+   "chapter": null,
+   "quote": null
+  }
+ ]
+}

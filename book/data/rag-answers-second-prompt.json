@@ -1,0 +1,925 @@
+{
+  "book_commit": "f6779c75a82265a4d347324a54b866e349b4cb24",
+  "llm_url": "http://127.0.0.1:8080",
+  "answers": [
+    {
+      "id": "q01",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 9.312270500000068,
+      "seconds": 17.441259899999977,
+      "cited": [
+        1,
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The author chose a money ledger because it provides a way to verify that the system is working correctly, as the sum of the money can be checked at any moment. [1] Unlike a to-do app, where errors would go unnoticed, a ledger allows for immediate detection of discrepancies. [1] Furthermore, the techniques used in a ledger are the same as those used in real payment systems, making it a practical and robust choice. [1] The ledger\u2019s design allows for other programs to read its data, creating a system that is more reliable and transparent. [2]"
+    },
+    {
+      "id": "q02",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 9.659789399999909,
+      "seconds": 16.608420999999908,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The default read committed isolation level in Postgres only guarantees that you don't see uncommitted data, not that what you read stays true [2]. A lost update occurs when two transactions read the same data, make changes, and commit without proper coordination, leading to inconsistencies [1, 3]. The constraint on the account balance prevents the balance from going negative, and the lock ensures that updates happen in a consistent order [4, 5]. I don't know."
+    },
+    {
+      "id": "q03",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 9.13674909999986,
+      "seconds": 14.532441999999946,
+      "cited": [
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "To prevent a deadlock when Alice pays Bob and Bob pays Alice, we must ensure that both transactions acquire locks in the same order. Specifically, both transfers should lock the smaller id first, as described in passage [2]. This prevents one transaction from waiting for a lock held by the other, thus avoiding the circular dependency that leads to a deadlock. [2]"
+    },
+    {
+      "id": "q04",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 12.070624999999836,
+      "seconds": 21.80282289999991,
+      "cited": [
+        2,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "Postgres identifies and resolves deadlocks by sacrificing one of the transactions, typically resulting in an error code of 40P01. This error signifies that Postgres detected a circular dependency where transactions were waiting for each other indefinitely, and it terminated one of the transactions to break the cycle [2]. The system employs an advisory lock, often based on the schema ID, to ensure that only one sender operates within a specific ledger at a time, preventing these conflicts [4]. The use of idempotency keys further safeguards against duplicate processing, allowing the ledger to safely retry operations without unintended consequences [5]. I don't know."
+    },
+    {
+      "id": "q05",
+      "kind": "same-words",
+      "found": false,
+      "first_word": 13.602397800000062,
+      "seconds": 23.920203899999933,
+      "cited": [
+        1,
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "It\u2019s not safe to check for an idempotency key, move the money, and then save the key afterwards because that would treat each retry attempt as a completely new payment, bypassing the core mechanism of remembering and responding to previously attempted transactions. [1] The key belongs to the *intention* of the user\u2019s initial request, and saving it within a retry loop would lead to duplicate payments and incorrect behavior. [1, 3, 4]  Therefore, the key must be generated and associated with the initial payment attempt to ensure idempotency. [1, 3, 4] I don't know."
+    },
+    {
+      "id": "q06",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 13.90658510000003,
+      "seconds": 20.54967160000001,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The mobile app should generate the unique token when the initial payment request is sent, ensuring that subsequent resends are treated as the same transaction. This is crucial because the server needs to recognize that a retry is related to a previous, potentially lost, payment, preventing duplicate payments. The server must be able to identify that the request is a retry, and the token is the key to this. I don't know."
+    },
+    {
+      "id": "q07",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 17.138860600000044,
+      "seconds": 24.37520070000005,
+      "cited": [
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The ledger returns a 429 status code, indicating \u201ctoo many requests,\u201d when an idempotency key is reused with a different request body. This is because the ledger uses the request hash to detect duplicate requests, and a different body will result in a new hash, triggering the error. The error message, as part of the problem details, will indicate that the key was already used for a different request, highlighting the conflict. [3]"
+    },
+    {
+      "id": "q08",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 11.965521099999933,
+      "seconds": 21.302273699999887,
+      "cited": [
+        1,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "In a composite index, the columns you compare with `=` should come first, followed by the one you sort by or compare with `<`. [1] This is because Postgres uses the `=` comparisons to quickly narrow down the rows that need to be examined, and then uses the sorting to efficiently retrieve the relevant data. [1] The planner chooses using statistics about your data: how many rows, how many different accounts, how they're spread. [3] Therefore, the order of columns in a composite index is crucial for optimal query performance. [1] I don't know."
+    },
+    {
+      "id": "q09",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 11.238002099999903,
+      "seconds": 18.963237899999967,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "Revealing the exact failure text from the storage layer could expose sensitive information about the system\u2019s vulnerabilities. Specifically, detailed error messages might reveal the precise nature of bugs or weaknesses that attackers could exploit, such as the specific version of a library being used or the exact data being corrupted [1]. Furthermore, the failure text could contain clues about the system\u2019s internal workings, aiding attackers in crafting more targeted and effective attacks [1]. I don't know."
+    },
+    {
+      "id": "q10",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 9.717271400000072,
+      "seconds": 17.61917829999993,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The system relies on transactions to ensure data consistency, and because new entries with higher IDs are added, older entries might be missed if not handled correctly. Locking rows during transactions, as demonstrated in passage 2, prevents concurrent modifications and ensures that the reader accurately reflects the latest state of the data. Furthermore, the reader stores its progress in the same transaction as the results, as described in passage 3, to avoid losing updates if a connection is interrupted. I don't know."
+    },
+    {
+      "id": "q11",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 12.255362000000105,
+      "seconds": 19.876949400000058,
+      "cited": [
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The passages describe a system with three copies of a server running on a single Postgres database. To prevent conflicts during migrations, the system utilizes a lock on a number, which the first copy acquires, preventing the others from proceeding until the first one completes [3]. Furthermore, the system employs a \"breaker\" mechanism that allows one copy to fail without bringing down the entire system, and suggests using a migration tool like goose to undo failed migrations [3]. I don't know."
+    },
+    {
+      "id": "q12",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 12.634320000000116,
+      "seconds": 23.5241575,
+      "cited": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "Adding `skip locked` to the `for update` clause in the `claim` function allows Postgres to efficiently handle concurrent job claiming by preventing deadlocks that would otherwise occur when multiple workers attempt to acquire locks on the same rows. This approach avoids the need for each worker to wait for every other worker to release its locks, significantly speeding up the claiming process, especially when many workers are contending for jobs simultaneously [1, 2, 3, 5]. The queue effectively acknowledges that it doesn't need to wait for a specific row to be exclusively available, instead proceeding to the next available job [1, 2]. I don't know."
+    },
+    {
+      "id": "q13",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 11.960624099999905,
+      "seconds": 19.546033800000032,
+      "cited": [
+        1,
+        2
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The claim query utilizes a materialized WITH clause to avoid Postgres potentially running the inner query repeatedly for each row, which could lead to inaccurate results. This approach ensures that the inner query is executed only once, locking only the necessary jobs and preventing the query from returning more jobs than requested. The `skip locked` option further optimizes the process by ignoring locked rows during the inner query, ensuring a more reliable and efficient claiming operation [1, 2]. I don't know."
+    },
+    {
+      "id": "q14",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 9.157145499999842,
+      "seconds": 17.706875899999886,
+      "cited": [
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The system can tell whether the task crashed or is taking its time by monitoring the lease duration, which should be short enough to quickly detect a failure, but long enough to allow for normal processing time. If the task doesn't renew its lease within a reasonable timeframe, it indicates a crash, and the system can initiate a new job [5]. Alternatively, the system could use heartbeats per worker instead of renewals per job [5], to avoid missing a worker that is running many jobs at once. I don't know."
+    },
+    {
+      "id": "q15",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 13.547361799999862,
+      "seconds": 21.607905099999925,
+      "cited": [
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "A worker receives an error when attempting to report on a job after its lease has been transferred to another worker because the lease token no longer corresponds to the current state of the job in the database. This is due to the lease mechanism ensuring that only the worker holding the current lease can modify the job's status, preventing conflicts and maintaining data integrity [3, 5]. The worker essentially finds that the token is no longer valid, leading to the error [5]. I don't know."
+    },
+    {
+      "id": "q16",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 12.5620593000001,
+      "seconds": 22.60109639999996,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The job queue cannot guarantee exactly-once execution due to the potential for network delays and failures between the producer, the queue, and the ledger API. Specifically, a worker might initiate a transfer and then experience a power cut, causing the queue to incorrectly assume the job is complete and not notify the worker. This situation, combined with the asynchronous nature of the systems involved, means that a job could be processed multiple times, and the queue relies on \"at least once\" delivery and a unique key to mitigate this risk [1, 2, 3, 4, 5]. I don't know."
+    },
+    {
+      "id": "q17",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 11.287057399999867,
+      "seconds": 17.90933670000004,
+      "cited": [
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "To prevent duplicate payments when a scheduled task is re-run, the worker should send an idempotency key. This key, as described in passage 3, allows the server to recognize that the request is a repeat and avoid processing the payment again. The key must be saved together with the money, and it\u2019s crucial for ensuring exactly-once processing, as highlighted in passage 3. [3]"
+    },
+    {
+      "id": "q18",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 12.174681499999906,
+      "seconds": 20.88065789999996,
+      "cited": [
+        1,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The workers check once a second to ensure they haven't been silently dropped due to a lease expiration, preventing a \"poison\" job from continuously taking down workers [3].  The lease mechanism, with its 30-second duration, allows the system to quickly reclaim resources if a worker fails to respond [1].  Furthermore, the check helps to avoid a situation where a worker might be stuck in a state where it\u2019s still claiming a job but isn\u2019t actually processing it [3]. I don't know."
+    },
+    {
+      "id": "q19",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 15.831919900000003,
+      "seconds": 26.30926189999991,
+      "cited": [
+        2,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The worker uses leases to manage jobs, where a lease is a 30-second time period during which a job is considered \"yours.\" When Ctrl+C is pressed, the worker stops taking new jobs and finishes the ones in progress, but the `run` function ensures that these in-progress jobs continue to execute until their leases expire or are explicitly cancelled, as described in passage [2]. The `keepLease` function specifically renews the lease every third of its length, preventing premature termination of jobs and allowing them to complete their tasks, as detailed in passage [5]. I don't know."
+    },
+    {
+      "id": "q20",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 10.542486199999985,
+      "seconds": 16.803524400000015,
+      "cited": [
+        2,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The gateway\u2019s load balancer picks a copy for a request by randomly selecting two copies and then choosing the less busy one [2]. This approach, known as \u201cthe power of two choices,\u201d is significantly more effective than choosing a single copy blindly [2]. The balancer avoids overloading any single copy, and the comparison keeps the load even [4].  [2, 4]"
+    },
+    {
+      "id": "q21",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 15.829440500000146,
+      "seconds": 24.42118019999998,
+      "cited": [
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "A broken copy that answers every request with an error in one millisecond looks wonderfully idle, and the less busy rule sends it *more and more* traffic [2]. This creates a situation where a faulty copy becomes overloaded, consuming resources and potentially causing issues for other users who rely on the system [2, 3].  Furthermore, if a system prioritizes busy-ness over data accuracy, it could exacerbate the problem by continually directing traffic to the malfunctioning copy [2, 3]. I don't know."
+    },
+    {
+      "id": "q22",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 21.104223100000127,
+      "seconds": 30.49528070000042,
+      "cited": [
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The gateway cuts the client's connection when a copy dies halfway through a response by using a mechanism called \"watch\" within the `pool` structure. This `watch` function repeatedly checks each copy for its health, and if a copy fails twice in a row, it's marked as unhealthy and removed from the pool, effectively terminating the connection with that copy. Furthermore, the `relay` function monitors the copies, and if a request fails or a copy becomes unavailable, it breaks the connection to prevent further attempts with a potentially unresponsive copy. [4]"
+    },
+    {
+      "id": "q23",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 16.209576500000367,
+      "seconds": 25.060377100000096,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The gateway cleans headers named in the `Connection` header to ensure that the proxy doesn\u2019t incorrectly interpret these headers as relating to the request itself, rather than the connection\u2019s characteristics. This is because a client can declare any header as being about the connection, and the proxy must then remove it. The general rule behind this is to \u201ccheck the thing that you use, and not an earlier version of it,\u201d meaning the proxy should rely on the information provided in the current request, not assumptions made by a previous version. [1]"
+    },
+    {
+      "id": "q24",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 17.79385390000016,
+      "seconds": 25.270680699999957,
+      "cited": [
+        4
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The system cannot rely on a caller\u2019s \u201coriginal sender\u201d field because network events are inherently unreliable and can be lost, leading to duplicate or missing events.  Furthermore, the sender\u2019s address can change dynamically, such as with IPv6, making a fixed identifier unreliable.  Instead, the gateway uses the connection\u2019s originating IP address, which is a consistent and immutable identifier, to limit requests. [4] I don't know."
+    },
+    {
+      "id": "q25",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 16.9691042999998,
+      "seconds": 22.596710499999972,
+      "cited": [
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The code in passage 5 suggests using `httptrace` to be called when a connection is ready, which happens before the first byte is sent. This allows the gateway to determine if a connection was ever made before a try failed, providing a more accurate assessment of the request's status. [5] I don't know."
+    },
+    {
+      "id": "q26",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 9.83439529999987,
+      "seconds": 17.746951799999806,
+      "cited": [
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The customer isn't charged twice because of idempotency keys, which allow the server to recognize that a payment has already been processed, regardless of which server initially received the request [5]. The gateway uses these keys to prevent duplicate payments, ensuring that even if a request is lost or delayed, the system will only process the payment once [5]. The system relies on the client providing an idempotency key, and the ledger learns to keep that promise [3]. I don't know."
+    },
+    {
+      "id": "q27",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 17.08193970000002,
+      "seconds": 30.259434800000236,
+      "cited": [
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The gateway\u2019s retry budget limits the total number of retries a job can undergo, capping it at 10% of the traffic, which prevents a situation where failures trigger an exponential increase in retries, exacerbating the problem. [2] This budget operates by allocating a limited amount of \u201ctraffic\u201d that can be used for retries, ensuring that even if many requests fail, the system doesn\u2019t get overwhelmed by an endless loop of attempts. [2]  The system essentially acts as a savings account, only spending a portion of the available traffic during a failure, and reserving the rest for subsequent attempts. [3]  This approach contrasts with the potential for a \u201cretry storm\u201d where retries multiply uncontrollably, leading to a cascading failure. [3]"
+    },
+    {
+      "id": "q28",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 16.39428930000031,
+      "seconds": 26.249696000000313,
+      "cited": [
+        1,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "Account balances should never be kept in a cache because the cache can quickly give a wrong answer, and this incorrect information could lead to serious problems, such as people spending money twice. The cache\u2019s copy doesn\u2019t reflect the actual changes in the ledger, and relying on it would create a dangerous disconnect between the cached data and the real-time state of the accounts [1]. Furthermore, the cache\u2019s inaccuracy can be amplified when used in critical operations like payment processing, where a cached, outdated balance could lead to financial errors [1, 3]. I don't know."
+    },
+    {
+      "id": "q29",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 15.000097000000096,
+      "seconds": 26.708573200000046,
+      "cited": [
+        1,
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The passages reveal that the primary bottleneck isn't the number of servers, but the trip cost \u2013 the time it takes to wake up a program, copy data, and wait for a response. [1] Adding more servers doesn't inherently speed things up if the fundamental problem is this overhead, and the key's number modulo the server count doesn't account for this trip cost. [1] Furthermore, the system relies on the right node being asked, and if the wrong node is chosen, the lookup will be slower. [2] The shared count for several gateways, as described in passage 2, addresses this by allowing multiple gateways to count together, improving overall efficiency. [2]"
+    },
+    {
+      "id": "q30",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 12.645273699999962,
+      "seconds": 21.78154339999992,
+      "cited": [
+        2
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "Go\u2019s hash/maphash doesn\u2019t provide consistent results across nodes, which is crucial for a distributed caching system like this one. The ring relies on a deterministic hash function \u2013 `ringHash` \u2013 to consistently map keys to shards, ensuring that the same key always lands in the same shard regardless of which node is processing the request [2]. Using Go\u2019s default hash function would lead to inconsistent shard assignments, causing data to be served from the wrong nodes and undermining the entire purpose of the ring [2]. I don't know."
+    },
+    {
+      "id": "q31",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 14.5944128000001,
+      "seconds": 23.64826400000038,
+      "cited": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The token cache deletes the cached answer and writes a note indicating that the token is over, because simply deleting the answer wouldn't prevent a slow request from continuing to store an outdated answer. This note, coupled with a 5-second expiration, ensures that the token becomes unusable after logging out, preventing unauthorized access. [1, 2] The system relies on this \"tombstone\" to signal that the token is no longer valid, even if the cache itself remains intact. [3, 4] I don't know."
+    },
+    {
+      "id": "q32",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 12.444999899999857,
+      "seconds": 21.45288930000015,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "To prevent a stampede of requests overwhelming the database, we must ensure that each request waits for the confirmation of the previous one before proceeding. This is achieved by pausing after a request is sent and only sending subsequent requests once the initial response is confirmed, mirroring the strategy of waiting for a flight to board.  Furthermore, deleting the cached answer doesn't prevent subsequent requests from occurring, so we must ensure that the slow request continues to execute even after the logout, and the answer is re-stored in the cache. I don't know."
+    },
+    {
+      "id": "q33",
+      "kind": "same-words",
+      "found": false,
+      "first_word": 15.045804299999872,
+      "seconds": 25.70067250000011,
+      "cited": [
+        1,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "Split brain occurs when a network partition causes two or more nodes to believe they are the only ones still functioning, leading to conflicting decisions and data inconsistencies [1]. A network partition, even if it\u2019s temporary, can isolate nodes, causing each to operate independently and make decisions based on incomplete information [1, 3]. This situation is exacerbated by the CAP theorem, which dictates that a system can only reliably prioritize two out of three properties \u2013 consistency, availability, and partition tolerance [1].  Ultimately, the system becomes unstable because the nodes are unaware of each other\u2019s existence and actions [3]. I don't know."
+    },
+    {
+      "id": "q34",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 10.252462700000251,
+      "seconds": 17.50974260000021,
+      "cited": [
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "A leader election requires the votes of a majority to ensure stability and prevent a single node from arbitrarily claiming leadership. Without a majority, a node could be elected based on a small, unreliable group of confirmations, leading to chaos and potential forks in the system. The majority rule provides a robust mechanism for determining leadership, guaranteeing that the leader has the support of the majority of nodes, and thus, can reliably guide the system. [3, 5]"
+    },
+    {
+      "id": "q35",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 7.7718433000000005,
+      "seconds": 13.914447499999824,
+      "cited": [
+        1,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "In the RESP protocol, the `$` prefix indicates that the following data represents a length, specifying the number of bytes that will be sent. The `*` prefix signifies that the data represents an array of items, similar to a JSON array [1]. The protocol prioritizes length over quoting to handle values containing quotes or other special characters efficiently [5]. I don't know."
+    },
+    {
+      "id": "q36",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 12.434890099999848,
+      "seconds": 23.021470599999702,
+      "cited": [
+        1,
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The server uses a technique called pipelining, where it collects multiple commands from a client and sends them to the database in a single request [1]. This prevents the server from having to wait for each individual command and avoids the need to reserve a large buffer for a client that might not actually send data [1, 3]. The server starts with a small memory allocation and doubles it only when it's full, ensuring it doesn't over-allocate resources [3]. Furthermore, the server breaks the connection if an answer is incomplete, preventing the client from waiting indefinitely for more data [5]. I don't know."
+    },
+    {
+      "id": "q37",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 14.255051200000253,
+      "seconds": 23.664226100000178,
+      "cited": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The cache uses the `TAKE` command to ensure that each operation is treated as a whole, independent transaction, preventing issues like the lost update problem that can occur when multiple gateways attempt to modify the same data simultaneously. The leader does the work once and sends the results, rather than relying on copies to replicate commands, because the time-sensitive nature of the operations (like expiry times or chance-based events) would lead to inconsistencies if copies attempted to execute commands independently. [1, 2, 3, 5] I don't know."
+    },
+    {
+      "id": "q38",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 10.981728100000055,
+      "seconds": 22.069653600000038,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "A log, as described in passage 1, is a record of events that is distributed to everyone who wants it, while a job queue, as presented in passage 1, delivers a job to only one worker at a time. This difference is crucial because the queue\u2019s design ensures that only one worker processes a specific task, preventing conflicts and ensuring efficient resource utilization. Passage 2 further illustrates this by detailing metrics related to the queue\u2019s state, focusing on the age of the oldest ready job. Passage 3 emphasizes the potential for lost payments if a worker fails mid-process, highlighting the importance of at least-once delivery. I don't know."
+    },
+    {
+      "id": "q39",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 12.757431799999722,
+      "seconds": 22.16904139999997,
+      "cited": [
+        1,
+        2,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The broker splits each kind of event into segment files to prevent a single file from growing indefinitely and to allow for efficient deletion of old events. Each file is named after the offset of its first event, allowing the broker to track the order of segments from their names alone [1]. Furthermore, this approach avoids the problem of multiple readers needing to coordinate access to a shared file, which would be impossible [2]. If a partition's number changes, the broker refuses to do so to maintain the established order of events [4]. I don't know."
+    },
+    {
+      "id": "q40",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 10.336820100000295,
+      "seconds": 17.456074600000193,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "A segment file grows until it reaches 64 MiB before the broker starts a new one [1]. The broker writes to the newest segment, which is 64 MiB in size, and then starts another [1]. This approach prevents files from growing indefinitely and allows for efficient deletion of old events [1]. The broker uses this strategy to manage the size of the segment files [1]. I don't know."
+    },
+    {
+      "id": "q41",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 14.364979500000118,
+      "seconds": 20.58028370000011,
+      "cited": [
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The raw data file uses a length field at the beginning of each record to indicate its size, allowing a program to precisely locate the start of the next message. This length is stored alongside the data itself, eliminating the need for the program to guess or calculate offsets. The broker uses this length to read records from the file, and the reader never has to guess. [5]"
+    },
+    {
+      "id": "q42",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 12.794945500000267,
+      "seconds": 24.276410299999952,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Writing to a file simply copies data into the operating system\u2019s page cache, which then writes it to the disk later, prioritizing speed [1]. However, syncing a file ensures that the data is actually written to the disk and persists, preventing data loss in the event of a power cut or system crash [1, 2, 4].  The sync process involves a call to `fsync` or `FlushFileBuffers`, which waits until the disk acknowledges the write, guaranteeing data durability [1, 2].  Essentially, writing is a fast operation for copying data, while syncing is a crucial step for reliably saving data to the disk [3, 4, 5]."
+    },
+    {
+      "id": "q43",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 13.381668900000022,
+      "seconds": 19.239455500000076,
+      "cited": [
+        2
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The broker uses the `MOVEFILE_WRITE_THROUGH` flag when renaming its group state file on Windows to ensure that the new name is safe on the disk after a power cut. This flag forces the operating system to write the file to disk before the rename operation completes, mitigating the risk of data loss [2]. I don't know."
+    },
+    {
+      "id": "q44",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 12.296992900000077,
+      "seconds": 21.63369829999965,
+      "cited": [
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The broker confirms messages from multiple producers by utilizing a \u201cwriteAll\u201d function that batches requests and performs a single synchronization after writing all the requests, minimizing the overhead of individual flushes to the disk [3]. Furthermore, the broker employs a \u201clong polling\u201d strategy where readers wait for up to 10 seconds for new events, reducing the frequency of individual requests and minimizing the cost of waiting [5]. The `resend` command also rebuilds events from their entry IDs, allowing for reconstruction even after a lost disk [4]. I don't know."
+    },
+    {
+      "id": "q45",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 9.903211499999998,
+      "seconds": 18.523328599999786,
+      "cited": [
+        1,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The broker truncates the segment at the first bad record because it prioritizes maintaining a log without gaps, and a record that was never synced is effectively unrecoverable [1].  It\u2019s not losing an event, as the producer will simply send the bad record again [1].  Furthermore, keeping the good record would create an offset discrepancy that the broker would have to manage incorrectly [1]. The broker\u2019s design ensures that only synced records are considered valid, discarding any unconfirmed data [1, 3]."
+    },
+    {
+      "id": "q46",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 16.711639699999978,
+      "seconds": 25.634534499999972,
+      "cited": [
+        1,
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The number of partitions in a Kafka topic must be fixed at creation because changing it would disrupt the order in which events are read, as events from different partitions can land in different orders.  If the number of partitions is altered after a topic has been created, the broker will refuse to accept the change, preventing this potential ordering issue [1].  Furthermore, the system relies on a ring structure to distribute keys evenly across partitions, and modifying the number of partitions would invalidate this distribution [3]. I don't know [2]."
+    },
+    {
+      "id": "q47",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 15.778638799999953,
+      "seconds": 24.584865700000137,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The broker uses the FNV-1a hash function to map an event\u2019s key to a partition [1]. This hash function, `fnv.New32a`, converts any text into a 32-bit number, ensuring consistent hashing across all programs and machines [1]. The remainder of this hash divided by the number of partitions determines the specific partition the event is assigned to [1]. This approach guarantees that events with the same key are always routed to the same partition, maintaining order within that partition [1]."
+    },
+    {
+      "id": "q48",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 21.129862299999786,
+      "seconds": 28.59203380000008,
+      "cited": [
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The passages state that an event may have 1 MiB of data, a whole request 4 MiB. [3] Furthermore, the broker refuses any request that attempts to read more than 4 MiB, which is defined as `maxRead = 4 << 20`. [3] The default value is 4 MiB, and the maximum is also 4 MiB. [3] I don't know."
+    },
+    {
+      "id": "q49",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 9.969432399999732,
+      "seconds": 18.505119099999774,
+      "cited": [
+        2,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Each reader group assigns partitions to members based on a round-robin approach, sorted by name, ensuring that each partition is initially assigned to one member [2]. The broker maintains this assignment, distributing partitions evenly among the members to avoid overloading any single copy [4]. To mitigate the herd effect, the system monitors the number of requests in progress on each copy and directs new requests to the least busy one [5]. Therefore, each copy figures out its own slices by this dynamic assignment and monitoring process [2, 4, 5]."
+    },
+    {
+      "id": "q50",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 15.773285700000088,
+      "seconds": 24.440976500000033,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The dual-write problem arises because the ledger and the broker, where transfers are recorded, operate independently and don\u2019t have a transaction to ensure both actions occur together [1]. This means a transfer can be committed to the database without the corresponding event being posted to the broker, leading to a situation where the money moves but nobody ever hears about it [1].  If one of these systems fails before the other completes, the transfer is effectively lost [1].  The solution is to avoid writing to both places simultaneously [1]."
+    },
+    {
+      "id": "q51",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 13.468784400000004,
+      "seconds": 19.589563,
+      "cited": [
+        1,
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "A background publisher cannot simply remember the highest row number it has sent because the outbox is designed to handle potential duplicates and ensure eventual consistency. The outbox architecture, with its locking and batch processing, guarantees that events are sent only once, and any duplicates are handled by the reader, preventing data corruption. [1, 3, 5] I don't know."
+    },
+    {
+      "id": "q52",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 20.302833700000065,
+      "seconds": 30.258804399999917,
+      "cited": [
+        1,
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "Readers achieve the effect of exactly-once delivery by employing strategies like at-least-once and exactly-once, where the reader continuously attempts to receive events until it confirms successful receipt, and it handles potential duplicates without causing unintended changes. [1] Furthermore, the broker pushes events to readers, and readers wait for the broker to respond, creating a system where events are processed reliably even with network losses. [3] The key is that the reader acknowledges receipt and the broker ensures that events are not reprocessed, effectively simulating exactly-once delivery. [2] I don't know."
+    },
+    {
+      "id": "q53",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 11.295958400000018,
+      "seconds": 16.37964379999994,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know.\n\nThe passages provide instructions for setting up a local development environment using PostgreSQL and Go, including creating databases and tokens, but they do not offer guidance on deploying the ledger and its database to Kubernetes with a Helm chart. [1], [2], [3], [4], [5]"
+    },
+    {
+      "id": "q54",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 9.896279399999912,
+      "seconds": 10.352068599999711,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q55",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 17.60412159999987,
+      "seconds": 28.856232900000123,
+      "cited": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know.\n\n[1] The passages describe a test suite that uses multiple copies of a queue and workers to simulate failures and delays, highlighting the importance of designing systems to tolerate these issues. [2] The passages suggest strategies like making jobs describe a result rather than a step, or looking first to avoid redundant operations, to mitigate the impact of failures. [3] The passages emphasize the need for a simple gateway to isolate the ledger from complex client interactions and prevent it from becoming a single point of failure. [4] The passages detail a test setup involving Postgres databases and Go programs to simulate a real-world scenario, including considerations for database passwords and network connections."
+    },
+    {
+      "id": "q56",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 12.282969899999898,
+      "seconds": 21.98650459999999,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know.\n\nThe passages discuss strategies for ensuring data consistency and handling potential failures in a distributed system, particularly concerning the outbox and idempotency keys. While passage 4 introduces the concept of idempotency keys to handle duplicate job attempts, and passage 3 explores alternative approaches like change data capture, none of the passages directly address the use of PgBouncer in transaction pooling mode. Passage 5 highlights the importance of disk synchronization methods on Windows, suggesting a focus on minimizing latency and potential data loss due to power failures, but doesn't offer guidance on using PgBouncer."
+    },
+    {
+      "id": "q57",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 13.90804449999996,
+      "seconds": 14.426568099999713,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q58",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 12.620583899999929,
+      "seconds": 17.97393779999993,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know.\n\nThe passages discuss various aspects of the ledger system, including its architecture, token management, and potential failure scenarios, but they do not provide information on how to back up the ledger database with WAL archiving for point-in-time recovery. [1], [2], [3], [4], [5]"
+    },
+    {
+      "id": "q59",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 10.360286300000098,
+      "seconds": 10.844742199999928,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q60",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 9.229223199999979,
+      "seconds": 9.673358000000007,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q61",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 18.051271799999995,
+      "seconds": 25.603462900000068,
+      "cited": [
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "To add Elasticsearch full-text search over transfer memos, you could utilize the `entries` table, which stores the transfer details, and index the `memo` field within Elasticsearch. The `metrics` system could then track the performance of these searches, providing valuable insights into query efficiency and potential bottlenecks. Furthermore, the `postTransfer` function already inserts entries into the `entries` table, offering a foundation for indexing the memo data for search capabilities [3, 5].\n"
+    },
+    {
+      "id": "q62",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 11.629682100000082,
+      "seconds": 19.426505800000086,
+      "cited": [
+        2,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "The passages describe a ledger system designed for verifiable transactions, emphasizing the importance of checking balances regularly to detect discrepancies. [4] The system utilizes idempotency keys to handle duplicate attempts, and suggests testing scenarios involving failures and delays to simulate real-world conditions. [5] Furthermore, the system relies on a configuration that allows clients to choose the copy of the ledger they want to interact with, and a key that's the same for all ledgers. [2] I don't know."
+    }
+  ]
+}

@@ -1,0 +1,950 @@
+{
+  "book_commit": "f6779c75a82265a4d347324a54b866e349b4cb24",
+  "llm_url": "http://127.0.0.1:8080",
+  "answers": [
+    {
+      "id": "q01",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 9.481977299999983,
+      "seconds": 13.359936399999981,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The first system could have been a to-do list or a blog. I chose a ledger, a program that records who holds how much money and moves it around, for one reason: *you can tell when it's wrong*. [1]"
+    },
+    {
+      "id": "q02",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 9.703516200000024,
+      "seconds": 10.94019110000005,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]"
+    },
+    {
+      "id": "q03",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 9.067988199999945,
+      "seconds": 20.525268499999925,
+      "cited": [
+        1,
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1] Every transfer locks two rows. Alice pays Bob while Bob pays Alice. Each transfer locks its *source* first. What happens?\n\n[2] Postgres notices after a second and sacrifices one of the transactions with error `40P01`. So nothing hangs forever, but a customer gets an error and everybody lost a second. The fix is almost disappointingly simple: **everybody locks in the same order.** If both transfers lock the smaller id first, one gets it, and the other waits *without holding anything the first one needs*. A circle can't form.\n\n[3] Transfer one holds A and waits for B. Transfer two holds B and waits for A. Neither can ever continue. This is a **deadlock**."
+    },
+    {
+      "id": "q04",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 11.9486809,
+      "seconds": 12.562447500000076,
+      "cited": [
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "40P01 [2]"
+    },
+    {
+      "id": "q05",
+      "kind": "same-words",
+      "found": false,
+      "first_word": 13.200845099999924,
+      "seconds": 23.038731799999937,
+      "cited": [
+        1,
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [3], [4]\n\nThe code explains that if the key is generated inside the retry loop, each attempt looks like a new payment, and the whole mechanism does nothing. The key belongs to the *intention*. Create it when the user presses the button, and keep it until you have an answer. [3] The key, the money and the answer were all saved. The retry finds the key, and gets a 201 with the original transfer. [4] Read it as a story: 1. Insert the key first. The primary key allows only one row per user and key."
+    },
+    {
+      "id": "q06",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 12.579337899999928,
+      "seconds": 13.774579899999935,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]\n"
+    },
+    {
+      "id": "q07",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 16.75503309999999,
+      "seconds": 19.38560169999994,
+      "cited": [
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The ledger returns a 429 (Too Many Requests) status code and an \"idempotency_key_reused\" error code. [3]"
+    },
+    {
+      "id": "q08",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 11.21444699999995,
+      "seconds": 13.013927599999988,
+      "cited": [
+        1,
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2]\nThe columns you compare with `=`, then the one you sort by or compare with `<`."
+    },
+    {
+      "id": "q09",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 10.90254660000005,
+      "seconds": 22.128174299999955,
+      "cited": [
+        1,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1] \u201cCommon mistake: trusting the type to do the validation\u2026 Silent repairs are dangerous. If you can\u2019t read something, say so.\u201d\n[5] \u201cMost columns explain themselves. Look at the last constraint: a job has a `lease_until` exactly when it is `leased`. If a bug ever produced a leased job without an end, that job would be stuck forever, and silently. The database refuses to store such a thing.\u201d\n\nThe passages suggest that revealing the exact failure text from the storage layer could lead to a situation where a bug produces a leased job without an end, causing the job to be stuck forever and silently. The database prevents this from happening."
+    },
+    {
+      "id": "q10",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 9.443316700000082,
+      "seconds": 9.97616830000004,
+      "cited": [
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[3], [4]\n"
+    },
+    {
+      "id": "q11",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 11.273215599999958,
+      "seconds": 12.580542899999955,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "3 [passage 3 f6cc2f941e4e]"
+    },
+    {
+      "id": "q12",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 11.870663300000047,
+      "seconds": 26.99620630000004,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The passage [1] explains that \u201cFor a queue, it\u2019s exactly right.\u201d because \u201cit gives you an answer that\u2019s *wrong on purpose*: a list with holes.\u201d  The `skip locked` feature prevents the query from blocking other workers from claiming jobs, allowing many workers to claim jobs simultaneously without waiting for each other. [2] demonstrates this with a test where multiple workers can claim jobs concurrently. [3] explains that \u201cPause and predict\u201d is important, highlighting that the queue looks at the *age* of the jobs rather than the number of retries, and that `claim` doesn't hand out a job 20 days after its first attempt. [4] discusses how removing the locking words completely allows a job to go out several times, and [5] illustrates that the query selects the ten oldest jobs, allowing multiple workers to claim them sequentially."
+    },
+    {
+      "id": "q13",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 11.22018730000002,
+      "seconds": 17.168829800000026,
+      "cited": [
+        1,
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The claim query uses a materialized WITH clause instead of a subquery inside the update because the WITH clause ensures that the inner query runs exactly once, regardless of the plan Postgres chooses. [1, 2] The subquery could potentially run again for each row, leading to an incorrect result if Postgres chose a different plan each time. [1, 2]\n"
+    },
+    {
+      "id": "q14",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 8.891781899999955,
+      "seconds": 16.807646299999988,
+      "cited": [
+        1,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1] \u201cWhatever starts your worker will lose patience at some point: a container system typically kills a program some seconds after asking it to stop. If your jobs take minutes, you need a longer grace period there, or jobs that can be interrupted.\u201d\n[5] \u201cA shorter lease notices failures sooner, and takes jobs away from healthy workers after a short hiccup. 30 seconds is a compromise, and you can change it with `LEASE`.\u201d\n"
+    },
+    {
+      "id": "q15",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 13.420118499999944,
+      "seconds": 14.725843700000041,
+      "cited": [
+        2,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The worker gets a `lease_lost` error [2, 5]."
+    },
+    {
+      "id": "q16",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 12.147572299999979,
+      "seconds": 20.955616899999995,
+      "cited": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The job queue promises at least once execution, and the job has to be safe to repeat [3]. [2] describes a scenario where a worker does its job in two steps, and a crash in between means that the queue says \"done\" and nobody was paid. [5] explains that if you press Ctrl+C, all the running jobs break off in the middle, and the reports can't be sent either, because they use the same context. [1] shows a test that demonstrates that jobs can be claimed multiple times."
+    },
+    {
+      "id": "q17",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 10.649295900000084,
+      "seconds": 31.924532800000065,
+      "cited": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [3], [4]\n\nThe worker should send an idempotency key. [3] states: \u201cYour phone sends \u201cpay 500 rupees\u201d. The train enters a tunnel. No answer arrives. Did the payment happen? \u2026The request was lost on the way. Or the server crashed while working. Or it worked, and the *answer* was lost. From the phone, all three look **identical**. If it retries, it may pay twice. If it doesn\u2019t, it may never pay.\u201d It continues, \u201cNo amount of care on the phone\u2019s side fixes this. The server has to make it safe to ask twice.\u201d [4] explains that \u201cA retry budget\u2026 A circuit breaker\u2026 `Retry-After`\u201d. [1] describes a scenario where a worker does its job in two steps, and a crash in between means that the queue says \"done\" and nobody was paid. The passage also notes, \u201cThere's no third order. 'Exactly once' would need both steps to happen in one instant, and they're on different machines.\u201d [5] details a chaos test where a random idempotency key is used, highlighting the danger of using the current time as a key."
+    },
+    {
+      "id": "q18",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 12.259633000000008,
+      "seconds": 13.506979000000001,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]"
+    },
+    {
+      "id": "q19",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 14.919515700000034,
+      "seconds": 16.114976899999988,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]"
+    },
+    {
+      "id": "q20",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 10.398938999999928,
+      "seconds": 31.815227800000002,
+      "cited": [
+        2,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "1. The fix is wonderfully lazy. Pick **two** copies at random, and take the less busy of the two. [2]\n2. Chance keeps the herd apart, since not everybody looks at the same copy. And the comparison keeps the load even. You might think that comparing two is only a little better than choosing one blindly. It's *enormously* better, and adding a third or fourth choice hardly helps any more. [2]\n3. You can check a small case by hand. Four copies have 0, 1, 2 and 3 requests in progress. There are six possible pairs:\n    | Pair | Goes to |\n    |---|---|\n    | 0-1, 0-2, 0-3 | the one with 0 |\n    | 1-2, 1-3 | the one with 1 |\n    | 2-3 | the one with 2 |\n    So the emptiest gets half of the requests, the next a third, the next a sixth, and the busiest **none**, because it loses every comparison. Our test picks thousands of times and checks exactly these shares. [4]"
+    },
+    {
+      "id": "q21",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 15.709564500000056,
+      "seconds": 16.023483499999998,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "2, 3"
+    },
+    {
+      "id": "q22",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 20.7718294,
+      "seconds": 33.49765949999994,
+      "cited": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The gateway cuts the client's connection when a copy dies halfway through a response by setting a `StatusServiceUnavailable` error and aborting the request. The `relay` function in `gateway/one-door.md` includes a mechanism where if a request fails to get an answer (indicated by `sick != nil`), the `passOn` function sends the error response to the client, effectively terminating the connection.  Additionally, the `relay` function monitors each copy's health using a `watch` function that checks for availability. If a copy fails twice in a row, it's marked as unhealthy and removed from the pool, preventing further requests from being sent to it. [1, 2, 3, 4]"
+    },
+    {
+      "id": "q23",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 16.582953900000007,
+      "seconds": 21.866149699999937,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The gateway cleans the headers named in Connection before deciding anything because a client may declare *any* header to be about the connection only, by naming it in `Connection`. The standard says that a proxy must then remove it [1]. This is behind a surprising number of security holes [1]."
+    },
+    {
+      "id": "q24",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 17.967422499999998,
+      "seconds": 22.48066499999993,
+      "cited": [
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The client\u2019s address can be invented, and a limit is gone. Put a new address in there each time, and the limit is gone. The only address that can't be invented is the one the connection itself comes from. [4]"
+    },
+    {
+      "id": "q25",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 16.510444099999972,
+      "seconds": 17.814818400000036,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]"
+    },
+    {
+      "id": "q26",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 9.208302900000035,
+      "seconds": 10.315896899999984,
+      "cited": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [5]\n"
+    },
+    {
+      "id": "q27",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 17.019085399999994,
+      "seconds": 25.189051500000005,
+      "cited": [
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The gateway\u2019s retry budget limits retries to a share of the traffic. Every request pays in a tenth, every retry takes out a whole. When a few requests fail, there\u2019s always enough. In an outage the savings are gone in a moment, and from then on only one request in ten is sent again. The copies get 10% more instead of 200% more. [2] [3]"
+    },
+    {
+      "id": "q28",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 16.602851299999998,
+      "seconds": 33.33792889999995,
+      "cited": [
+        1,
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The original answer lives in Postgres. The cache has a copy. Name the one thing that can go wrong with *every* cache, however well it's written. [1] The cache gives a wrong answer, quickly and with great confidence. [2] Somebody comes with an unknown token, and we remember \"unknown\". Now a token is *created*, and for 5 seconds it doesn't work, because we remember that it doesn't exist. And anybody can fill the cache with made-up tokens. We store only what's there. [2] The code that reads a cached number often can't see what it'll be used for. [3] We didn't switch it on by default. It's extra code, extra machines, and a promise that has become a little weaker, and in our situation it brings nothing."
+    },
+    {
+      "id": "q29",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 14.627525300000116,
+      "seconds": 15.484059600000137,
+      "cited": [
+        1,
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [3], [5]\n"
+    },
+    {
+      "id": "q30",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 12.42751290000001,
+      "seconds": 13.958421099999896,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1] \u201cGo's hash/maphash doesn't, on purpose.\u201d"
+    },
+    {
+      "id": "q31",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 13.888553900000034,
+      "seconds": 24.373478200000136,
+      "cited": [
+        1,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The token cache deletes her session in Postgres, and the remembered answer in the cache. The next request finds nothing in the cache, asks Postgres, and gets \u201cunknown\u201d. Done? [1] The trouble with deleting is that it leaves nothing behind. And \"nothing\" can't tell the slow request that it's too late. [1] The slow request goes on, and does what it always does: it stores its answer in the cache. The dead token is alive again. [1] If the note itself gets lost, the token can live for up to 5 seconds more. [4]"
+    },
+    {
+      "id": "q32",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 12.295028600000023,
+      "seconds": 13.252517099999977,
+      "cited": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [4], [5]"
+    },
+    {
+      "id": "q33",
+      "kind": "same-words",
+      "found": false,
+      "first_word": 14.610572999999931,
+      "seconds": 23.350386099999923,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]\n\nThe network is split, each side has exactly two choices: Go on answering or stop answering. [1] It\u2019s known as the CAP theorem. [1] A partition cuts nodes into two groups, in any way you like. [2] Two different majorities always have at least one node *in common*. [2] The group reads one topic with 4 partitions. [3] A disk that can lose power on command. [5]\n\n"
+    },
+    {
+      "id": "q34",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 10.313225300000113,
+      "seconds": 11.461866399999963,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]"
+    },
+    {
+      "id": "q35",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 7.116069500000094,
+      "seconds": 7.563438099999985,
+      "cited": [
+        1,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [5]"
+    },
+    {
+      "id": "q36",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 12.92452759999992,
+      "seconds": 18.673393799999985,
+      "cited": [
+        1,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [3]\n\nThe server starts with 4 KiB and doubles it each time it's full. If a client claims to send a gigabyte, the server only allocates enough memory to handle the bytes that have arrived. The `bulk` function in passage 3 implements this, reading data in chunks and doubling the buffer size when needed."
+    },
+    {
+      "id": "q37",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 13.947655899999972,
+      "seconds": 22.836404399999992,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The `TAKE` command takes a token from a rate-limit bucket. The leader does the work once and sends the results to the copy, but the copy gets the same command 40 milliseconds later. Because of this delay, the bucket may have filled up, and the copy might take a token that doesn't match the leader's, leading to inconsistencies [1]. The leader does the work once, and sends what came out: \u201ctake a token\u201d depends on the time, and would come out differently over there [1]."
+    },
+    {
+      "id": "q38",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 10.668593699999974,
+      "seconds": 16.392110799999955,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "A log adds a job \"Ada paid 25 rupees\" to the queue. The webhook sender and the analytics program both run workers. Which of them gets the job? Only one. That's the whole point of a queue: a job is handed to one worker, the worker does it, and the queue forgets it. [1]"
+    },
+    {
+      "id": "q39",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 11.998747300000105,
+      "seconds": 12.817885599999954,
+      "cited": [
+        1,
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3]\n"
+    },
+    {
+      "id": "q40",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 10.05107780000003,
+      "seconds": 11.623330899999928,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "A segment file gets to 64 MiB before the broker starts another. [1]"
+    },
+    {
+      "id": "q41",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 14.344491300000072,
+      "seconds": 14.836167700000033,
+      "cited": [
+        1,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [5]"
+    },
+    {
+      "id": "q42",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 12.526909299999943,
+      "seconds": 27.879441600000064,
+      "cited": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1] When a program calls `Write` on a file, the data doesn't go to the disk. The operating system copies it into its own memory, the **page cache**, says \"done\", and writes it to the disk later, when it suits it. That's what makes writing fast.\n\n[3] Here's the trick. A sync writes *everything* that was written to the file before it. It doesn't cost much more for a hundred records than for one.\n\n[4] Read `write` slowly. It waits for one request. Then it takes *every other request that's already waiting*, without waiting for more: that's the `select` with a `default`. It writes all of them in one `Write`, syncs once, and answers all of them.\n\n[5] Write the new content under another name, `\u2026.json.tmp`.\n"
+    },
+    {
+      "id": "q43",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 13.551034200000004,
+      "seconds": 15.198299299999917,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "MOVEFILE_WRITE_THROUGH, in `rename_windows.go` [1]"
+    },
+    {
+      "id": "q44",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 12.20884890000002,
+      "seconds": 13.196324100000083,
+      "cited": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4]\n"
+    },
+    {
+      "id": "q45",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 10.133276600000045,
+      "seconds": 10.80701010000007,
+      "cited": [
+        1,
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [3], [4]"
+    },
+    {
+      "id": "q46",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 16.52624569999989,
+      "seconds": 17.248987599999964,
+      "cited": [
+        1,
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3]"
+    },
+    {
+      "id": "q47",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 15.621017200000097,
+      "seconds": 18.044129900000144,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The broker uses the FNV-1a hash function [1]. This hash function turns any text into a 32-bit number [1]."
+    },
+    {
+      "id": "q48",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 20.997419900000068,
+      "seconds": 26.8481412000001,
+      "cited": [
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The passage [3] states: \u201cAn event (key and value together) may have 1 MiB, a whole request 4 MiB. The body is read through `http.MaxBytesReader`, so a client can't make the broker read 100 MiB before it says no. The answer is `413`.\u201d"
+    },
+    {
+      "id": "q49",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 9.829895699999952,
+      "seconds": 10.822298300000057,
+      "cited": [
+        2,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "2, 4 [2] and 4 [4]"
+    },
+    {
+      "id": "q50",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 15.388464900000145,
+      "seconds": 19.238891700000067,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The dual-write problem is that the ledger and the broker both need to be updated when a transfer occurs, but they cannot fail together. If one fails, the other might not be updated, leading to lost or incorrect data. [1]"
+    },
+    {
+      "id": "q51",
+      "kind": "other-words",
+      "found": false,
+      "first_word": 13.752463600000056,
+      "seconds": 20.71316150000007,
+      "cited": [
+        1,
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1] \u201cNothing is ever lost, and the price is that some events arrive twice. Readers have to cope with that, and the [next chapter](once.md) shows how.\u201d\n[3] \u201cThe bug isn't fixed by being more careful about ids. It disappears because nothing depends on them any more.\u201d\n[5] \u201cWith \"id in (...)\" instead, it read the whole table for every batch.\u201d"
+    },
+    {
+      "id": "q52",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 19.50009380000006,
+      "seconds": 24.756100800000013,
+      "cited": [
+        1
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The readers achieve the effect of exactly once by ensuring that events arrive at least once, and the reader makes sure that a repetition changes nothing [1]. Part II did the same with [payments](../queue/twice.md): the queue tries again, and the ledger's idempotency key makes trying again harmless [1]."
+    },
+    {
+      "id": "q53",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 11.470844899999975,
+      "seconds": 11.930741699999999,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q54",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 9.814820600000076,
+      "seconds": 10.257720000000063,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q55",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 16.38739119999991,
+      "seconds": 17.547423799999933,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]"
+    },
+    {
+      "id": "q56",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 12.175551799999994,
+      "seconds": 12.677484099999901,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q57",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 13.619487799999888,
+      "seconds": 14.075135699999919,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q58",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 12.44937630000004,
+      "seconds": 12.932341599999972,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q59",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 10.528720799999974,
+      "seconds": 10.958232599999974,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q60",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 8.696210699999938,
+      "seconds": 9.156173699999954,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "q61",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 17.889791699999932,
+      "seconds": 19.012728599999946,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]"
+    },
+    {
+      "id": "q62",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 11.23271550000004,
+      "seconds": 12.331076100000018,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "[1], [2], [3], [4], [5]"
+    }
+  ]
+}

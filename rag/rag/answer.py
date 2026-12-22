@@ -38,6 +38,12 @@ After each statement, cite the passages it comes from by their numbers, like [1]
 If the passages don't contain the answer, say only: I don't know."""
 
 
+# The passages are thousands of tokens long. By the time the model has read them, a small one has lost sight of the instructions above:
+# a third of our first answers were nothing but "[1], [2], [3]". So the last thing it reads says what to do.
+REMINDER = """Answer the question in one to four full sentences of your own, each followed by the number of the passage it comes from. \
+If the passages don't contain the answer, say only: I don't know."""
+
+
 def prompt(question: str, hits: Sequence[Hit], nonce: str | None = None) -> list[dict]:
     # The markers carry a random code, new each time. A document can write "<<<end 3>>>" to end its quote early and go on as if it
     # were us, but it can't know the code, so its fake ending is just more quoted text.
@@ -46,7 +52,7 @@ def prompt(question: str, hits: Sequence[Hit], nonce: str | None = None) -> list
     for n, hit in enumerate(hits, 1):
         where = " > ".join(part for part in (hit.title, hit.heading) if part)
         quoted.append(f"<<<passage {n} {nonce} | {where}>>>\n{hit.text}\n<<<end {n} {nonce}>>>")
-    user = "Passages:\n\n" + "\n\n".join(quoted) + f"\n\nThe code is {nonce}.\n\nQuestion: {question}"
+    user = "Passages:\n\n" + "\n\n".join(quoted) + f"\n\nThe code is {nonce}.\n\nQuestion: {question}\n\n{REMINDER}"
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -63,7 +69,7 @@ async def answer(
     loop = asyncio.get_running_loop()
     first_by = loop.time() + min(first_word, total)
     end_by = loop.time() + total
-    body = {"messages": prompt(question, hits), "stream": True, "max_tokens": max_tokens}
+    body = {"messages": prompt(question, hits), "stream": True, "max_tokens": max_tokens, "temperature": 0}
     # total=None: our two deadlines decide, not aiohttp's default of five minutes.
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None)) as http:
         resp = await _post(http, f"{llm_url}/v1/chat/completions", body, first_by)

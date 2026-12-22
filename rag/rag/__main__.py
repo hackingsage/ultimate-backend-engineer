@@ -149,7 +149,9 @@ def eval_answers(cfg: Config, args: list[str]) -> None:
 
     from rag import evals
 
-    questions_path = R / "evals" / "questions.json"
+    # "eval answers practice" is for trying out prompts. The test set is asked once, when the prompt is chosen.
+    name = "practice" if args == ["practice"] else "questions"
+    questions_path = R / "evals" / f"{name}.json"
     questions = json.loads(questions_path.read_text(encoding="utf-8"))
     documents = book_at(questions["book_commit"], R.parent)
     model = embedder(cfg)
@@ -165,8 +167,8 @@ def eval_answers(cfg: Config, args: list[str]) -> None:
         try:
             await db.migrate(pool)
             await evals.read_in(pool, model, documents)
-            results = await evals.measure_answers(pool, model, questions, cfg.llm_url, progress=R / "evals" / "answers-progress.jsonl")
-            evals.write(results, R / "evals" / "answers.json")
+            results = await evals.measure_answers(pool, model, questions, cfg.llm_url, progress=R / "evals" / f"answers-{name}-progress.jsonl")
+            evals.write(results, R / "evals" / f"answers-{name}.json")
             print(evals.answer_table(results))
         finally:
             await pool.close()

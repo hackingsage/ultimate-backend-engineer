@@ -128,8 +128,22 @@ async def run(
 
 # ANCHOR: answers
 def refuses(text: str) -> bool:
-    """Did the model say that the passages don't contain the answer?"""
-    return "don't know" in text.lower().replace("\u2019", "'") or "do not know" in text.lower()
+    """Did the model say that the passages don't contain the answer? Only at the start: small models like to answer and then add it."""
+    return plain(text).startswith(("i don't know", "i do not know"))
+
+
+def takes_back(text: str) -> bool:
+    """An answer, and "I don't know" after it: the reader can't tell which to believe."""
+    return "i don't know" in plain(text) and not refuses(text)
+
+
+def plain(text: str) -> str:
+    return text.strip().replace("\u2019", "'").lower()
+
+
+def says_something(text: str) -> bool:
+    """False for an answer that is only citations. All of those can be valid, and the reader still learns nothing."""
+    return re.search(r"[^\W\d_]", re.sub(r"\[[^\]]*\]|\b(and|passages?)\b", "", text)) is not None
 
 
 async def measure_answers(
@@ -189,6 +203,8 @@ def answer_table(results: dict) -> str:
         f"answers: {len(done)} of {len(rows)} without an error",
         f"first word: median {firsts[len(firsts) // 2]:.1f} s, from {firsts[0]:.1f} to {firsts[-1]:.1f} s" if firsts else "first word: none",
         f"whole answer: median {totals[len(totals) // 2]:.1f} s, from {totals[0]:.1f} to {totals[-1]:.1f} s" if totals else "",
+        f"nothing but citations: {share(done, lambda r: not says_something(r['answer']))}",
+        f"answered, and then added I don't know: {share(done, lambda r: takes_back(r['answer']))}",
         f"citations outside the passages given: {share(done, lambda r: r['wrong_citations'])}",
         f"unanswerable, said I don't know: {share(unanswerable, lambda r: r['refused'])}",
         f"answerable, right passage among the five, said I don't know: {share([r for r in answerable if r['found']], lambda r: r['refused'])}",
