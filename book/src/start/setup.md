@@ -8,6 +8,7 @@ Let's get everything running *before* we explain any of it.
 |---|---|---|
 | Go | 1.27 or newer | the first five systems |
 | PostgreSQL | 18 or newer | the database; our ids use a function that is new in 18 |
+| Python | 3.13 or newer | the RAG platform, from Part VI on |
 | Git | any | to get the code, and to undo your experiments |
 
 On Windows, this installs PostgreSQL. It asks you to choose a password for its administrator, `postgres`. Keep the
