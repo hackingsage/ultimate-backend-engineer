@@ -16,7 +16,7 @@ import unittest
 from aiohttp import web
 
 from tests import test_chaos
-from tests.test_chaos import ChaosTest, free_port
+from tests.test_chaos import free_port
 
 ROUNDS = 3
 
@@ -25,10 +25,12 @@ def setUpModule():
     test_chaos.setUpModule()
 
 
-class Bench(ChaosTest):
+class Bench(test_chaos.ChaosTest):
     test_everything_at_once = None
 
     async def asyncSetUp(self):
+        # unittest runs asyncio in its debug mode. The receivers live in this process, and would be what we measure.
+        asyncio.get_running_loop().set_debug(False)
         await super().asyncSetUp()
         self.came: dict[str, asyncio.Future] = {}  # transfer: when its news reached the quick receiver
         self.count = 0
@@ -78,9 +80,9 @@ class Bench(ChaosTest):
         return out
 
     async def test_bench(self):
-        token, (a, b, c, d) = await self.customer("alice@example.com", 4)
+        token, (a, b, *others) = await self.customer("alice@example.com", 8)
         admin, _ = await self.customer("admin@example.com", 0)
-        for account in (a, b, c, d):
+        for account in (a, b, *others):
             await self.ask("POST", self.at + "/v1/deposits", admin, secrets.token_hex(8), to_account=account, amount=1_000_000, currency="INR")
         await self.register(token, "quick", [a, b])
 
@@ -93,9 +95,9 @@ class Bench(ChaosTest):
 
         # Thirty addresses that answer after 14 seconds, each with a queue of its own.
         for n in range(30):
-            await self.register(token, f"hanging/{n}", [[c, d][n % 2]] if n >= 18 else [c, d][n % 2 : n % 2 + 1])
-        for _ in range(50):
-            await self.pay(token, c, d)
+            await self.register(token, f"hanging/{n}", [others[n % len(others)]])  # five for each: an account may have ten
+        for n in range(100):
+            await self.pay(token, others[n % len(others)], others[(n + 1) % len(others)])
         await asyncio.sleep(3)
         for r in range(ROUNDS):
             show(f"latency beside 30 addresses that hang for {self.hangs:g} s, round {r + 1}", await self.latency(token, a, b))

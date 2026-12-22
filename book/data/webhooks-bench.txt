@@ -1,0 +1,17 @@
+# 2026-12-22, Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, Python 3.13.1, PostgreSQL 18.7, Go 1.27.4; ledger, broker, webhooks and receivers on one laptop,
+# nothing else running. Command, from webhooks/: python -m bench.bench. Two readers, two deliverers. Three rounds each, in the order they ran
+
+# from the ledger's answer to a transfer until the receiver has the news, one transfer after the other, 40 per round
+round 1: median 157 ms, p95 235, max 440
+round 2: median 143 ms, p95 235, max 244
+round 3: median 144 ms, p95 402, max 429
+# an earlier run: medians 168, 165, 153; p95 216, 225, 203; max 219, 358, 395
+# the same, beside 30 addresses that answer only after 14 seconds, with events waiting
+round 1: median 163 ms, p95 403, max 637
+round 2: median 158 ms, p95 396, max 417
+round 3: median 162 ms, p95 407, max 408
+
+# calls per second when thousands of events wait: 4000 or 5000 events, 100 accounts at each address
+1 address:    92, 91, 87
+10 addresses: 93, 96, 93
+50 addresses: 90, 96, 97
