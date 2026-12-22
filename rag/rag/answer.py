@@ -38,10 +38,12 @@ After each statement, cite the passages it comes from by their numbers, like [1]
 If the passages don't contain the answer, say only: I don't know."""
 
 
-# The passages are thousands of tokens long. By the time the model has read them, a small one has lost sight of the instructions above:
-# a third of our first answers were nothing but "[1], [2], [3]". So the last thing it reads says what to do.
-REMINDER = """Answer the question in one to four full sentences of your own, each followed by the number of the passage it comes from. \
-If the passages don't contain the answer, say only: I don't know."""
+# The passages are thousands of tokens long. By the time a small model has read them, it has lost sight of the instructions above, and
+# clings to the last line it read. Without this reminder, a third of our answers were nothing but "[1], [2], [3]". With "say: I don't
+# know" at its end, over half were good answers that then added "I don't know". So the refusal comes first, and the last thing is what an
+# answer looks like. Chosen with evals/practice.json, never with the test questions.
+REMINDER = """If the passages don't contain the answer, say only: I don't know. Otherwise, answer the question in one to four full \
+sentences of your own, and put the number of its passage behind each, like this: Events are kept in order [2]."""
 
 
 def prompt(question: str, hits: Sequence[Hit], nonce: str | None = None) -> list[dict]:

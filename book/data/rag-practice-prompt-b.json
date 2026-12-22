@@ -1,0 +1,242 @@
+{
+  "book_commit": "f6779c75a82265a4d347324a54b866e349b4cb24",
+  "llm_url": "http://127.0.0.1:8080",
+  "answers": [
+    {
+      "id": "p01",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 13.813259300000027,
+      "seconds": 20.711468700000296,
+      "cited": [
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Two users with the same password get different hashes because of the use of a unique \u201csalt\u201d for each user. The salt is a random string that is combined with the password before hashing, making it impossible for an attacker to use a precomputed table of hashes to crack passwords. This ensures that even if two users share the same password, their hashes will be different due to the unique salt used during the hashing process [2]."
+    },
+    {
+      "id": "p02",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 32.70115600000008,
+      "seconds": 41.26552470000024,
+      "cited": [
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "An API key can have a \u201cread\u201d scope, allowing it to retrieve data, and a \u201cwrite\u201d scope, enabling it to create or modify resources. The code explicitly states that a key can\u2019t create more keys, whatever its scope. Furthermore, the `lookUp` function demonstrates that the scope is determined by querying Postgres, and the `idempotency_key_reused` error highlights the importance of restricting the key\u2019s capabilities [3, 5]."
+    },
+    {
+      "id": "p03",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 14.970762100000229,
+      "seconds": 23.236817699999847,
+      "cited": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "It\u2019s not enough to know the average request time because averages hide outliers, such as a single request taking a very long time. Using buckets allows us to understand the distribution of request durations, specifically identifying the percentage of requests that complete within a certain timeframe \u2013 for example, 99% finishing within a specific time. This provides a more accurate picture of performance and helps us proactively address potential bottlenecks before they impact a large number of users. [2, 3, 4, 5]"
+    },
+    {
+      "id": "p04",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 14.089573600000222,
+      "seconds": 25.39144299999998,
+      "cited": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The queue uses a locking mechanism to ensure that only one copy of a schedule\u2019s row is updated at a time, preventing duplicate job additions. This is achieved through a transaction that locks the row, adds the job, and moves `next_at`, ensuring atomicity. Furthermore, a unique index on the schedule and its time, combined with a `next_at` timestamp, prevents multiple workers from attempting to execute the same job simultaneously. Finally, the system guarantees \u201cat least once\u201d delivery, meaning a job will be processed even if it\u2019s attempted multiple times, with a mechanism to handle repeats harmlessly. [1, 2, 3, 4]"
+    },
+    {
+      "id": "p05",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 14.344664799999919,
+      "seconds": 22.230967200000123,
+      "cited": [
+        1,
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "A thousand jobs failing simultaneously creates a \u201cretry storm\u201d where each failed attempt doubles the wait time, leading to an exponential increase in delays [1]. To prevent this, the system employs \u201cjitter,\u201d which introduces randomness into the retry intervals, spreading out the failed attempts and avoiding a concentrated surge of requests [1, 3]. Furthermore, jobs that fail after multiple attempts are marked as \u201cdead,\u201d preventing them from continually retrying and potentially overwhelming the ledger [2, 3]."
+    },
+    {
+      "id": "p06",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 14.315210400000069,
+      "seconds": 21.234482500000013,
+      "cited": [
+        2,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Exponential backoff is a strategy used in the job queue where the time a failed job waits to retry increases exponentially with each attempt, up to a maximum of one hour. This prevents a retry storm by limiting the number of simultaneous requests when a system experiences a temporary failure. The longest wait time is capped at one hour, ensuring that even prolonged outages don\u2019t lead to an endlessly escalating retry cycle [2]. [5]"
+    },
+    {
+      "id": "p07",
+      "kind": "same-words",
+      "found": false,
+      "first_word": 10.02816699999994,
+      "seconds": 19.870468699999947,
+      "cited": [
+        1,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The circuit breaker stops sending requests to a copy when a trial succeeds before the old requests have failed, allowing a single request to take it out for another second [5]. It also stops when the breaker opens after ten waiting requests, recognizing that these are old failures and don\u2019t warrant further attempts [1]. Furthermore, the breaker initiates a trial with one request after a period of inactivity, aiming to determine if the copy is now operational [5]. Finally, the breaker stops when a 500 status code is received, indicating a bug in the service that affects multiple copies [1]."
+    },
+    {
+      "id": "p08",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 14.113606400000208,
+      "seconds": 21.950324400000227,
+      "cited": [
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Based on the provided passages, a slow page closure doesn\u2019t directly count against the server behind it. The system prioritizes maintaining the copy\u2019s availability, even if a client closes a slow page, as long as the copy is still responding. The breaker mechanism prevents a single slow request from taking down all copies, and the worker handles requests with a margin to account for network delays and potential failures, ensuring that the copy continues to serve requests. [2]"
+    },
+    {
+      "id": "p09",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 11.829774199999974,
+      "seconds": 20.327146099999936,
+      "cited": [
+        1,
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The certificate adds the crucial element of verifying the identity of the server you\u2019re communicating with, ensuring you\u2019re talking to whom you think you are. Without a certificate, encryption alone is vulnerable to attacks like man-in-the-middle scenarios, where an attacker could intercept and modify your communication [2]. The certificate provides assurance that the server\u2019s public key is legitimate and belongs to the intended owner [1]. This trust is established through a signed statement, verifying the server\u2019s identity [1]."
+    },
+    {
+      "id": "p10",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 16.826892399999906,
+      "seconds": 25.419710199999827,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "A cache entry needs significantly more than just its key and value due to overhead. According to passage 1, the overhead includes the entry itself, its place in the map, its place in the heap, and what Go rounds up, totaling 160 bytes. Passage 3 explains that answers receive a \"seal\" to ensure data integrity, adding to the size. Passage 4 demonstrates that a record includes a length field, checksum, offset, and time, further increasing the size of a cache entry."
+    },
+    {
+      "id": "p11",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 10.606995500000266,
+      "seconds": 17.34605620000002,
+      "cited": [
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Redis uses a least recently used (LRU) algorithm to determine which keys to evict from its cache. It randomly selects a few keys and identifies the one that has been unused for the longest period among those selected [2]. This approach avoids the need to maintain a strict order, which would require significant memory overhead [2]. Instead, Redis relies on tracking usage frequency to prioritize eviction [3]."
+    },
+    {
+      "id": "p12",
+      "kind": "same-words",
+      "found": false,
+      "first_word": 13.076635000000351,
+      "seconds": 23.61549590000004,
+      "cited": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The jobs are stored as rows in a database to allow for efficient batch deletion of finished jobs after a week, managed by a process that reads the entire table to identify and remove them. Furthermore, the database allows for the implementation of partial indexes, like the `jobs_ready_idx`, which only contains the ready jobs, optimizing queries that target this specific state. The system also utilizes leases to manage worker availability and prevent indefinite blocking, and finally, the database facilitates the tracking of job status and attempts, crucial for handling potential failures and ensuring idempotency. [1, 2, 3, 4, 5]"
+    },
+    {
+      "id": "p13",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 13.849615300000096,
+      "seconds": 14.308037199999944,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "p14",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 16.135325199999897,
+      "seconds": 24.33309599999984,
+      "cited": [
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "No, the ledger directly uses Postgres for storing its accounts and transactions, as evidenced by the `dev-db.sql` file and the `DATABASE_URL` environment variable. The code specifically uses `pgx` which is a PostgreSQL driver, and the queries are written for Postgres. [3] The passage emphasizes the importance of keeping events in order within Postgres, and the potential issues that arise from splitting the system into services, highlighting the advantage of keeping the ledger and its database together. [5]"
+    },
+    {
+      "id": "p15",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 14.801860399999896,
+      "seconds": 22.075415899999825,
+      "cited": [
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Letting users log in with Google would be a wise choice, as it removes the responsibility of managing passwords and reduces the risk of users forgetting them. Alternatively, using an identity service like Keycloak would also provide a secure and established method for handling user authentication, simplifying the login process. It\u2019s important to note that the current system relies on a password, and a more robust solution would involve a service like Google to handle authentication. [3]"
+    },
+    {
+      "id": "p16",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 12.543580499999734,
+      "seconds": 13.020903699999963,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    }
+  ]
+}

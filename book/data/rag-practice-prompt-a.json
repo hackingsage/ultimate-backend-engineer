@@ -1,0 +1,236 @@
+{
+  "book_commit": "f6779c75a82265a4d347324a54b866e349b4cb24",
+  "llm_url": "http://127.0.0.1:8080",
+  "answers": [
+    {
+      "id": "p01",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 13.522583299999951,
+      "seconds": 19.345036700000037,
+      "cited": [
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Users with the same password get different hashes because of the use of a unique salt for each user. The passages explain that the salt is a random value that is different for every user, preventing an attacker from using a single password against multiple accounts. This ensures that even if two users share the same password, their hashes will be distinct, making it more difficult for an attacker to compromise both accounts. [2]"
+    },
+    {
+      "id": "p02",
+      "kind": "exact-term",
+      "found": false,
+      "first_word": 31.717736699999932,
+      "seconds": 39.14411859999973,
+      "cited": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "An API key can have either \u201cread\u201d or \u201cwrite\u201d scope, according to passage [2]. Furthermore, it can have an \u201cadmin\u201d scope if the principal is designated as an administrator, as described in passage [3]. The code in passage [4] demonstrates how the app handles these scopes when identifying a principal. Passage [5] explains that a certificate is a short signed statement that proves the public key belongs to a specific entity."
+    },
+    {
+      "id": "p03",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 14.87325009999995,
+      "seconds": 22.74955829999999,
+      "cited": [
+        1,
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "It\u2019s not enough to know the average because a single, unusually slow request can skew the entire average, masking the experience of most users. Metrics like buckets allow us to understand the distribution of request times, identifying the percentage of requests that complete within a specific timeframe \u2013 for example, 99% finishing within a certain duration. This provides a more accurate picture of performance and allows us to proactively address potential bottlenecks before they impact a significant number of users [1, 2, 3]."
+    },
+    {
+      "id": "p04",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 14.357740499999636,
+      "seconds": 24.76803659999996,
+      "cited": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The queue servers avoid adding the same scheduled job twice through a combination of mechanisms. First, a unique index on the `schedules` table ensures that only one job can be associated with a specific schedule and time, preventing duplicates [1, 3]. Secondly, the `next_at` timestamp is carefully managed with a transaction that locks the schedule row, adding the job and updating `next_at` [1]. Finally, the worker processes only the most recent job based on the `next_at` timestamp, and the queue uses a `pg_notify` channel to alert workers to new jobs, preventing overlap [2, 5]."
+    },
+    {
+      "id": "p05",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 14.107234800000242,
+      "seconds": 21.25792820000015,
+      "cited": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The system is vulnerable to a \u201cretry storm\u201d where repeated failures cause exponential backoff, leading to a cascade of retries. To mitigate this, the system employs jitter, which introduces randomness into the wait times, preventing all jobs from returning simultaneously. Furthermore, jobs that fail after ten attempts are marked as \u201cdead,\u201d preventing indefinite retries and ensuring a limit to the number of attempts. [1, 2, 3, 4]"
+    },
+    {
+      "id": "p06",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 14.73907730000019,
+      "seconds": 23.68044540000028,
+      "cited": [
+        2,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Exponential backoff is a strategy used in the job queue to prevent overwhelming a system with retries after a failure. It dictates that the wait time between retry attempts doubles with each failure, up to a maximum of one hour. This means the first retry waits a short time, the second waits twice as long, the third waits four times as long, and so on, effectively spreading out the load and avoiding a \"retry storm.\" The longest wait is one hour, as the system limits the exponential increase to prevent indefinite delays [2, 3]."
+    },
+    {
+      "id": "p07",
+      "kind": "same-words",
+      "found": false,
+      "first_word": 10.20801449999999,
+      "seconds": 20.444362500000352,
+      "cited": [
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The circuit breaker stops sending requests to a copy when a trial succeeds before the old ones have failed, and the request would have counted against the copy that has just come back. [5] Furthermore, the breaker initiates a trial with one request after a period of inactivity, aiming to determine if the copy is still functional. [5] This trial is crucial to avoid overwhelming a potentially unstable copy with a hundred requests simultaneously. [5] The `onTrial` flag ensures that the trial goes to a request that might be repeated, and if it fails, another copy is used, keeping the client unaware of the testing process. [5]"
+    },
+    {
+      "id": "p08",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 14.236117800000102,
+      "seconds": 22.62974230000009,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "Based on the provided passages, the server doesn\u2019t directly count a slow page closure against itself in the way described in passage 2. Instead, the system prioritizes ensuring requests in progress complete, even if they take a long time, as highlighted in passages 1 and 4. Passage 3 explains that the copy\u2019s limit protects the copy itself, not the server\u2019s ability to handle requests, and passage 4 emphasizes the worker\u2019s careful approach to lease renewals to avoid disrupting other jobs."
+    },
+    {
+      "id": "p09",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 12.358688300000267,
+      "seconds": 21.533959500000037,
+      "cited": [
+        1,
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The certificate adds the crucial element of verifying the identity of the server you\u2019re communicating with, ensuring you\u2019re talking to whom you think you are [2]. Without a certificate, encryption alone is vulnerable to attacks like man-in-the-middle scenarios, where an attacker could intercept and modify your communication [2]. The certificate provides assurance that the server\u2019s public key is legitimate and belongs to the intended owner [1]. This trust is established through a signed statement, verifying the server\u2019s identity and allowing clients to establish a secure connection [1]."
+    },
+    {
+      "id": "p10",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 16.270378100000016,
+      "seconds": 25.32909970000037,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "A cache entry needs more than just its key and value due to overhead. According to passage 1, the overhead includes the entry\u2019s pointers, its place in the map, its place in the heap, and what Go rounds up, totaling 160 bytes. Passage 3 describes a \u201cseal\u201d that adds to the size, and passage 4 details the structure of a record, including length, offset, time, and key size. Therefore, a cache entry requires a significant amount of space beyond just the key and value itself."
+    },
+    {
+      "id": "p11",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 10.610285000000204,
+      "seconds": 11.068047400000069,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "p12",
+      "kind": "same-words",
+      "found": false,
+      "first_word": 13.2135459000001,
+      "seconds": 25.787373600000137,
+      "cited": [
+        1,
+        2,
+        4
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The database stores jobs as rows to manage their lifecycle and ensure reliable processing, particularly within the context of a queuing system. The `jobs` table allows for tracking the state of each job \u2013 whether it\u2019s ready, leased, finished, or in a failed state \u2013 and facilitates batch deletion of completed jobs after a week, as seen in [1]. Furthermore, the use of indexes like `jobs_ready_idx` and `jobs_leased_idx` [2] enables efficient retrieval of jobs based on their state and criteria, optimizing the queue\u2019s performance. The lease mechanism, as described in [4], relies on the database to track the expiration of these leases and reclaim jobs that have gone silent, preventing indefinite blocking and ensuring the system\u2019s stability."
+    },
+    {
+      "id": "p13",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 13.967964300000403,
+      "seconds": 14.434059700000034,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    },
+    {
+      "id": "p14",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 16.58573800000022,
+      "seconds": 22.77670930000022,
+      "cited": [
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know.\n\nThe passages describe a ledger that uses Postgres to store account information and transactions, with events keyed by account IDs. The ledger directly writes to Postgres, saving a trip over the network, and relies on a database password. The `postTransfer` function within the Go code demonstrates this interaction, utilizing Postgres queries for inserting and updating account balances. [3]"
+    },
+    {
+      "id": "p15",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 15.17379149999988,
+      "seconds": 21.21645750000016,
+      "cited": [
+        1,
+        3
+      ],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don\u2019t know.\n\nThe passages suggest using a service like Keycloak or Google for authentication instead of managing passwords directly. [3] This approach avoids the pitfalls of managing passwords and allows for a more secure and user-friendly login experience. [1] The passages also highlight the importance of using API keys to prevent unauthorized access and limit login attempts. [3]"
+    },
+    {
+      "id": "p16",
+      "kind": "unanswerable",
+      "found": false,
+      "first_word": 12.430028100000072,
+      "seconds": 12.913180600000032,
+      "cited": [],
+      "wrong_citations": [],
+      "refused": true,
+      "error": null,
+      "answer": "I don't know."
+    }
+  ]
+}
