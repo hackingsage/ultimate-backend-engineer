@@ -1,6 +1,6 @@
 # Project 5, the message broker: design
 
-Status: draft, waiting for Arul's approval.
+Status: approved by Arul on 2026-12-22.
 
 Part of [Ultimate Backend Engineer](2026-12-20-ultimate-backend-engineer-design.md). Its rules for the repo, the book, dependencies and
 measurements apply here too.
