@@ -7,7 +7,7 @@ create table endpoints (
     state            text not null default 'active' check (state in ('active', 'paused', 'disabled')),
     reason           text,                    -- why it's paused or disabled, for the customer
     failures         int not null default 0,  -- in a row, whatever the lanes
-    pings            int not null default 0,  -- sent since it paused; decides how long to wait for the next
+    pings            int not null default 0,  -- ever sent; a report for an older one changes nothing
     next_ping_at     timestamptz,
     last_accepted_at timestamptz not null default now(), -- the last 2xx, for news or a ping
     recovered_at     timestamptz not null default now(), -- the end of its last pause. Older failures don't count against an event
