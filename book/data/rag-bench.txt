@@ -6,7 +6,8 @@
 #                                                   words      meaning    both       every-word (Postgres's own rule)
 300 words, the model reads only 256 tokens          23 (0.32)  30 (0.46)  33 (0.48)  1 (0.02)
 300 words, long passages read in pieces (in use)    23 (0.32)  32 (0.46)  36 (0.52)  1 (0.02)
-150 words, long passages read in pieces             14 (0.15)  32 (0.43)  26 (0.34)  1 (0.02)
+150 words, long passages read in pieces *           14 (0.15)  32 (0.43)  26 (0.34)  1 (0.02)
+# * with an overlap of 20 words; the others have 40
 # how much the model never saw before long passages were read in pieces:
 300 words: 553 passages, median 303 tokens, longest 2016; 57% longer than 256 tokens; 38% of all tokens never seen
 150 words: 890 passages, median 178 tokens, longest 2016; 19% longer than 256 tokens; 21% of all tokens never seen
@@ -28,3 +29,8 @@ prompt B: format only                      0 of 16          0 of 16      refused
 # prompt A on the test set was stopped after 5 questions: too few to say anything. To run it: python -m rag eval answers
 # first words on the practice set, by the GPU: 10.0 to 32.7 s
 # citations outside the passages given: 0 in every run
+
+# the index in memory: 200 random documents with 100 passages each, 384 numbers per passage, three rounds
+first load of 20,100 to 20,300 passages: 1.33, 1.25, 1.11 s (before: 32 s, measured by the reviewer)
+8 searches at once, right after one new document of 100 passages: 0.20, 0.18, 0.12 s (before: 212 s, by the reviewer)
+# the longest question allowed, 2,000 characters of the book's commonest words, mode words: 0.58, 0.57, 0.56 s (before: 6.5 s, by the reviewer)

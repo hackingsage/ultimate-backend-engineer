@@ -163,13 +163,25 @@ IV](../cache/forgetting.md): how does it notice a change? Before each search by 
 {{#include ../../../rag/rag/search.py:refresh}}
 ```
 
-A **version** is computed from the ids of all ready documents. If it's the same as last time, nothing has changed, and we're done. That's
+A **version** is computed from the ids of all ready documents, in `ready_version`. If it's the same as last time, nothing has changed, and
+we're done. That's
 enough, because a ready document never changes: a new text is a new document. Only the *set* can change, and that's what the version
 describes.
 
-Two details. The version is read *before* the passages, so a document that arrives in between is loaded twice, and never missed. And the
-three assignments at the end have no `await` between them. No other coroutine can run in the middle, as you know from [Python,
+Three details. The version is read *before* the passages, so a document that arrives in between is loaded now or the next time, and never
+missed. The **lock** lets one question do the loading while the others wait for it. And the assignments at the end have no `await` between them. No other coroutine can run in the middle, as you know from [Python,
 Asynchronously](asyncio.md), so no question sees new ids with old numbers.
+
+> [!WARNING]
+> **Common mistake: measuring the clever part only**
+>
+> The first version of `refresh` loaded *every* passage again after each new document, and every waiting question did so for itself. With
+> our small book, nobody noticed. The reviewer tried 20,000 passages: one search took 32 seconds after a change, and eight at once took 212.
+> We had measured the comparison, which takes milliseconds, and never the loading.
+
+Now only the passages of new documents are loaded, once. And they come in the form in which Postgres sends them, which `numpy` can read
+directly. Turning millions of numbers into Python objects first was the slow part. On my laptop, the first load of 20,000 passages takes
+1.1 to 1.3 seconds, and eight searches right after a new document 0.12 to 0.20 seconds together.
 
 > [!NOTE]
 > **What could be different**

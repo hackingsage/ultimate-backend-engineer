@@ -3,7 +3,7 @@ import contextlib
 import re
 import unittest
 
-from rag.answer import AnswerError, answer, citations, prompt
+from rag.answer import AnswerError, answer, citations, fit, prompt
 from rag.search import Hit
 from tests.fake_llm import FakeLLM
 
@@ -115,3 +115,10 @@ class AnswerTest(unittest.IsolatedAsyncioTestCase):
                 break
         await asyncio.sleep(0.1)
         self.assertEqual(self.llm.disconnects, 1)
+
+
+class FitTest(unittest.TestCase):
+    def test_the_prompt_has_a_limit(self):
+        hits = [Hit(i, "d", "t", "h", "x" * 7_000, 1.0) for i in range(5)]
+        self.assertEqual(len(fit(hits)), 3, "in order, as many as fit")
+        self.assertEqual(len(fit([Hit(0, "d", "t", "h", "x" * 90_000, 1.0)])), 1, "never none")

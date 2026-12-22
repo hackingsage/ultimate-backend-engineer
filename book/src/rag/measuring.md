@@ -143,7 +143,7 @@ Now the story behind those numbers. There were three measurements:
 |---|---|---|---|
 | 1. 300 words, the model reads only the first 256 tokens | 23 (0.32) | 30 (0.46) | 33 (0.48) |
 | 2. 300 words, long passages read in pieces | 23 (0.32) | 32 (0.46) | **36 (0.52)** |
-| 3. 150 words, long passages read in pieces | 14 (0.15) | 32 (0.43) | 26 (0.34) |
+| 3. 150 words (with an overlap of 20 instead of 40), long passages read in pieces | 14 (0.15) | 32 (0.43) | 26 (0.34) |
 
 *Found of 52, and MRR in brackets.*
 
@@ -158,7 +158,7 @@ There's a good reason for such a promise. If you decide only after you've seen t
 the reason it won is luck.
 
 Then the numbers came: 26 instead of 36. The search by words had collapsed. Later, I looked for the reason, and I think it's this. Blocks of
-code are never cut, however long they are, and [our word search counts matches](words.md). Next to short passages, a long block of code has
+code stay in one piece, even long ones, and [our word search counts matches](words.md). Next to short passages, a long block of code has
 many more words, and so more matches. At 300 words, such an oversized block took first place for 13 of the 52 questions. At 150 words, for
 36.
 

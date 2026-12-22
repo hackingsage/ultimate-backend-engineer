@@ -16,7 +16,7 @@ class Config:
     addr: str = "127.0.0.1:8090"
     model_dir: Path = Path(__file__).resolve().parent.parent / "models"  # rag/models, wherever you start from
     embedder: str = "onnx"  # "fake" gives deterministic numbers without the model, for tests
-    first_word: float = 240.0  # seconds until the model's first word. gemma-3-4b took up to 196 on a laptop's processor, 21 with its GPU
+    first_word: float = 240.0  # seconds until the model's first word. gemma-3-4b took up to 196 on a laptop's processor, 33 with its GPU
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Config":

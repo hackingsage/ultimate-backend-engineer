@@ -40,8 +40,8 @@ class SplitTest(unittest.TestCase):
         code = "```\n" + words(250) + "\n```"
         self.assertEqual([p.text for p in split(f"{code}\n\n{words(100)}")], [code, words(100)], "half a code block is no use")
 
-    def test_a_huge_code_block_is_one_passage_and_never_cut(self):
-        code = "```go\n" + "\n".join(f"x{i} := {i} // # not a heading" for i in range(400)) + "\n```"
+    def test_a_long_code_block_is_one_passage(self):
+        code = "```go\n" + "\n".join(f"x{i} := {i} // # not a heading" for i in range(200)) + "\n```"
         passages = split(f"# Code\n\nBefore.\n\n{code}\n\nAfter.", max_words=300)
         self.assertEqual([p.text for p in passages], ["Before.", code, "After."])
         self.assertEqual({p.heading for p in passages}, {"Code"})
@@ -58,9 +58,19 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(split("One.\n\nTwo."), [Passage(0, "", "One.\n\nTwo.")])
 
     def test_only_headings_and_nothing(self):
-        self.assertEqual(split("# A\n\n## B\n\n# C ##\n"), [])
+        # Better a passage that is only headings than a document that is "ready" and can never be found.
+        self.assertEqual([p.text for p in split("# A\n\n## B\n\n# C ##\n")], ["# A\n\n## B\n\n# C ##"])
         self.assertEqual(split(""), [])
         self.assertEqual(split("\n \n"), [])
+
+    def test_no_passage_is_huge(self):
+        # Whatever somebody uploads: a long log in a code block, text without spaces, one endless heading.
+        log = "\n".join(f"line {i} of a long log" for i in range(20_000))
+        for text in (f"```\n{log}\n```", "\u6587" * 300_000, "# " + "h" * 300_000 + "\n\ntext"):
+            passages = split(text)
+            self.assertLessEqual(max(len(p.heading) + len(p.text) for p in passages), 10_000)
+        self.assertEqual("".join(p.text for p in split(f"```\n{log}\n```")), f"```\n{log}\n```", "nothing lost")
+        self.assertTrue(all(p.text.endswith("\n") for p in split(f"```\n{log}\n```")[:-1]), "cut at line ends")
 
     def test_crlf_is_the_same_as_lf(self):
         text = "# A\n\nOne line\nand another.\n\n```\ncode\n```\n"

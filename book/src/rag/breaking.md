@@ -8,7 +8,7 @@ work again. This chapter tries to break that promise. Then it breaks the model.
 
 ## Fifteen dead workers
 
-The test has twenty documents of 200 passages each, the real job queue, and real workers: separate programs, started with `python -m rag
+The test has forty documents of 200 passages each, the real job queue, and real workers: separate programs, started with `python -m rag
 work`. Only the embedding model is replaced by a stand-in, so that the test needs no download.
 
 ```python
@@ -19,7 +19,7 @@ Each worker lives for one to two seconds, and that includes starting up. Then `k
 the queue. Its [lease](../queue/leases.md) runs out after two seconds, and the next worker gets the job. The sixteenth may live, and finishes
 what's left.
 
-At the end, the test prints how far things were at each kill. One run of mine:
+At the end, the test prints how far things were at each kill. One run of mine, from an earlier version with twenty documents:
 
 ```text
 crash test: seed 310599500, documents ready at each kill: [0, 0, 0, 0, 0, 1, 1, 4, 4, 7, 10, 11, 13, 14, 16]
@@ -27,8 +27,10 @@ crash test: seed 310599500, documents ready at each kill: [0, 0, 0, 0, 0, 1, 1, 
 
 That line matters, because it shows how good the test was. Other programs were running at the time. Later, on a quiet laptop, I ran it three
 times more, and all twenty documents were ready by the fourth, the seventh and the seventh kill. The kills after that hit workers with
-nothing to do. All four runs passed, but the first one had tested more. A test with fixed times gets weaker when the machine gets quicker,
-so look at that line now and then.
+nothing to do. All four runs passed, but the first one had tested more. A test with fixed times gets weaker when the machine gets quicker.
+So we changed it. There are forty documents now, and the test stops killing when nothing is left to interrupt. It also counts the kills that
+hit a worker *at work*: one that had already saved something. In three runs, that was 7, 8 and 11. With fewer than three, the test **fails**.
+A test that can no longer find anything should say so.
 
 ## The witness
 
@@ -143,7 +145,7 @@ All on one laptop (Intel Core Ultra 9 185H, Windows 11), with `gemma-3-4b-it` as
 | Right passage among the first five, of 52 questions | by words 23, by meaning 32, [both](both.md) 36 |
 | Embedding one passage | 26.1 to 28.2 ms alone, 17.1 to 18.6 ms in batches of 32 |
 | First word, prompt read by the processor | after 54.8 to 196.3 s |
-| First word, prompt read by the graphics processor | after 7.1 to 21.1 s |
+| First word, prompt read by the graphics processor | after 7.1 to 32.7 s |
 | Citations of passages that weren't given | 0, in every run |
 | [Final prompt](answering.md), 16 practice questions | 12 right, as judged by reading |
 

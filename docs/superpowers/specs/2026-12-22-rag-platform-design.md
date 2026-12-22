@@ -27,7 +27,7 @@ Claude's proposal.
 
 ### Non-goals
 
-- PDFs, Word files and pictures. Text, Markdown and HTML only.
+- PDFs, Word files and pictures. Text and Markdown only. (HTML was planned. It's accepted as text, with its tags.)
 - Training or fine-tuning models.
 - A vector database. Our documents are small; the book says when you'd need one.
 - Conversations with memory. One question, one answer.

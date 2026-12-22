@@ -241,7 +241,7 @@ class CrashTest(SelectorLoopTestCase):
     """Workers killed at random points while they read in many documents; then one that is left alone to finish."""
 
     # Documents of many batches each, so that most kills land in the middle of one.
-    DOCUMENTS, SECTIONS, KILLS = 20, 200, 15
+    DOCUMENTS, SECTIONS, KILLS = 40, 200, 15
 
     def setUp(self):
         self.url, self.producer, self.worker = start_queue(self, lease="2s")  # a killed worker's job comes back soon
@@ -258,7 +258,7 @@ class CrashTest(SelectorLoopTestCase):
         seed = random.randrange(1 << 30)
         rnd = random.Random(seed)
         logs = Path(tempfile.mkdtemp())
-        ready_at_kill = []
+        ready_at_kill, saved = [], [0]
         # ANCHOR: crash_kills
         for i in range(self.KILLS):
             worker = self.worker_process(pool_url, logs / f"{i}.log")
@@ -266,6 +266,12 @@ class CrashTest(SelectorLoopTestCase):
             worker.kill()
             worker.wait()
             ready_at_kill.append(await one(pool, "select count(*) from documents where state = 'ready'"))
+            if ready_at_kill[-1] == self.DOCUMENTS:
+                break  # nothing left to interrupt
+            saved.append(await one(pool, "select count(*) from embedding_writes"))
+        # A worker that had saved something, with work left, was killed while working. The others were still starting.
+        at_work = sum(a < b for a, b in zip(saved, saved[1:]))
+        self.assertGreaterEqual(at_work, 3, f"too few kills hit a worker at work; ready {ready_at_kill}, saved {saved}")
 
         final = self.worker_process(pool_url, logs / "final.log")
         # ANCHOR_END: crash_kills
@@ -278,7 +284,7 @@ class CrashTest(SelectorLoopTestCase):
             await until(all_ready, 120, "every document ready")
         except AssertionError:
             raise AssertionError(f"seed {seed}, ready at each kill {ready_at_kill}, logs in {logs}")
-        print(f"\ncrash test: seed {seed}, documents ready at each kill: {ready_at_kill}", file=sys.stderr)
+        print(f"\ncrash test: seed {seed}, documents ready at each kill: {ready_at_kill}, killed at work: {at_work}", file=sys.stderr)
 
         # ANCHOR: crash_checks
         async with pool.connection() as conn:

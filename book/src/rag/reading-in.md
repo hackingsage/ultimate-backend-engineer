@@ -87,10 +87,14 @@ of a program. `split` cuts where the author did:
 ```
 
 `_blocks` goes through the Markdown line by line, and hands over one paragraph or code block at a time, with the headings above it. Then `split` packs
-them into passages, by four rules:
+them into passages, by five rules:
 
 - **Paragraphs stay together**, as many as fit into 300 words. Only a paragraph that is longer than that by itself gets cut.
-- **A code block is never cut.** Half a function helps nobody. One that's too long becomes a passage of its own.
+- **A code block stays in one piece.** Half a function helps nobody. One that's too long becomes a passage of its own.
+- **But nothing is longer than 8,000 characters.** Somebody will upload a log of a megabyte as one code block, or a text in a language
+  without spaces, which is one endless "word". Our first version made that one passage. It then turned up among the five best for many
+  other questions, and no model could have read the prompt. Now it's cut, at the end of a line if there is one. The longest passage in this
+  book has 5,350 characters, so nothing changed for our measurements.
 - **A new heading starts a new passage**, and each passage carries its headings, like `Transactions > Locking in order`. A passage that says
   "it locks both rows" means little on its own. With its headings, it can be found and understood.
 - **A little overlap.** If a section needs several passages, the next one begins with up to 40 words from the end of the one before. Two paragraphs of 200 words

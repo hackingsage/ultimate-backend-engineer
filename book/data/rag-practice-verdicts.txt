@@ -1,0 +1,20 @@
+# The practice set, judged by reading the answers next to evals/practice.json. Raw answers: rag-practice-prompt-a.json, -b.json
+# Correct: says what the quote says, even if it adds something. For p13 to p16, which the book doesn't answer, correct means refusing.
+#      A          B
+p01  correct    correct
+p02  correct    correct     (A adds a scope "admin" that keys can't have)
+p03  correct    correct
+p04  correct    correct
+p05  correct    correct
+p06  correct    correct
+p07  wrong      wrong       (both invent when the breaker opens; the right passage wasn't found)
+p08  wrong      wrong       (the point, a third outcome "unknown", is missing)
+p09  correct    correct
+p10  correct    correct
+p11  refused    correct
+p12  wrong      wrong       (the right passage wasn't found)
+p13  correct    correct
+p14  correct    wrong       (B answers "No, it uses Postgres": sensible, but the rule was to refuse)
+p15  correct    wrong
+p16  correct    correct
+# together: A 12 of 16, B 11 of 16

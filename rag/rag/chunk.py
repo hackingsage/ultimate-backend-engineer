@@ -8,6 +8,10 @@ FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 HEADING = re.compile(r" {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
 
 
+MAX_CHARS = 8000  # no passage is longer, whatever it's made of. The longest code block in this book has 5,350
+MAX_TITLE = 200  # of one heading
+
+
 @dataclass(frozen=True)
 class Passage:
     position: int  # 0, 1, 2, ... in the document
@@ -19,8 +23,8 @@ class Passage:
 def split(markdown: str, max_words: int = 300, overlap_words: int = 40) -> list[Passage]:
     """Cuts a document into passages of at most max_words words.
 
-    Paragraphs stay together, and code blocks are never cut: one longer than max_words becomes a passage of its own. A passage never
-    spans two headings. When a section needs more than one passage, the next one starts with the last words of the one before, so that a
+    Paragraphs stay together, and so do code blocks: one longer than max_words becomes a passage of its own. Only what is longer than
+    MAX_CHARS is cut, at a line end if there is one: a log of a megabyte would fill the whole prompt. A passage never spans two headings. When a section needs more than one passage, the next one starts with the last words of the one before, so that a
     sentence at the border can still be found whole. The same text always gives the same passages, in the same positions.
     """
     passages: list[Passage] = []
@@ -29,7 +33,8 @@ def split(markdown: str, max_words: int = 300, overlap_words: int = 40) -> list[
     def flush():
         nonlocal parts, count
         if parts:
-            passages.append(Passage(len(passages), heading, "\n\n".join(parts)))
+            for piece in _cut("\n\n".join(parts)):
+                passages.append(Passage(len(passages), heading, piece))
         parts, count = [], 0
 
     for block_heading, text, is_code in _blocks(markdown, max_words):
@@ -49,10 +54,21 @@ def split(markdown: str, max_words: int = 300, overlap_words: int = 40) -> list[
         if is_code and n > max_words:
             flush()
     flush()
+    if not passages and markdown.strip():  # nothing but headings: still something to find
+        heading, parts = "", [markdown.strip()]
+        flush()
     return passages
 
 
 # ANCHOR_END: split
+
+
+def _cut(text: str) -> Iterator[str]:
+    while len(text) > MAX_CHARS:
+        at = text.rfind("\n", 0, MAX_CHARS) + 1 or text.rfind(" ", 0, MAX_CHARS) + 1 or MAX_CHARS
+        yield text[:at]
+        text = text[at:]
+    yield text
 
 
 def _blocks(markdown: str, max_words: int) -> Iterator[tuple[str, str, bool]]:
@@ -88,7 +104,7 @@ def _blocks(markdown: str, max_words: int) -> Iterator[tuple[str, str, bool]]:
         elif m := HEADING.match(line):
             yield from end_paragraph()
             level = len(m.group(1))
-            titles = [t for t in titles if t[0] < level] + [(level, m.group(2))]
+            titles = [t for t in titles if t[0] < level] + [(level, m.group(2)[:MAX_TITLE])]
         elif not line.strip():
             yield from end_paragraph()
         else:

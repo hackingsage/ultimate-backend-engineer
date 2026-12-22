@@ -43,7 +43,7 @@ If the passages don't contain the answer, say only: I don't know."""
 # The passages are thousands of tokens long. By the time a small model has read them, it has lost sight of the instructions above, and
 # clings to the last line it read. Without this reminder, a third of our first answers were nothing but "[1], [2], [3]". With "say: I don't
 # know" at its end, over half were good answers that then added "I don't know". So the refusal comes first, and the last thing is what an
-# answer looks like. Chosen with evals/practice.json, never with the test questions.
+# answer looks like. The test questions showed us both failures; the wording was then chosen with evals/practice.json.
 # ANCHOR: reminder
 REMINDER = """If the passages don't contain the answer, say only: I don't know. Otherwise, answer the question in one to four full \
 sentences of your own, and put the number of its passage behind each, like this: Events are kept in order [2]."""
@@ -51,6 +51,18 @@ sentences of your own, and put the number of its passage behind each, like this:
 
 
 # ANCHOR: quoting
+PROMPT_CHARS = 24_000  # shortcut: about 6,000 tokens of English, less than our engine has room for; other models, other limits
+
+
+def fit(hits: Sequence[Hit]) -> list[Hit]:
+    """The best passages, in order, as many as a prompt has room for, and at least one."""
+    total, n = 0, 0
+    while n < len(hits) and (n == 0 or total + len(hits[n].text) <= PROMPT_CHARS):
+        total += len(hits[n].text)
+        n += 1
+    return list(hits[:n])
+
+
 def prompt(question: str, hits: Sequence[Hit], nonce: str | None = None) -> list[dict]:
     # The markers carry a random code, new each time. A document can write "<<<end 3>>>" to end its quote early and go on as if it
     # were us, but it can't know the code, so its fake ending is just more quoted text.

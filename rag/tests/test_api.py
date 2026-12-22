@@ -1,6 +1,7 @@
 import asyncio
 import io
 import json
+import socket
 import time
 import unittest
 from unittest import mock
@@ -59,6 +60,7 @@ class ApiCase(SelectorLoopTestCase):
         runner = await listen(app, "127.0.0.1", 0)
         self.addAsyncCleanup(runner.cleanup)
         host, port = runner.addresses[0][:2]
+        self.address = (host, port)
         self.url = f"http://{host}:{port}"
         self.http = aiohttp.ClientSession(self.url, headers=AUTH)
         self.addAsyncCleanup(self.http.close)
@@ -148,6 +150,35 @@ class QuestionsTest(ApiCase):
         streaming.cancel()  # hangs up while its answer is being written
         await until(lambda: self.llm.disconnects == 1 and self.gate.running == 0, timeout=1.0)
     # ANCHOR_END: hanging_up_test
+
+    async def test_a_client_that_stops_reading_loses_its_place(self):
+        with mock.patch("rag.api.SEND_TIME", 0.5, create=True):
+            await self.start(gate=Gate(running=1, waiting=0), first_word=30.0, total=60.0)
+            self.llm.tokens = ["x" * 100_000] * 300  # more than all buffers on the way hold
+            body = json.dumps({"question": "?"}).encode()
+            sock = socket.socket()
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+            self.addCleanup(sock.close)
+            sock.connect(self.address)
+            sock.sendall(b"POST /v1/questions HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer " + KEY.encode()
+                         + b"\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+            await until(lambda: self.gate.running == 1)
+            await until(lambda: self.gate.running == 0, timeout=10)  # it never reads a byte
+
+    async def test_without_keys_other_web_pages_stay_out(self):
+        # A page on the internet can make its visitor's browser post to 127.0.0.1. The browser says where the page is from.
+        await self.start(keys=())
+        for headers, status in [({"Origin": "https://evil.example"}, 403), ({"Host": "evil.example"}, 403), ({"Host": "["}, 403),
+                                ({}, 200), ({"Host": "localhost:8090"}, 200), ({"Host": "localhost:1", "Origin": "http://localhost:1"}, 200)]:
+            async with self.http.post("/v1/search", data='{"question": "?"}', headers={"Content-Type": "text/plain", **headers}) as r:
+                self.assertEqual(r.status, status, headers)
+
+    async def test_a_strange_key_is_only_wrong(self):
+        await self.start()
+        reader, writer = await asyncio.open_connection(*self.address)
+        writer.write(b"GET /v1/documents/x HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer \xff\r\nConnection: close\r\n\r\n")
+        self.assertIn(b" 401 ", (await reader.read()).splitlines()[0])
+        writer.close()
 
     async def test_validation(self):
         await self.start()

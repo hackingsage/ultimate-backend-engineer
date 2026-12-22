@@ -13,11 +13,13 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict
 from http import HTTPStatus
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
+import psycopg
 from aiohttp import web
 from psycopg_pool import AsyncConnectionPool
 
-from rag.answer import AnswerError, answer
+from rag.answer import AnswerError, answer, fit
 from rag.gate import Busy, Gate
 
 if TYPE_CHECKING:
@@ -31,6 +33,8 @@ AddJob = Callable[[str, int], Awaitable[object]]  # (document_id, attempt)
 MAX_TEXT = 1 << 20  # bytes of UTF-8
 MAX_BODY = 8 << 20  # JSON escapes can make a 1 MiB text several times longer on the wire
 MAX_TITLE = 500  # shortcut: chosen, not measured; raise it if real titles are longer
+SEND_TIME = 10.0  # seconds a client may take to accept a piece of the answer
+SEARCHES = 5  # at once; half of the pool, so that the other requests always find a connection
 QUEUE_WAIT = 2.0  # seconds an upload waits for the job queue at most
 MAX_QUESTION = 2000  # shortcut: chosen, not measured; a question is a sentence or two
 MAX_K = 20
@@ -64,8 +68,12 @@ async def problems(request: web.Request, handler) -> web.StreamResponse:
             raise
         allow = {"Allow": e.headers["Allow"]} if "Allow" in e.headers else None
         return Problem(e.status, HTTPStatus(e.status).name.lower(), e.reason, allow).response()
+    except ConnectionResetError:  # nobody is there to be told
+        raise
+    except psycopg.errors.QueryCanceled:
+        return Problem(503, "too_slow", "this search takes too long; try fewer words").response()
     except Exception:
-        log.exception("%s %s", request.method, request.path)  # the details go to the log only
+        log.exception("%s %r", request.method, request.path)  # the details go to the log only; %r: a path can contain a line break
         return Problem(500, "internal", "something went wrong on our side").response()
 
 
@@ -75,7 +83,7 @@ def check_keys(api_keys: Sequence[str]):
     async def keys(request: web.Request, handler) -> web.StreamResponse:
         if api_keys and request.path not in OPEN:
             header = request.headers.get("Authorization", "")
-            given = header.removeprefix("Bearer ").encode() if header.startswith("Bearer ") else b""
+            given = header.removeprefix("Bearer ").encode("utf-8", "surrogateescape") if header.startswith("Bearer ") else b""
             # compare_digest takes as long whatever the first wrong byte is, so timing doesn't reveal how much of a key was right.
             # Every key is compared, for the same reason.
             if not sum(hmac.compare_digest(given, key.encode()) for key in api_keys):
@@ -86,16 +94,35 @@ def check_keys(api_keys: Sequence[str]):
 # ANCHOR_END: keys
 
 
+def is_local(host: str | None) -> bool:
+    try:
+        return host == "localhost" or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+# ANCHOR: own_pages
+@web.middleware
+async def own_pages(request: web.Request, handler) -> web.StreamResponse:
+    """Without keys, "only this machine" isn't enough: any web page can make a browser on this machine send us a request.
+
+    The browser then says where the page is from (Origin). And a page can give its own name our address, but the name stays in Host.
+    """
+    try:
+        origin = request.headers.get("Origin")
+        ours = is_local(urlsplit("//" + request.host).hostname) and (origin is None or urlsplit(origin).netloc == request.host)
+    except ValueError:
+        ours = False
+    if not ours:
+        raise Problem(403, "foreign_page", "without API keys, only programs and pages on this machine may ask")
+    return await handler(request)
+# ANCHOR_END: own_pages
+
+
 # ANCHOR: check_listen
 def check_listen(host: str, api_keys: Sequence[str]) -> None:
     """Without keys, anybody who can reach us could read every document. So then only this machine may."""
-    if api_keys:
-        return
-    try:
-        local = host == "localhost" or ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        local = False
-    if not local:
+    if not api_keys and not is_local(host):
         raise ValueError(f"no API keys are configured, so it may listen only on 127.0.0.1, ::1 or localhost, not {host!r}")
 # ANCHOR_END: check_listen
 
@@ -145,8 +172,17 @@ def document_id(request: web.Request) -> uuid.UUID:
         raise Problem(404, "not_found", "no such document") from None
 
 
-async def send(resp: web.StreamResponse, event: str, data: dict) -> None:
-    await resp.write(f"event: {event}\ndata: {json.dumps(data)}\n\n".encode())
+# ANCHOR: send
+async def send(request: web.Request, resp: web.StreamResponse, event: str, data: dict) -> None:
+    try:
+        async with asyncio.timeout(SEND_TIME):
+            await resp.write(f"event: {event}\ndata: {json.dumps(data)}\n\n".encode())
+    except TimeoutError:
+        # The client is there and doesn't read. Without this, it could keep its place and the model for as long as it likes.
+        if request.transport is not None:
+            request.transport.abort()
+        raise ConnectionResetError("the client stopped reading") from None
+# ANCHOR_END: send
 
 
 def make_app(
@@ -163,8 +199,14 @@ def make_app(
         raise ValueError("an API key can't be empty")
     gate = gate or Gate()
     counts = {"questions": 0, "answer_errors": 0}
-    app = web.Application(middlewares=[problems, check_keys(api_keys)], client_max_size=MAX_BODY)
+    app = web.Application(middlewares=[problems, check_keys(api_keys) if api_keys else own_pages], client_max_size=MAX_BODY)
     app[API_KEYS] = tuple(api_keys)
+
+    searches = asyncio.Semaphore(SEARCHES)
+
+    async def find(mode: str, question: str, k: int) -> list[Hit]:
+        async with searches:
+            return await search(mode, question, k)
 
     async def enqueue(id: str, attempt: int) -> None:
         try:
@@ -234,7 +276,7 @@ def make_app(
     async def search_route(request: web.Request) -> web.Response:
         # Not behind the gate: finding passages doesn't wait for the model.
         question, mode, k = read_query(await read_json(request))
-        hits = await search(mode, question, k)
+        hits = await find(mode, question, k)
         return web.json_response({"hits": [asdict(h) for h in hits]})
 
     # ANCHOR: questions
@@ -251,22 +293,22 @@ def make_app(
 
     # ANCHOR: stream_answer
     async def stream_answer(request: web.Request, question: str, mode: str, k: int) -> web.StreamResponse:
-        hits = await search(mode, question, k)
+        hits = fit(await find(mode, question, k))
         resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"})
         await resp.prepare(request)  # from here on the status is 200: errors go in the stream
-        await send(resp, "sources", {"passages": [{"n": n, **asdict(h)} for n, h in enumerate(hits, 1)]})
+        await send(request, resp, "sources", {"passages": [{"n": n, **asdict(h)} for n, h in enumerate(hits, 1)]})
         try:
             if not hits:
-                await send(resp, "token", {"text": "I don't know."})  # nothing to quote: no need to ask the model
+                await send(request, resp, "token", {"text": "I don't know."})  # nothing to quote: no need to ask the model
             else:
                 # aclosing: if the client hangs up, we're cancelled here, and closing the stream closes the request to the model.
                 async with contextlib.aclosing(answer(llm_url, question, hits, first_word, total)) as tokens:
                     async for text in tokens:
-                        await send(resp, "token", {"text": text})
-            await send(resp, "done", {})
+                        await send(request, resp, "token", {"text": text})
+            await send(request, resp, "done", {})
         except AnswerError as e:
             counts["answer_errors"] += 1
-            await send(resp, "error", {"detail": str(e)})
+            await send(request, resp, "error", {"detail": str(e)})
         return resp
     # ANCHOR_END: stream_answer
 

@@ -1,4 +1,6 @@
+import asyncio
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -84,6 +86,32 @@ class TestSearch(SelectorLoopTestCase):
         self.assertEqual((await self.find("every-word", "money moves postTransfer"))[0].heading, "Transfers")
         # Quotes still make a phrase, and a minus still excludes.
         self.assertEqual([h.heading for h in await self.find("words", '"SKIP LOCKED" -workers')], [])
+
+    async def test_a_long_question_is_cut_down(self):
+        # Each different word costs Postgres time for every passage that has it, and a question may have 2,000 characters.
+        _, values = search.query("the money moves " * 100 + " ".join(f"w{i}" for i in range(500)), every=False)
+        self.assertEqual(values[:3], ["the", "money", "moves"])
+        self.assertEqual(len(values), search.MAX_TERMS)
+
+    async def test_only_new_documents_are_loaded(self):
+        await self.find("meaning", "money")
+        asked = []
+
+        class Spy:
+            def connection(_):
+                return self.pool.connection()
+
+        load = search.VectorIndex.load
+
+        async def spy(index, conn, documents):
+            asked.append(len(documents))
+            return await load(index, conn, documents)
+
+        with mock.patch.object(search.VectorIndex, "load", spy):
+            await add_document(self.pool, self.embedder, "zoo", [("Zebras", "zebra quagga okapi")])
+            found = await asyncio.gather(*(self.find("meaning", "zebra quagga okapi") for _ in range(6)))
+        self.assertEqual(asked, [1], "six questions at once: one load, of the one new document")
+        self.assertEqual({hits[0].heading for hits in found}, {"Zebras"})
 
     async def test_hits_carry_their_document(self):
         hit = (await self.find("words", "postTransfer"))[0]

@@ -145,7 +145,7 @@ end, only the format. I read all 32 answers and judged them:
 | **A: refusal first, format last** | 8 | 4 | **12** |
 | B: format only | 9 | 2 | 11 |
 
-Neither gave an empty answer, or took one back.
+Neither gave an empty answer, or took one back. (What I counted as correct is in `book/data/rag-practice-verdicts.txt`, so you can disagree.)
 
 12 to 11 is no victory. With 16 questions, one more or less is chance. I chose A for the *kind* of mistake. Asked how to log in with a
 Google account, which our ledger can't do, B wrote that it "would be a wise choice", and cited passage 3. A said "I don't know". (Then it

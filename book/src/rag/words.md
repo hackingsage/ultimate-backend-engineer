@@ -92,9 +92,15 @@ because of how questions look. Here's how it builds the query:
 {{#include ../../../rag/rag/search.py:query}}
 ```
 
-It cuts the question into parts: phrases in quotes, words with a minus, and all other words. Each wanted part becomes a small query, and
+It cuts the question into parts: phrases in quotes, words with a minus, and all other words. Each part counts once, and only the first 32
+(`MAX_TERMS`). Each wanted part becomes a small query, and
 `||` joins them with *or*. Each unwanted part is added with `&& !!`: *and not*. So `"skip locked" -workers` still means what you'd expect.
 Quotes keep two words together, and the minus still throws out every passage about workers.
+
+Why a limit? Every word costs time for each passage that contains it. A question may have 2,000 characters, and in our first version the worst
+one we could think of kept Postgres busy for 6.5 seconds, with this small book. A few people who ask such questions together would use up all
+connections, and then nobody can even upload a document. With the limit, it takes 0.6 seconds. And whatever takes longer than 5 seconds
+is given up (`SLOW`).
 
 With this rule, the right passage was among the first five for 23 of the 52 questions. Postgres's own rule is still there as the mode
 `every-word`, so that you can compare.

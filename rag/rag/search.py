@@ -27,6 +27,8 @@ class Hit:
 # ANCHOR: by_words
 # ANCHOR: query
 # A question splits into phrases in quotes, words to leave out (-word), and the other words.
+MAX_TERMS = 32  # different words of a question that count. Each costs time for every passage that has it
+SLOW = "set local statement_timeout = '5s'"  # a search that takes longer is given up, and its connection is free again
 PARTS = re.compile(r'"[^"]*"|\S+')
 
 
@@ -34,13 +36,15 @@ def query(question: str, every: bool) -> tuple[str, list[str]]:
     """The tsquery for a question, as SQL with placeholders, and the values that go into them.
 
     Postgres's own websearch_to_tsquery wants *every* word. A question in everyday words rarely has all of them in one passage, so by
-    default any word counts. ts_rank_cd ranks by how often the words appear; it doesn't know which of them are rare. Phrases and -words keep their meaning.
+    default any word counts. ts_rank_cd ranks by how often the words appear; it doesn't know which of them are rare. Phrases and -words
+    keep their meaning.
     """
     question = question.replace("\x00", " ")  # Postgres text can't hold a NUL
     if every:
         return "websearch_to_tsquery('english', %s)", [question]
     wanted, unwanted = [], []
-    for part in PARTS.findall(question):
+    # Each part once, in the order of the question.
+    for part in list(dict.fromkeys(PARTS.findall(question.lower())))[:MAX_TERMS]:
         (unwanted if part.startswith("-") and len(part) > 1 else wanted).append(part.lstrip("-") if part.startswith("-") else part)
     if not wanted:
         return "''::tsquery", []
@@ -55,6 +59,7 @@ def query(question: str, every: bool) -> tuple[str, list[str]]:
 async def by_words(pool: AsyncConnectionPool, question: str, k: int, every: bool = False) -> list[Hit]:
     q, values = query(question, every)
     async with pool.connection() as conn:
+        await conn.execute(SLOW)
         rows = await (await conn.execute(
             f"""
             select p.id, p.document_id::text, d.title, p.heading, p.text, ts_rank_cd(p.words, t.q) as score
@@ -80,30 +85,48 @@ class VectorIndex:
 
     def __init__(self, dims: int):
         self.version: str | None = None
+        self.lock = asyncio.Lock()
+        self.documents: list = []  # for each row, whose passage it is
         self.ids = np.zeros(0, np.int64)
         self.vectors = np.zeros((0, dims), np.float32)
 
     # ANCHOR: refresh
     async def refresh(self, pool: AsyncConnectionPool) -> None:
-        """Reloads when the set of ready documents has changed. A ready document's passages never change, so that's enough."""
+        """Brings the index up to date when the set of ready documents has changed. A ready document's passages never change."""
         async with pool.connection() as conn:
-            # The version is read first: a document that becomes ready meanwhile is loaded now, and again next time. Never missed.
-            (version,) = await (await conn.execute(
-                "select md5(coalesce(string_agg(id::text, ',' order by id), '')) from documents where state = 'ready'"
-            )).fetchone()
+            if await self.ready_version(conn) == self.version:
+                return
+        async with self.lock, pool.connection() as conn:  # many questions at once: one loads, the others wait for it
+            # The version is read first: a document that becomes ready meanwhile is loaded now or next time. Never missed.
+            version = await self.ready_version(conn)
             if version == self.version:
                 return
-            rows = await (await conn.execute(
-                """
-                select p.id, p.embedding from passages p join documents d on d.id = p.document_id
-                where d.state = 'ready' order by p.id
-                """
-            )).fetchall()
-        # All three at once, with no await between: a question never sees ids from one load and numbers from another.
-        self.version = version
-        self.ids = np.array([r[0] for r in rows], np.int64)
-        self.vectors = np.array([r[1] for r in rows], np.float32).reshape(len(rows), self.vectors.shape[1])
+            ready = {r[0] for r in await (await conn.execute("select id from documents where state = 'ready'")).fetchall()}
+            new = await self.load(conn, list(ready - set(self.documents)))
+        keep = np.array([d in ready for d in self.documents], bool)
+        documents = [d for d in self.documents if d in ready] + new[0]
+        ids, vectors = np.concatenate([self.ids[keep], new[1]]), np.concatenate([self.vectors[keep], new[2]])
+        # All at once, with no await between: a question never sees ids from one load and numbers from another.
+        self.version, self.documents, self.ids, self.vectors = version, documents, ids, vectors
     # ANCHOR_END: refresh
+
+    async def ready_version(self, conn) -> str:
+        return (await (await conn.execute(
+            "select md5(coalesce(string_agg(id::text, ',' order by id), '')) from documents where state = 'ready'"
+        )).fetchone())[0]
+
+    # ANCHOR: load
+    async def load(self, conn, documents: list) -> tuple[list, np.ndarray, np.ndarray]:
+        """The passages of these documents: whose they are, their ids and their numbers."""
+        # array_send gives an array the way Postgres sends it: a header of 20 bytes, then for each number its length and its 4 bytes.
+        # numpy reads all of them in one go. Turning millions of numbers into Python objects first is what takes the time.
+        rows = await (await conn.execute(
+            "select document_id, id, array_send(embedding) from passages where document_id = any(%s) order by id", (documents,), binary=True
+        )).fetchall()
+        dims = self.vectors.shape[1]
+        numbers = np.frombuffer(b"".join(r[2][20:] for r in rows), [("length", ">i4"), ("number", ">f4")])["number"]
+        return [r[0] for r in rows], np.array([r[1] for r in rows], np.int64), numbers.astype(np.float32).reshape(len(rows), dims)
+    # ANCHOR_END: load
 
     # ANCHOR: nearest
     def nearest(self, vector: np.ndarray, k: int) -> list[tuple[int, float]]:

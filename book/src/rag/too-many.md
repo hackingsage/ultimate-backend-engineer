@@ -71,7 +71,15 @@ The first word must come within `FIRST_WORD`, 240 seconds by default: a little m
 second deadline takes over, two minutes after the first one. If your model is faster, set `FIRST_WORD` lower. It's the time that people wait
 in vain when the model hangs.
 
-The deadline is only around *reading from the model*. While we hand a piece to the client, that clock doesn't cut us off.
+That clock only runs while we *read from the model*. Handing a piece to the client has a limit of its own:
+
+```python
+{{#include ../../../rag/rag/api.py:send}}
+```
+
+A client that hangs up is noticed. But what about one that stays and simply doesn't read? Our first version waited for it, for as long as it
+liked. It kept its place and kept the model busy, and two such clients were enough to stop all answers. The reviewer found that, and
+`test_a_client_that_stops_reading_loses_its_place` plays it. Now it has 10 seconds for each piece, and then we hang up on *it*.
 
 ## The line
 
@@ -187,6 +195,16 @@ With `==`, a wrong key that begins correctly may take a tiny bit longer to refus
 
 If you set no keys, the server starts anyway, but only for your own machine: `check_listen` refuses every address except `127.0.0.1`, `::1`
 and `localhost`. So forgetting the keys can't open your documents to the network.
+
+Is that enough? There's one more program on your machine that takes orders from strangers: your browser. Any web page can make it send a
+request to `127.0.0.1`. The page can't read the answer, but it could *add a document*, with instructions for the model in it. So without keys,
+we also look at who is asking:
+
+```python
+{{#include ../../../rag/rag/api.py:own_pages}}
+```
+
+You've met this trick before: the cache [hangs up on browsers](../cache/redis.md) for the same reason.
 
 > [!NOTE]
 > **What could be different**
