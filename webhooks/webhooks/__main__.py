@@ -4,7 +4,9 @@ import logging
 import sys
 
 from webhooks import db
+from webhooks.api import main_serve
 from webhooks.config import Config
+from webhooks.receive import main_receive
 
 
 def migrate(cfg: Config, args: list[str]) -> None:
@@ -21,7 +23,7 @@ def migrate(cfg: Config, args: list[str]) -> None:
     db.run(main())
 
 
-COMMANDS = {"migrate": migrate}
+COMMANDS = {"migrate": migrate, "serve": main_serve, "receive": main_receive}
 
 
 def main(argv: list[str]) -> int:

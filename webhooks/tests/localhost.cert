@@ -1,0 +1,23 @@
+A key and a self-signed certificate for tests/test_call.py. They're public, so they protect nothing: never use them for anything else.
+Made once, because Python's standard library can't make certificates, and valid for 100 years, for the name localhost only:
+
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 36500 -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost" -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,digitalSignature,keyCertSign" -keyout key -out certificate
+
+-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgRysXCHTQRWQxA+ol
+CY/2U/f4acf3Ig1N99IGljuuiFyhRANCAASelnQ3doEFy91nAqffn6NJQSrIXx4L
+R/InqirtHRKd/UagcV5oFWtpp5PPbm65GQ4XU9Xc1kDs+oKGVwlv4DDJ
+-----END PRIVATE KEY-----
+-----BEGIN CERTIFICATE-----
+MIIBpjCCAUugAwIBAgIUGbq5OyLH+bJhvNb1xJPiKWY7pV4wCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIyMjE1MjM0NloYDzIxMjYxMTI4
+MTUyMzQ2WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO
+PQMBBwNCAASelnQ3doEFy91nAqffn6NJQSrIXx4LR/InqirtHRKd/UagcV5oFWtp
+p5PPbm65GQ4XU9Xc1kDs+oKGVwlv4DDJo3kwdzAdBgNVHQ4EFgQUYMs5DTAZHegG
+LAeR3H4FeRzALiQwHwYDVR0jBBgwFoAUYMs5DTAZHegGLAeR3H4FeRzALiQwFAYD
+VR0RBA0wC4IJbG9jYWxob3N0MA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQD
+AgKEMAoGCCqGSM49BAMCA0kAMEYCIQD2xiADrfU6jbnknZ8hER3XrkkKfSaa/CPJ
+5kACwEOkAQIhAN0QC8UGD0mFZo5/EUXdKaHBHgGU2PkeMv/vlIruoHLk
+-----END CERTIFICATE-----
