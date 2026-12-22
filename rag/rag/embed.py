@@ -9,7 +9,7 @@ from typing import Protocol
 
 import numpy as np
 import onnxruntime
-from tokenizers import Padding, Tokenizer, Truncation
+from tokenizers import Tokenizer
 
 # The model's repository at one commit, so that a download today and one next year give the same bytes.
 BASE_URL = "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
@@ -18,7 +18,7 @@ FILES = {
     "onnx/model.onnx": ("model.onnx", "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452"),
     "tokenizer.json": ("tokenizer.json", "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"),
 }
-MAX_TOKENS = 256  # what the model was trained with; the rest of a longer text is cut off
+MAX_TOKENS = 256  # the most the model reads at once, with the two marks around every text; longer texts are read in pieces
 
 
 class Embedder(Protocol):
@@ -44,9 +44,7 @@ class OnnxEmbedder:
 
     def __init__(self, model_dir: Path):
         tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
-        tokenizer.truncation = Truncation(max_length=MAX_TOKENS)
-        # A batch is one matrix: shorter texts are padded to the longest. (The file pads everything to 128.)
-        tokenizer.padding = Padding(pad_id=0, pad_token="[PAD]")
+        tokenizer.truncation = tokenizer.padding = None  # the file cuts and pads at 128 tokens; embed does both itself
         self.tokenizer = tokenizer.compile()
         self.session = onnxruntime.InferenceSession(str(model_dir / "model.onnx"), providers=["CPUExecutionProvider"])
 
@@ -54,13 +52,25 @@ class OnnxEmbedder:
     def embed(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.zeros((0, self.dims), np.float32)
-        encodings = self.tokenizer.encode_batch(texts)
-        ids = np.array([e.ids for e in encodings], np.int64)
-        mask = np.array([e.attention_mask for e in encodings], np.int64)
-        (tokens,) = self.session.run(None, {"input_ids": ids, "attention_mask": mask, "token_type_ids": np.zeros_like(ids)})
-        # The mean over the real tokens only: padding is 0 in the mask, so it adds nothing and isn't counted.
-        weights = mask[:, :, None].astype(np.float32)
-        return normalise((tokens * weights).sum(axis=1) / weights.sum(axis=1))
+        sums, counts = np.zeros((len(texts), self.dims), np.float32), np.zeros((len(texts), 1), np.float32)
+        pieces = []  # (row, tokens): a text longer than the model can read becomes several pieces
+        for row, e in enumerate(self.tokenizer.encode_batch(texts)):
+            start, *body, end = e.ids  # the marks [CLS] and [SEP], which every piece needs
+            for i in range(0, max(len(body), 1), MAX_TOKENS - 2):
+                pieces.append((row, [start, *body[i : i + MAX_TOKENS - 2], end]))
+        for i in range(0, len(pieces), 32):
+            part = pieces[i : i + 32]
+            # A batch is one matrix: shorter pieces are padded to the longest.
+            mask = np.zeros((len(part), max(len(p) for _, p in part)), np.int64)
+            ids = np.zeros_like(mask)
+            for n, (_, p) in enumerate(part):
+                ids[n, : len(p)], mask[n, : len(p)] = p, 1
+            (tokens,) = self.session.run(None, {"input_ids": ids, "attention_mask": mask, "token_type_ids": np.zeros_like(ids)})
+            # Padding is 0 in the mask, so it adds nothing and isn't counted.
+            for n, (row, p) in enumerate(part):
+                sums[row] += (tokens[n] * mask[n, :, None]).sum(axis=0)
+                counts[row] += len(p)
+        return normalise(sums / counts)  # the mean over all of a text's tokens, whichever piece they were in
     # ANCHOR_END: embed
 
 
