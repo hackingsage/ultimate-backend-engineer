@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import unittest
+from unittest import mock
 from datetime import timedelta
 from pathlib import Path
 
@@ -163,6 +165,30 @@ class QueueCase(SelectorLoopTestCase):
         return job["state"] == "done" and job["attempts"] == attempts
 
 
+class StoppingTest(unittest.IsolatedAsyncioTestCase):
+    async def test_a_stopped_worker_waits_for_its_work_to_end(self):
+        # Cancelling only asks. If the worker left at once, the pool could be closed under a query that is still being rolled back.
+        started, ended = asyncio.Event(), False
+
+        async def slow_to_end(*args):
+            nonlocal ended
+            started.set()
+            try:
+                await asyncio.sleep(60)
+            finally:
+                await asyncio.sleep(0.1)
+                ended = True
+
+        with mock.patch("rag.ingest.read_in", slow_to_end):
+            worker = asyncio.create_task(ingest.Worker(None, None, None).do(
+                {"job": {"id": "j", "payload": {"document": "d", "attempt": 1}}, "token": "t", "lease_seconds": 30}))
+            await started.wait()
+            worker.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await worker
+        self.assertTrue(ended)
+
+
 class WorkerTest(QueueCase):
     async def test_reads_in_and_completes(self):
         doc = await add_document(self.pool, document(4, sections=50))
@@ -177,6 +203,7 @@ class WorkerTest(QueueCase):
         self.start(StandIn(hook=deleter(self.pool, doc)))
         await until(lambda: self.is_done(doc, 1), 20, "job done")
 
+    # ANCHOR: lost_job_test
     async def test_lost_job_is_added_by_the_check(self):
         lost = await add_document(self.pool, document(6), age=timedelta(minutes=2))
         await add_document(self.pool, document(7))  # too young to count as lost
@@ -188,6 +215,7 @@ class WorkerTest(QueueCase):
         self.start(StandIn())
         await until(lambda: self.is_done(lost, 2), 20, "job done")
         self.assertEqual(await self.state(lost), "ready")
+    # ANCHOR_END: lost_job_test
 
     async def test_dead_job_fails_the_document(self):
         doc = await add_document(self.pool, document(8))
@@ -231,6 +259,7 @@ class CrashTest(SelectorLoopTestCase):
         rnd = random.Random(seed)
         logs = Path(tempfile.mkdtemp())
         ready_at_kill = []
+        # ANCHOR: crash_kills
         for i in range(self.KILLS):
             worker = self.worker_process(pool_url, logs / f"{i}.log")
             await asyncio.sleep(rnd.uniform(1.0, 2.0))
@@ -239,6 +268,7 @@ class CrashTest(SelectorLoopTestCase):
             ready_at_kill.append(await one(pool, "select count(*) from documents where state = 'ready'"))
 
         final = self.worker_process(pool_url, logs / "final.log")
+        # ANCHOR_END: crash_kills
         self.addCleanup(lambda: (final.kill(), final.wait()))
 
         async def all_ready():
@@ -250,6 +280,7 @@ class CrashTest(SelectorLoopTestCase):
             raise AssertionError(f"seed {seed}, ready at each kill {ready_at_kill}, logs in {logs}")
         print(f"\ncrash test: seed {seed}, documents ready at each kill: {ready_at_kill}", file=sys.stderr)
 
+        # ANCHOR: crash_checks
         async with pool.connection() as conn:
             for doc, text in texts.items():
                 got = await (
@@ -260,7 +291,9 @@ class CrashTest(SelectorLoopTestCase):
             self.assertEqual(twice, [], "numbers saved more than once for these passages")
             self.assertEqual(await one(pool, "select count(*) from passages where embedding is null"), 0)
             self.assertEqual(await one(pool, "select count(distinct passage_id) from embedding_writes"), self.SECTIONS * self.DOCUMENTS)
+        # ANCHOR_END: crash_checks
 
+    # ANCHOR: count_writes
     async def count_writes(self, pool):
         """Counts every save of a passage's numbers, in the test's own schema.
 
@@ -278,6 +311,7 @@ class CrashTest(SelectorLoopTestCase):
                 """create trigger count_write after update of embedding on passages
                     for each row when (new.embedding is not null) execute function count_write()"""
             )
+    # ANCHOR_END: count_writes
 
     def worker_process(self, db_url: str, log: Path) -> subprocess.Popen:
         env = os.environ | {

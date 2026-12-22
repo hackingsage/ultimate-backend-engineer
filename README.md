@@ -148,6 +148,19 @@ go run . cli read http://127.0.0.1:9001 ledger.entries 0 0
 
 To send the ledger's events there, start the ledger with `$env:BROKER_URL = "http://127.0.0.1:9001"`.
 
+## Project 6: the RAG platform
+
+Ask questions about your documents, and get answers that name their sources. Python; the first customer of the job queue from another language.
+
+| | |
+|---|---|
+| Finding | by words, by meaning, and both: the right passage is among the first five for 23, 32 and 36 of 52 test questions about this book. [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/rag/measuring.html) |
+| Reading in | through the job queue; a test kills workers at random, and no passage is missing, double, or computed twice |
+| Answering | streamed from any OpenAI-style server, such as [our inference engine](https://github.com/hackingsage/inference-engine), with numbered sources; two at a time, eight in line, then an honest `429` |
+| Honest limits | a small model can be confidently wrong and still cite a passage. [What we saw](https://hackingsage.github.io/ultimate-backend-engineer/rag/answering.html) |
+
+The book's chapter [Asking Your Documents](https://hackingsage.github.io/ultimate-backend-engineer/rag/asking.html) has the whole setup.
+
 ## Tests
 
 ```powershell

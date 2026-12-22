@@ -25,6 +25,7 @@ class Hit:
 
 
 # ANCHOR: by_words
+# ANCHOR: query
 # A question splits into phrases in quotes, words to leave out (-word), and the other words.
 PARTS = re.compile(r'"[^"]*"|\S+')
 
@@ -33,7 +34,7 @@ def query(question: str, every: bool) -> tuple[str, list[str]]:
     """The tsquery for a question, as SQL with placeholders, and the values that go into them.
 
     Postgres's own websearch_to_tsquery wants *every* word. A question in everyday words rarely has all of them in one passage, so by
-    default any word counts, and ts_rank_cd puts the passages with more of them first. Phrases and -words keep their meaning.
+    default any word counts. ts_rank_cd ranks by how often the words appear; it doesn't know which of them are rare. Phrases and -words keep their meaning.
     """
     question = question.replace("\x00", " ")  # Postgres text can't hold a NUL
     if every:
@@ -47,8 +48,10 @@ def query(question: str, every: bool) -> tuple[str, list[str]]:
     sql = "(" + " || ".join(["websearch_to_tsquery('english', %s)"] * len(wanted)) + ")"
     sql += "".join(" && !!websearch_to_tsquery('english', %s)" for _ in unwanted)
     return sql, wanted + unwanted
+# ANCHOR_END: query
 
 
+# ANCHOR: words_sql
 async def by_words(pool: AsyncConnectionPool, question: str, k: int, every: bool = False) -> list[Hit]:
     q, values = query(question, every)
     async with pool.connection() as conn:
@@ -65,6 +68,7 @@ async def by_words(pool: AsyncConnectionPool, question: str, k: int, every: bool
             (*values, k),
         )).fetchall()
     return [Hit(*row) for row in rows]
+# ANCHOR_END: words_sql
 # ANCHOR_END: by_words
 
 
@@ -79,6 +83,7 @@ class VectorIndex:
         self.ids = np.zeros(0, np.int64)
         self.vectors = np.zeros((0, dims), np.float32)
 
+    # ANCHOR: refresh
     async def refresh(self, pool: AsyncConnectionPool) -> None:
         """Reloads when the set of ready documents has changed. A ready document's passages never change, so that's enough."""
         async with pool.connection() as conn:
@@ -98,6 +103,7 @@ class VectorIndex:
         self.version = version
         self.ids = np.array([r[0] for r in rows], np.int64)
         self.vectors = np.array([r[1] for r in rows], np.float32).reshape(len(rows), self.vectors.shape[1])
+    # ANCHOR_END: refresh
 
     # ANCHOR: nearest
     def nearest(self, vector: np.ndarray, k: int) -> list[tuple[int, float]]:
@@ -154,8 +160,10 @@ async def search(
         return await by_words(pool, question, k, every=True)
     if mode == "meaning":
         return await by_meaning(pool, index, embedder, question, k)
+    # ANCHOR: both
     if mode == "both":
         n = max(k, CANDIDATES)
         lists = await asyncio.gather(by_words(pool, question, n), by_meaning(pool, index, embedder, question, n))
         return fuse(list(lists), k)
+    # ANCHOR_END: both
     raise ValueError(f"mode must be one of {', '.join(MODES)}, not {mode!r}")

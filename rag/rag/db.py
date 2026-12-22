@@ -10,6 +10,7 @@ from psycopg_pool import AsyncConnectionPool
 MIGRATE_LOCK = 6_201_001  # any number that no other program uses on this database
 
 
+# ANCHOR: run
 def run(main):
     """asyncio.run, with the event loop that psycopg needs on Windows.
 
@@ -19,14 +20,18 @@ def run(main):
     if sys.platform == "win32":
         return asyncio.run(main, loop_factory=asyncio.SelectorEventLoop)
     return asyncio.run(main)
+# ANCHOR_END: run
 
 
+# ANCHOR: connect
 async def connect(url: str, max_size: int = 10) -> AsyncConnectionPool:
     pool = AsyncConnectionPool(url, min_size=1, max_size=max_size, open=False)
     await pool.open(wait=True, timeout=10)
     return pool
+# ANCHOR_END: connect
 
 
+# ANCHOR: migrate
 async def migrate(pool: AsyncConnectionPool) -> list[str]:
     """Applies the migrations that haven't run yet, in the order of their names. Returns their names."""
     files = sorted(
@@ -44,3 +49,4 @@ async def migrate(pool: AsyncConnectionPool) -> list[str]:
                 await conn.execute("insert into schema_migrations (name) values (%s)", (f.name,))
                 applied.append(f.name)
     return applied
+# ANCHOR_END: migrate

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import hmac
 import ipaddress
@@ -30,6 +31,7 @@ AddJob = Callable[[str, int], Awaitable[object]]  # (document_id, attempt)
 MAX_TEXT = 1 << 20  # bytes of UTF-8
 MAX_BODY = 8 << 20  # JSON escapes can make a 1 MiB text several times longer on the wire
 MAX_TITLE = 500  # shortcut: chosen, not measured; raise it if real titles are longer
+QUEUE_WAIT = 2.0  # seconds an upload waits for the job queue at most
 MAX_QUESTION = 2000  # shortcut: chosen, not measured; a question is a sentence or two
 MAX_K = 20
 MODES = ("words", "meaning", "both")
@@ -67,6 +69,7 @@ async def problems(request: web.Request, handler) -> web.StreamResponse:
         return Problem(500, "internal", "something went wrong on our side").response()
 
 
+# ANCHOR: keys
 def check_keys(api_keys: Sequence[str]):
     @web.middleware
     async def keys(request: web.Request, handler) -> web.StreamResponse:
@@ -80,8 +83,10 @@ def check_keys(api_keys: Sequence[str]):
         return await handler(request)
 
     return keys
+# ANCHOR_END: keys
 
 
+# ANCHOR: check_listen
 def check_listen(host: str, api_keys: Sequence[str]) -> None:
     """Without keys, anybody who can reach us could read every document. So then only this machine may."""
     if api_keys:
@@ -92,8 +97,10 @@ def check_listen(host: str, api_keys: Sequence[str]) -> None:
         local = False
     if not local:
         raise ValueError(f"no API keys are configured, so it may listen only on 127.0.0.1, ::1 or localhost, not {host!r}")
+# ANCHOR_END: check_listen
 
 
+# ANCHOR: listen
 async def listen(app: web.Application, host: str, port: int) -> web.AppRunner:
     """Starts serving. Port 0 picks a free one: see runner.addresses."""
     check_listen(host, app[API_KEYS])
@@ -103,6 +110,7 @@ async def listen(app: web.Application, host: str, port: int) -> web.AppRunner:
     await runner.setup()
     await web.TCPSite(runner, host, port).start()
     return runner
+# ANCHOR_END: listen
 
 
 async def read_json(request: web.Request) -> dict:
@@ -112,6 +120,10 @@ async def read_json(request: web.Request) -> dict:
         raise Problem(400, "invalid_json", "the body isn't valid JSON") from None
     if not isinstance(body, dict):
         raise Problem(400, "invalid_json", "the body must be a JSON object")
+    for value in body.values():
+        # JSON can carry a NUL, which Postgres text can't hold, and half a surrogate pair, which isn't a character at all.
+        if isinstance(value, str) and ("\0" in value or any("\ud800" <= c <= "\udfff" for c in value)):
+            raise Problem(400, "invalid_text", "text may not contain NUL or unpaired surrogates")
     return body
 
 
@@ -154,6 +166,14 @@ def make_app(
     app = web.Application(middlewares=[problems, check_keys(api_keys)], client_max_size=MAX_BODY)
     app[API_KEYS] = tuple(api_keys)
 
+    async def enqueue(id: str, attempt: int) -> None:
+        try:
+            async with asyncio.timeout(QUEUE_WAIT):
+                await add_job(id, attempt)
+        except Exception:
+            log.exception("adding the job for document %s; the check will add it later", id)
+
+    # ANCHOR: add_document
     async def add_document(request: web.Request) -> web.Response:
         body = await read_json(request)
         title, text = body.get("title"), body.get("text")
@@ -166,13 +186,11 @@ def make_app(
         async with pool.connection() as conn:  # commits when the block ends
             cur = await conn.execute("insert into documents (title, text) values (%s, %s) returning id, state, attempt", (title, text))
             id, state, attempt = await cur.fetchone()
-        # After the commit: a worker that took the job at once must find the document. If adding fails, the check that runs every
-        # minute adds it, so the document is saved either way and the answer is the same.
-        try:
-            await add_job(str(id), attempt)
-        except Exception:
-            log.exception("adding the job for document %s; the check will add it later", id)
+        # After the commit: a worker that took the job at once must find the document. If adding fails or takes too long, the check
+        # that runs every minute adds it, so the document is saved either way and the answer is the same.
+        await enqueue(str(id), attempt)
         return web.json_response({"id": str(id), "state": state}, status=201, headers={"Location": f"/v1/documents/{id}"})
+    # ANCHOR_END: add_document
 
     async def get_document(request: web.Request) -> web.Response:
         async with pool.connection() as conn:
@@ -210,10 +228,7 @@ def make_app(
             if found is None:
                 raise Problem(404, "not_found", "no such document")
             raise Problem(409, "not_failed", f"only a failed document can be retried; this one is {found[0]}")
-        try:
-            await add_job(str(id), row[0])
-        except Exception:
-            log.exception("adding the job for document %s; the check will add it later", id)
+        await enqueue(str(id), row[0])
         return web.json_response({"id": str(id), "state": "waiting", "attempt": row[0]}, status=202)
 
     async def search_route(request: web.Request) -> web.Response:
@@ -223,6 +238,7 @@ def make_app(
         return web.json_response({"hits": [asdict(h) for h in hits]})
 
     # ANCHOR: questions
+    # ANCHOR: ask
     async def ask(request: web.Request) -> web.StreamResponse:
         question, mode, k = read_query(await read_json(request))
         counts["questions"] += 1
@@ -231,7 +247,9 @@ def make_app(
                 return await stream_answer(request, question, mode, k)
         except Busy:
             raise Problem(429, "busy", "too many questions are waiting; ask again later", {"Retry-After": RETRY_AFTER}) from None
+    # ANCHOR_END: ask
 
+    # ANCHOR: stream_answer
     async def stream_answer(request: web.Request, question: str, mode: str, k: int) -> web.StreamResponse:
         hits = await search(mode, question, k)
         resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"})
@@ -250,6 +268,7 @@ def make_app(
             counts["answer_errors"] += 1
             await send(resp, "error", {"detail": str(e)})
         return resp
+    # ANCHOR_END: stream_answer
 
     # ANCHOR_END: questions
 

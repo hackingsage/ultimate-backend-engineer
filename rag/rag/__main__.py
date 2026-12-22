@@ -40,6 +40,7 @@ def embedder(cfg: Config):
     return embed.FakeEmbedder() if cfg.embedder == "fake" else embed.OnnxEmbedder(cfg.model_dir)
 
 
+# ANCHOR: work
 def work(cfg: Config, args: list[str]) -> None:
     """Reads documents in, and every minute re-adds the jobs of documents that waited too long."""
     cfg.require("database_url", "queue_url", "queue_producer_token", "queue_worker_token")
@@ -56,6 +57,7 @@ def work(cfg: Config, args: list[str]) -> None:
             await pool.close()
 
     db.run(main())
+# ANCHOR_END: work
 
 
 def model_download(cfg: Config, args: list[str]) -> None:

@@ -3,6 +3,7 @@ import io
 import json
 import time
 import unittest
+from unittest import mock
 
 import aiohttp
 
@@ -37,7 +38,7 @@ async def read_events(resp: aiohttp.ClientResponse) -> list[tuple[str, dict]]:
 class ApiCase(SelectorLoopTestCase):
     """Starts the app the way serve does, with listen, on a free port, against the stand-in engine."""
 
-    async def start(self, pool=None, gate=None, first_word=2.0, total=10.0, keys=(KEY,), hits=HITS):
+    async def start(self, pool=None, gate=None, first_word=2.0, total=10.0, keys=(KEY,), hits=HITS, add_job=None):
         self.llm = FakeLLM()
         await self.llm.start()
         self.addAsyncCleanup(self.llm.close)
@@ -47,14 +48,14 @@ class ApiCase(SelectorLoopTestCase):
             self.searches.append((mode, question, k))
             return hits
 
-        async def add_job(document_id, attempt):
+        async def record_job(document_id, attempt):
             # What a worker taking the job at once would see: is the document already committed?
             async with pool.connection() as conn:
                 row = await (await conn.execute("select state, attempt from documents where id = %s", (document_id,))).fetchone()
             self.jobs.append((document_id, attempt, row))
 
         self.gate = gate or Gate()
-        app = make_app(pool, search, add_job, self.llm.url, keys, first_word=first_word, total=total, gate=self.gate)
+        app = make_app(pool, search, add_job or record_job, self.llm.url, keys, first_word=first_word, total=total, gate=self.gate)
         runner = await listen(app, "127.0.0.1", 0)
         self.addAsyncCleanup(runner.cleanup)
         host, port = runner.addresses[0][:2]
@@ -131,6 +132,7 @@ class QuestionsTest(ApiCase):
 
     # ANCHOR_END: backpressure_test
 
+    # ANCHOR: hanging_up_test
     async def test_hanging_up_frees_the_place_and_cancels_the_model(self):
         await self.start(gate=Gate(running=1, waiting=1), first_word=30.0)  # only hanging up may free anything
         self.llm.hold = asyncio.Event()
@@ -145,6 +147,7 @@ class QuestionsTest(ApiCase):
 
         streaming.cancel()  # hangs up while its answer is being written
         await until(lambda: self.llm.disconnects == 1 and self.gate.running == 0, timeout=1.0)
+    # ANCHOR_END: hanging_up_test
 
     async def test_validation(self):
         await self.start()
@@ -236,6 +239,28 @@ class DocumentsTest(ApiCase):
             self.assertIsNone((await r.json())["error"])
         async with self.http.post("/v1/documents/0190b5d6-0000-7000-8000-000000000000/retry") as r:
             self.assertEqual(r.status, 404)
+
+    async def test_text_that_cant_be_stored(self):
+        # Valid JSON, but Postgres text can't hold a NUL, and half a surrogate pair isn't a character at all.
+        for bad in ("a\\u0000b", "a\\ud800b"):
+            for field in ("title", "text"):
+                body = '{"title": "T", "text": "x"}'.replace('"T"' if field == "title" else '"x"', f'"{bad}"')
+                async with self.http.post("/v1/documents", data=body) as r:
+                    self.assertEqual((r.status, (await r.json(content_type=None))["code"]), (400, "invalid_text"), body)
+            for path in ("/v1/search", "/v1/questions"):
+                async with self.http.post(path, data=f'{{"question": "{bad}"}}') as r:
+                    self.assertEqual(r.status, 400, path)
+
+    async def test_a_hanging_queue_doesnt_hold_up_the_upload(self):
+        async def hang(id, attempt):
+            await asyncio.sleep(30)
+
+        with mock.patch("rag.api.QUEUE_WAIT", 0.2, create=True):
+            await self.start(pool=self.pool, add_job=hang)
+            start = time.monotonic()
+            async with self.http.post("/v1/documents", json={"title": "T", "text": "x"}) as r:
+                self.assertEqual((r.status, (await r.json())["state"]), (201, "waiting"))
+        self.assertLess(time.monotonic() - start, 2)
 
     async def test_limits_and_validation(self):
         async with self.http.post("/v1/documents", json={"title": "T", "text": "x" * ((1 << 20) + 1)}) as r:

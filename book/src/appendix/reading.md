@@ -73,3 +73,14 @@ wins.
   producer.
 - Chris Richardson, [*Transactional outbox*](https://microservices.io/patterns/data/transactional-outbox.html): the pattern of Part V, with
   its relatives.
+
+## Finding and answering
+
+- Lewis et al., 2020, *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks*: where the name RAG comes from.
+- Cormack, Clarke and Büttcher, 2009, *Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods*: two pages, and the
+  60 in our code.
+- Malkov and Yashunin, *Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs*: the index
+  we didn't need.
+- The Postgres manual on [full-text search](https://www.postgresql.org/docs/current/textsearch.html).
+- Python's [*Developing with asyncio*](https://docs.python.org/3/library/asyncio-dev.html): the mistakes everybody makes once.
+- OWASP, [*LLM Prompt Injection Prevention*](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html).

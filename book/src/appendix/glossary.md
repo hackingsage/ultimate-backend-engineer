@@ -80,3 +80,19 @@ Terms in the order you'll usually meet them. The chapter that explains each one 
 | **Outbox** | A table of what still has to be sent, written in the same transaction as the change. [The outbox](../broker/outbox.md) |
 | **Advisory lock** | A lock in Postgres on a number of our choosing, not on a row. [The outbox](../broker/outbox.md) |
 | **Exactly-once effect** | Events may arrive twice, and still count once, because the reader recognises repeats. [At least once, counted once](../broker/once.md) |
+| **RAG** | Retrieval-augmented generation: find the passages first, then let a model answer from them. [Asking your documents](../rag/asking.md) |
+| **Passage** | A piece of a document, small enough to search for and to show to a model. [Asking your documents](../rag/asking.md) |
+| **Event loop** | One thread that runs many tasks, and switches whenever one of them waits. [Python, asynchronously](../rag/asyncio.md) |
+| **Coroutine** | A Python function that can pause at `await` and go on later. [Python, asynchronously](../rag/asyncio.md) |
+| **Full-text search** | Finds texts by their words, whatever the ending: "locks" finds "locked". [Finding by words](../rag/words.md) |
+| **Stop word** | A word like "the" that is in every text and so says nothing. It's left out. [Finding by words](../rag/words.md) |
+| **Embedding** | A list of numbers for a text. Texts that mean something similar get similar numbers. [Finding by meaning](../rag/meaning.md) |
+| **Token (of a model)** | The piece of text that a model reads at once: a word, or part of one. [Finding by meaning](../rag/meaning.md) |
+| **Cosine similarity** | How much two lists of numbers point the same way: 1 is the same direction, 0 is nothing in common. [Finding by meaning](../rag/meaning.md) |
+| **Reciprocal rank fusion** | Combines two result lists by places, not by scores. [Both at once](../rag/both.md) |
+| **Recall@5** | How often the right passage is among the first five. [How do you know?](../rag/measuring.md) |
+| **MRR** | Mean reciprocal rank: 1 for first place, 1/2 for second, and the average of that. [How do you know?](../rag/measuring.md) |
+| **Test set / practice set** | Questions that judge the result, and others that you may tune on. Never the same ones. [How do you know?](../rag/measuring.md) |
+| **Prompt injection** | Text in a document that tries to give the model orders. [Writing the answer](../rag/answering.md) |
+| **Temperature** | How much chance a model may use when it picks the next word. 0 is none. [Writing the answer](../rag/answering.md) |
+| **Server-Sent Events** | One HTTP answer that stays open and brings news piece by piece. [Too many questions](../rag/too-many.md) |

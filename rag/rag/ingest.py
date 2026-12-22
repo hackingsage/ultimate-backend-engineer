@@ -26,12 +26,14 @@ KIND = "rag.ingest"
 BATCH = 32  # passages per call to the model
 
 
+# ANCHOR: add_job
 async def add_job(queue: QueueClient, document_id: UUID | str, attempt: int) -> dict:
     """Asks the queue to read a document in. Safe to repeat: the same key and payload give back the job already there.
 
     Call it after the document is committed: a job for a document that isn't there yet would find nothing, and be done.
     """
     return await queue.add(KIND, {"document": str(document_id), "attempt": attempt}, f"{document_id}:{attempt}")
+# ANCHOR_END: add_job
 
 
 # ANCHOR: read_in
@@ -133,6 +135,8 @@ class Worker:
             keeper.cancel()
             lost = not work.done()
             work.cancel()  # nothing happens if it has finished
+            # Cancelling only asks. Wait until both have ended, so that nobody closes the database under a query of ours.
+            await asyncio.gather(work, keeper, return_exceptions=True)
         if lost:  # the lease is gone: somebody else may have the job now
             log.warning("job %s: lost the lease, stopped", job["id"])
             return

@@ -20,10 +20,11 @@ prompts read by the processor, 20 consecutive questions of a run that was stoppe
 prompts read by the GPU (Intel Arc, in the same laptop): median 12.4, from 7.1 to 21.0 (first prompt); median 12.6, 7.8 to 21.1 (second)
 # the prompt decides more than anything else
 #                                          only citations   answered, then added "I don't know"   refused, of the 10 unanswerable
-first prompt: instructions before passages 21 of 62         0 of 62                               7 of 10
+first prompt: instructions before passages 22 of 62         0 of 62                               7 of 10
 second: repeated after, refusal last       0 of 62          37 of 62                              8 of 10
 # two more prompts on a practice set of 16 other questions (12 answerable, 4 not); correct as judged by reading. Raw: rag-practice-*.json
 prompt A: refusal first, format last       0 of 16          0 of 16      refused 4 of 4   correct: 8 of 12 + 4 of 4 = 12 of 16   (chosen)
 prompt B: format only                      0 of 16          0 of 16      refused 2 of 4   correct: 9 of 12 + 2 of 4 = 11 of 16
 # prompt A on the test set was stopped after 5 questions: too few to say anything. To run it: python -m rag eval answers
+# first words on the practice set, by the GPU: 10.0 to 32.7 s
 # citations outside the passages given: 0 in every run

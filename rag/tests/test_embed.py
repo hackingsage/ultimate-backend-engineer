@@ -59,6 +59,7 @@ class TestOnnxEmbedder(unittest.TestCase):
         alone = np.vstack([model.embed([t]) for t in texts])
         np.testing.assert_allclose(together, alone, atol=1e-5)
 
+    # ANCHOR: long_text
     def test_the_end_of_a_long_text_counts(self):
         # The model reads 256 tokens at most. What comes after them must still change the numbers, or a search can never find it.
         model = embed.OnnxEmbedder(MODEL_DIR)
@@ -66,6 +67,7 @@ class TestOnnxEmbedder(unittest.TestCase):
         plain, with_end = model.embed([start, start + "Passwords are hashed with Argon2id. " * 40])
         question = model.embed(["How are passwords hashed?"])[0]
         self.assertGreater(question @ with_end, question @ plain + 0.1)
+        # ANCHOR_END: long_text
         long, short = "word " * 2000, "a short one"
         np.testing.assert_allclose(model.embed([long, short]), np.vstack([model.embed([long]), model.embed([short])]), atol=1e-5)
 

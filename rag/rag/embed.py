@@ -11,6 +11,7 @@ import numpy as np
 import onnxruntime
 from tokenizers import Tokenizer
 
+# ANCHOR: pinned
 # The model's repository at one commit, so that a download today and one next year give the same bytes.
 BASE_URL = "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 # Where each file is in the repository: its name here, and its SHA-256.
@@ -18,6 +19,7 @@ FILES = {
     "onnx/model.onnx": ("model.onnx", "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452"),
     "tokenizer.json": ("tokenizer.json", "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"),
 }
+# ANCHOR_END: pinned
 MAX_TOKENS = 256  # the most the model reads at once, with the two marks around every text; longer texts are read in pieces
 
 

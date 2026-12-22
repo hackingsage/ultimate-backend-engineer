@@ -30,6 +30,7 @@ def load_questions(path: Path) -> dict:
     return data
 
 
+# ANCHOR: contains
 def collapse(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
@@ -38,6 +39,7 @@ def contains(hit: Hit, quote: str) -> bool:
     """Spaces and line breaks aside: how a passage is cut or wrapped mustn't decide whether it answers."""
     quote = collapse(quote)
     return quote in collapse(hit.heading + " " + hit.text) or quote in collapse(hit.text)
+# ANCHOR_END: contains
 
 
 # ANCHOR: recall_and_mrr
@@ -127,6 +129,7 @@ async def run(
 
 
 # ANCHOR: answers
+# ANCHOR: judge_answer
 def refuses(text: str) -> bool:
     """Did the model say that the passages don't contain the answer? Only at the start: small models like to answer and then add it."""
     return plain(text).startswith(("i don't know", "i do not know"))
@@ -144,6 +147,7 @@ def plain(text: str) -> str:
 def says_something(text: str) -> bool:
     """False for an answer that is only citations. All of those can be valid, and the reader still learns nothing."""
     return re.search(r"[^\W\d_]", re.sub(r"\[[^\]]*\]|\b(and|passages?)\b", "", text)) is not None
+# ANCHOR_END: judge_answer
 
 
 async def measure_answers(

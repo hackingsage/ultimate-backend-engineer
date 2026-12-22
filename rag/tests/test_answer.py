@@ -63,7 +63,7 @@ class AnswerTest(unittest.IsolatedAsyncioTestCase):
         body = self.llm.requests[0]
         self.assertTrue(body["stream"])
         self.assertEqual(body["max_tokens"], 400)
-        self.assertEqual(body["temperature"], 0, "the same question and passages give the same answer")
+        self.assertEqual(body["temperature"], 0, "no chance in choosing the words")
         # After thousands of tokens of passages, the instructions at the top are far away. The last lines must say what to do.
         self.assertIn("full sentences", body["messages"][-1]["content"].rsplit("Question:", 1)[1])
         self.assertEqual(body["messages"][0]["role"], "system")

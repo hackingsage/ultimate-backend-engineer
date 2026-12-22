@@ -197,3 +197,36 @@ about 100 ms until a reader has the event.
 **Why.** The next projects are in Python, and need nothing but its standard library. You can try everything with `curl`.
 
 **What we gave up.** Speed: a binary protocol would carry more events per second.
+
+## 24. Search by words and by meaning, and measure both
+
+**Decision.** Passages are found by Postgres's full-text search and by an embedding model. The two lists are combined by rank.
+
+**Why.** [Measured](../rag/measuring.md): the right passage was among the first five for 23 of 52 questions by words, 32 by meaning, and 36 with
+both.
+
+**What we gave up.** A download of about 90 MB, and time on the processor for every passage.
+
+## 25. No vector database
+
+**Decision.** A question is compared with every passage, in memory, with `numpy`.
+
+**Why.** This whole book makes 553 passages. Comparing with all of them is exact and takes no index.
+
+**What we gave up.** Size. With some hundred thousand passages, you'd want an index such as HNSW.
+
+## 26. Two answers at a time, eight in line, and then no
+
+**Decision.** The eleventh question at once gets `429` immediately.
+
+**Why.** The model is slow, and a line that keeps growing helps nobody. An honest "not now" lets the client decide.
+
+**What we gave up.** Some questions that would have been answered after a long wait.
+
+## 27. Prompts are chosen on a practice set
+
+**Decision.** `evals/practice.json` is for trying things out. The test questions only judge.
+
+**Why.** We changed the prompt twice after looking at the test, and noticed that we were starting to [fit it to the test](../rag/answering.md).
+
+**What we gave up.** Certainty about the last step: the final prompt hasn't been run on the whole test set yet.
