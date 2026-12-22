@@ -84,6 +84,19 @@
 - [Too Many Questions](rag/too-many.md)
 - [Breaking It](rag/breaking.md)
 
+# Part VII: Webhooks (Python)
+
+- [Don't Call Us, We'll Call You](webhooks/first-call.md)
+- [Whose News Is It?](webhooks/whose.md)
+- [From the Broker to the Table](webhooks/table.md)
+- [What Waits?](webhooks/lanes.md)
+- [Calling Strangers](webhooks/strangers.md)
+- [Trying Again for Three Days](webhooks/three-days.md)
+- [Is It Really You?](webhooks/signatures.md)
+- [No Doors Into Our Network](webhooks/ssrf.md)
+- [The Other Side](webhooks/receiver.md)
+- [Everything Fails at Once](webhooks/everything.md)
+
 ---
 
 [Glossary](appendix/glossary.md)
