@@ -16,6 +16,7 @@ class Config:
     addr: str = "127.0.0.1:8090"
     model_dir: Path = Path(__file__).resolve().parent.parent / "models"  # rag/models, wherever you start from
     embedder: str = "onnx"  # "fake" gives deterministic numbers without the model, for tests
+    first_word: float = 60.0  # seconds until the model must have written its first word; measured, see the book
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Config":
@@ -23,6 +24,8 @@ class Config:
         given = {f.name: env[f.name.upper()] for f in fields(cls) if env.get(f.name.upper())}
         if "api_keys" in given:
             given["api_keys"] = tuple(k.strip() for k in given["api_keys"].split(",") if k.strip())
+        if "first_word" in given:
+            given["first_word"] = float(given["first_word"])
         if "model_dir" in given:
             given["model_dir"] = Path(given["model_dir"])
         return cls(**given)

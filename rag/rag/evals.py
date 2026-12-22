@@ -1,6 +1,7 @@
 """The test set: how often each way of searching finds the passage that answers a question, and how high it ranks it."""
 
 import json
+import time
 import re
 from pathlib import Path
 
@@ -96,14 +97,14 @@ async def measure(pool: AsyncConnectionPool, embedder: Embedder, questions: dict
 
 def table(results: dict) -> str:
     k = results["k"]
-    lines = [f"{'mode':8} {'kind':13} {'n':>3} {f'recall@{k}':>9} {'MRR':>6}"]
+    lines = [f"{'mode':10} {'kind':13} {'n':>3} {f'recall@{k}':>9} {'MRR':>6}"]
     for mode, numbers in results["modes"].items():
         for kind in (*KINDS, "all"):
             n = numbers[kind]
-            lines.append(f"{mode:8} {kind:13} {n['questions']:3} {n['recall']:9.2f} {n['mrr']:6.2f}")
+            lines.append(f"{mode:10} {kind:13} {n['questions']:3} {n['recall']:9.2f} {n['mrr']:6.2f}")
         scores = [s for s in numbers[UNANSWERABLE]["best"].values() if s is not None]
         found = f"best score: mean {sum(scores) / len(scores):.4f}, max {max(scores):.4f}" if scores else "nothing found"
-        lines.append(f"{mode:8} {UNANSWERABLE:13} {numbers[UNANSWERABLE]['questions']:3}  {found}")
+        lines.append(f"{mode:10} {UNANSWERABLE:13} {numbers[UNANSWERABLE]['questions']:3}  {found}")
     return "\n".join(lines)
 
 
@@ -123,3 +124,76 @@ async def run(
     if out is not None:
         write(results, out)
     return results
+
+
+# ANCHOR: answers
+def refuses(text: str) -> bool:
+    """Did the model say that the passages don't contain the answer?"""
+    return "don't know" in text.lower().replace("\u2019", "'") or "do not know" in text.lower()
+
+
+async def measure_answers(
+    pool: AsyncConnectionPool, embedder: Embedder, questions: dict, llm_url: str, k: int = 5, limit: float = 600.0,
+    progress: Path | None = None,
+) -> dict:
+    """Asks the real model every question, one after the other, with the passages that "both" finds.
+
+    It records what can be checked by a program: how long the first word and the whole answer took, whether every citation points to a
+    passage the model was given, and whether it says "I don't know". Whether an answer is *right* needs a person: the answers are saved
+    for reading.
+    """
+    from rag.answer import AnswerError, answer, citations
+
+    index = search.VectorIndex(embedder.dims)
+    # On a laptop's processor this takes hours. Each answer is saved as soon as it's there, one JSON line each, and a run that starts
+    # again skips what's saved: switching the computer off loses at most the answer in progress.
+    records = []
+    if progress is not None and progress.exists():
+        records = [json.loads(line) for line in progress.read_text(encoding="utf-8").splitlines() if line.strip()]
+    done = {r["id"] for r in records}
+    for q in questions["questions"]:
+        if q["id"] in done:
+            continue
+        hits = await search.search(pool, index, embedder, "both", q["question"], k)
+        found = q["kind"] != UNANSWERABLE and any(contains(h, q["quote"]) for h in hits)
+        start, first, text, error = time.monotonic(), None, "", None
+        try:
+            async for token in answer(llm_url, q["question"], hits, limit, limit):
+                first = first if first is not None else time.monotonic() - start
+                text += token
+        except AnswerError as e:
+            error = str(e)
+        cited, wrong = citations(text, len(hits))
+        records.append({"id": q["id"], "kind": q["kind"], "found": found, "first_word": first, "seconds": time.monotonic() - start,
+                        "cited": cited, "wrong_citations": wrong, "refused": refuses(text), "error": error, "answer": text})
+        if progress is not None:
+            with progress.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(records[-1]) + "\n")
+        print(f"{q['id']} {q['kind']:13} found={found!s:5} first={first or 0:6.1f}s total={records[-1]['seconds']:6.1f}s "
+              f"cited={cited} wrong={wrong} refused={records[-1]['refused']}", flush=True)
+    return {"book_commit": questions["book_commit"], "llm_url": llm_url, "answers": records}
+
+
+def answer_table(results: dict) -> str:
+    rows = results["answers"]
+    done = [r for r in rows if r["error"] is None]
+    firsts = sorted(r["first_word"] for r in done if r["first_word"] is not None)
+    totals = sorted(r["seconds"] for r in done)
+
+    def share(of: list, test) -> str:
+        return f"{sum(1 for r in of if test(r))} of {len(of)}"
+
+    answerable = [r for r in done if r["kind"] != UNANSWERABLE]
+    unanswerable = [r for r in done if r["kind"] == UNANSWERABLE]
+    lines = [
+        f"answers: {len(done)} of {len(rows)} without an error",
+        f"first word: median {firsts[len(firsts) // 2]:.1f} s, from {firsts[0]:.1f} to {firsts[-1]:.1f} s" if firsts else "first word: none",
+        f"whole answer: median {totals[len(totals) // 2]:.1f} s, from {totals[0]:.1f} to {totals[-1]:.1f} s" if totals else "",
+        f"citations outside the passages given: {share(done, lambda r: r['wrong_citations'])}",
+        f"unanswerable, said I don't know: {share(unanswerable, lambda r: r['refused'])}",
+        f"answerable, right passage among the five, said I don't know: {share([r for r in answerable if r['found']], lambda r: r['refused'])}",
+        f"answerable, right passage missing, said I don't know: {share([r for r in answerable if not r['found']], lambda r: r['refused'])}",
+        f"answerable, cited nothing at all: {share([r for r in answerable if not r['refused']], lambda r: not r['cited'])}",
+    ]
+    return "\n".join(lines)
+# ANCHOR_END: answers
