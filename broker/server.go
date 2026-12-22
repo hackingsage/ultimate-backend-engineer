@@ -26,7 +26,7 @@ const (
 	maxBatch    = 4 << 20 // all of one request
 	maxRead     = 4 << 20 // what one read may ask for
 	maxWait     = 10 * time.Second
-	maxWaiting  = 1000 // readers waiting for news at once; the next ones get an empty answer at once
+	maxWaiting  = 1000 // readers waiting for news at once; the next ones get an empty answer after a short pause
 	maxConns    = 2000
 	groupSilent = 10 * time.Second
 )
@@ -380,7 +380,7 @@ func (b *broker) fetch(w http.ResponseWriter, r *http.Request) error {
 	records, err := p.read(offset, maxBytes)
 	if err == nil && len(records) == 0 && wait > 0 {
 		select {
-		case b.waiting <- struct{}{}: // too many waiting already: answer at once, and the reader comes back
+		case b.waiting <- struct{}{}:
 			b.waits.Add(1)
 			ctx, stop := context.WithTimeout(r.Context(), wait) // a reader that hangs up ends this too
 			if p.wait(ctx, offset) {
@@ -389,7 +389,11 @@ func (b *broker) fetch(w http.ResponseWriter, r *http.Request) error {
 			stop()
 			b.waits.Add(-1)
 			<-b.waiting
-		default:
+		default: // too many wait already. Answer empty, but not at once, or the reader would be back at once, again and again
+			select {
+			case <-r.Context().Done():
+			case <-time.After(min(wait, 200*time.Millisecond)):
+			}
 		}
 	}
 	// ANCHOR_END: fetch_wait
@@ -526,9 +530,12 @@ func (b *broker) metrics(w http.ResponseWriter, r *http.Request) {
 }
 
 // serve answers until ctx ends. A limit on connections, and timeouts, so that nobody can make us hold on to them.
+//
+// shortcut: anybody who can reach the port can open all maxConns connections, password or not, and keep them busy with
+// /healthz. The broker belongs on a private network. If it can't be, limit connections per address in front of it.
 func (b *broker) serve(ctx context.Context, ln net.Listener) error {
 	srv := &http.Server{Handler: b.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second,
-		WriteTimeout: maxWait + 20*time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10}
+		WriteTimeout: maxWait + 20*time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	go b.forgetLoop(ctx)
 	go func() {
 		<-ctx.Done()

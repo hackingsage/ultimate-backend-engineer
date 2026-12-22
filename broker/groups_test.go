@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -559,4 +560,21 @@ func TestGroupConcurrent(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+// On Windows, group-A.json and group-a.json are the same file. Two groups would share progress and generations.
+func TestGroupNamesInLowerCase(t *testing.T) {
+	t.Parallel()
+	g, err := openGroups(osFS{}, t.TempDir(), time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"A", "Billing", "a-B"} {
+		if _, err := g.join(name, "m", map[string]int{"t": 1}, time.Now()); err == nil {
+			t.Errorf("group %q was accepted", name)
+		}
+	}
+	if _, err := g.join("billing", strings.Repeat("m", 201), map[string]int{"t": 1}, time.Now()); err == nil {
+		t.Error("a member name of 201 bytes was accepted")
+	}
 }

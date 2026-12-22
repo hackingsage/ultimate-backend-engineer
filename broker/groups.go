@@ -23,7 +23,7 @@ var (
 )
 
 // Group names become file names, so only harmless characters.
-var groupName = regexp.MustCompile(`^[a-zA-Z0-9._-]{1,100}$`)
+var groupName = regexp.MustCompile(`^[a-z0-9._-]{1,100}$`) // lower case: on Windows, group-A.json and group-a.json are one file
 
 // ANCHOR: state
 
@@ -209,8 +209,8 @@ func (gr *group) assign(member string) map[string][]int {
 func (g *groups) join(group, member string, topics map[string]int, now time.Time) (assignment, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if member == "" || len(topics) == 0 {
-		return assignment{}, fmt.Errorf("%w: a member needs a name and topics", errInvalid)
+	if member == "" || len(member) > 200 || len(topics) == 0 {
+		return assignment{}, fmt.Errorf("%w: a member needs a name of up to 200 bytes, and topics", errInvalid)
 	}
 	for _, n := range topics {
 		if n < 1 {

@@ -159,6 +159,13 @@ func openSegment(fs fsys, name string, base int64, last bool) (s *segment, cut i
 		}
 		s.add(size, r.Time)
 	}
+	// If the process died between a write and its sync, the system may still hold those records in memory, and we've just read
+	// them back. Readers may only see what's on the disk: a power cut could still take these away, after readers acted on them.
+	if last {
+		if err := f.Sync(); err != nil {
+			return nil, 0, err
+		}
+	}
 	return s, 0, nil
 }
 

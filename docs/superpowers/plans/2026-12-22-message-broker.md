@@ -25,7 +25,7 @@ its own. Book, commit and measuring rules as before. Nothing is pushed without A
 | `partition.go` | Segments of one partition, the writer that syncs once for many, forgetting old segments |
 | `groups.go` | Members, generations, partitions per member, progress; all of it saved |
 | `server.go` | HTTP: producing, reading with long polls, groups, passwords, limits |
-| `config.go`, `main.go`, `cli.go` | As their names say |
+| `config.go`, `main.go` | As their names say; the command line is in `main.go` |
 
 In `api/`: a migration for `outbox`, rows written in `postTransfer`, `events.go` (the sending task, `events resend`), the cleanup extended, and
 `races_test.go` gets the version that reads "after the last id" and loses events.
@@ -68,7 +68,7 @@ The ledger's event, as JSON: `entry`, `previous` (the account's previous entry i
 
 1. **Storage:** `fs.go`, `segment.go`, `partition.go`, with the power-cut simulation, version C, and damage in the middle.
 2. **Groups:** `groups.go` with frozen members, restarts and many members coming and going.
-3. **The server:** `server.go`, `config.go`, `main.go`, `cli.go`, limits and long polls; a Go test client.
+3. **The server:** `server.go`, `config.go`, `main.go`, limits and long polls; a Go test client.
 4. **The ledger's side:** migration, `postTransfer`, sending task, resend, cleanup, the race that loses entry 8, against a fake broker.
 5. **Together:** the chaos test with ledgers, broker and readers killed; lost disk and resend; the earlier projects' chaos tests with events on.
 6. **Measurements, book, README, CI, clean clone, independent review.** Then ask Arul about pushing.

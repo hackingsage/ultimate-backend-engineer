@@ -39,7 +39,7 @@ func (d *duration) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-var safeName = regexp.MustCompile(`^[a-zA-Z0-9._-]{1,100}$`) // topic names become folder names
+var safeName = regexp.MustCompile(`^[a-z0-9._-]{1,100}$`) // topic names become folder names; on Windows, A and a are one folder
 
 func loadConfig(path string) (config, error) {
 	c := config{Addr: "127.0.0.1:9001", DataDir: "data"}
@@ -74,7 +74,7 @@ func (c *config) check() error {
 	for i := range c.Topics {
 		t := &c.Topics[i]
 		if !safeName.MatchString(t.Name) || seen[t.Name] {
-			return fmt.Errorf("topic %q: every topic needs a name of its own, of letters, digits, '.', '_' and '-'", t.Name)
+			return fmt.Errorf("topic %q: every topic needs a name of its own, of small letters, digits, '.', '_' and '-'", t.Name)
 		}
 		seen[t.Name] = true
 		if t.Partitions < 1 || t.Partitions > 256 {

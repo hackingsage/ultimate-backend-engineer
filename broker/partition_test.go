@@ -446,3 +446,28 @@ func checkAfterCrash(t *testing.T, p *partition, confirmed map[int64]string, tri
 }
 
 // ANCHOR_END: check_after_crash
+
+// The process dies between writing and syncing. The system still has the data in memory, so after a restart it reads back
+// fine. If we served it now, a power cut a moment later could take it away again, after readers had acted on it, and new
+// events would get its offsets. So whatever is served after a restart must survive a power cut.
+func TestProcessCrashThenPowerCut(t *testing.T) {
+	t.Parallel()
+	for seed := range int64(200) {
+		fs := newCrashFS(seed)
+		p := open(t, fs, tiny)
+		fill(t, p, 2)
+		p.sync = func(file) error { return errors.New("the process dies before the sync") }
+		p.append(context.Background(), []record{{Key: []byte("k"), Value: []byte("never confirmed")}})
+		p.close()
+
+		p = open(t, fs, tiny)
+		served, _ := p.read(0, 1<<20)
+		p.close()
+		fs.crash()
+		p = open(t, fs, tiny)
+		if p.next() < int64(len(served)) {
+			t.Fatalf("seed %d: %d records were served after the restart, and only %d survived the power cut", seed, len(served), p.next())
+		}
+		p.close()
+	}
+}

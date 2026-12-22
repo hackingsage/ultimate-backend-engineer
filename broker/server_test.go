@@ -379,3 +379,23 @@ func TestJoinAnswersInLowercase(t *testing.T) {
 		t.Errorf("%v", raw)
 	}
 }
+
+func TestTopicNamesInLowerCase(t *testing.T) {
+	c := config{Addr: "127.0.0.1:1", Topics: []topicConfig{{Name: "Ledger", Partitions: 1}}}
+	if c.check() == nil {
+		t.Error("a topic name with a capital was accepted: on Windows, Ledger and ledger would share a folder")
+	}
+}
+
+// Readers turned away because too many wait already mustn't come back at once, again and again.
+func TestTurnedAwayReadersWait(t *testing.T) {
+	t.Parallel()
+	tb, _ := startBroker(t, t.TempDir(), nil)
+	tb.b.waiting = make(chan struct{}) // no room for anybody
+	start := time.Now()
+	var f fetched
+	tb.call("GET", "/topics/t/partitions/0/events?offset=0&wait_ms=5000", "", nil, &f)
+	if took := time.Since(start); took < 50*time.Millisecond {
+		t.Errorf("answered after %v", took)
+	}
+}

@@ -66,7 +66,7 @@ func (f osFile) Truncate(size int64) error {
 }
 
 func (osFS) Remove(name string) error     { return os.Remove(name) }
-func (osFS) Rename(from, to string) error { return os.Rename(from, to) }
+func (osFS) Rename(from, to string) error { return rename(from, to) }
 func (osFS) MkdirAll(dir string) error    { return os.MkdirAll(dir, 0o755) }
 
 func (osFS) ReadDir(dir string) ([]string, error) {

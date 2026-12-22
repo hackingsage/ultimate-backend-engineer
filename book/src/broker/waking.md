@@ -47,6 +47,15 @@ Throwing them away is exactly right. The producer didn't get its answer, and wil
 Keeping the good one would even be wrong. It would leave a hole at the bad record's offset, and the broker would have to keep track of offsets that
 don't exist. Cutting at the first bad record keeps the log what it must be: a list without gaps.
 
+There's a second case, and our first version got it wrong. The *process* dies, but the computer doesn't. Then nothing is torn: the system still
+has the last records in its memory, and writes them out later. After a restart, the broker reads them back, whole, with correct checksums. They
+were never synced, so nobody was told they're saved. But if the broker served them now, a reader could act on them, and a power cut a moment
+later could still take them away. New events would then get the same offsets.
+
+So after checking the last segment, the broker syncs it, always, before anybody can read. What the reader sees after a restart is on the disk.
+`TestProcessCrashThenPowerCut` plays exactly that story 200 times. The independent review found this; the thousands of power cuts above
+couldn't, because in them the process and the power always died together.
+
 When the broker cuts something, it says so in its log. This is in `newBroker`, which opens every partition at the start:
 
 ```go
@@ -125,7 +134,7 @@ After every reboot, `checkAfterCrash` looks at what's there:
 No gaps. Nothing that nobody sent, so no garbage was taken for a record. Nothing twice. And every confirmed record still there. The broker may
 lose records that were never confirmed; that's allowed. One confirmed record missing, and the test fails.
 
-On my laptop, one run made 4,000 power cuts, and took 8.5 seconds:
+On my laptop, a run makes 4,000 power cuts, and takes 9.1 to 9.5 seconds:
 
 ```powershell
 go test -count=1 -run "PowerCuts" -v .

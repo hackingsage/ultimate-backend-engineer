@@ -67,8 +67,9 @@ of them is still counted as waiting afterwards.
 ### A cap on waiting
 
 `b.waiting` is a channel with room for 1000 tokens (`maxWaiting`). A reader that wants to wait has to put a token in. The `select` with a
-`default` case means: if there's no room, don't wait at all, answer at once. The reader gets an empty answer and comes back, as if its wait
-had been short.
+`default` case means: if there's no room, don't wait for news. The reader gets an empty answer, but only after up to 200 ms. Our first version
+answered at once, and the reviewer pointed out what follows: the reader comes back at once, gets turned away at once, and so on, as fast as
+the machine can go. That's busy polling again, the very thing waiting was meant to stop.
 
 Why a cap, when waiting costs so little? Each waiting reader still holds a connection and a goroutine. Without a cap, a program with a bug that
 opens ten thousand long polls could use up every connection (there's a limit of 2000, `maxConns`), and then producers couldn't get in.
@@ -212,8 +213,9 @@ reader waits for each answer before it asks again. Readers in a group, one per p
    The first is `422` with `beyond_end` and `"next":2`. The second says `{"next":2,"oldest":0}`. The third waits two seconds and says
    `{"events":[],"next":2}`: offset 2 is the end, and a reader may wait there.
 
-2. `TestWaitingForNews` fails. It prints that after about 200 ms it got `{Events:[] Next:0}`: with no room for anybody, nobody waits, and
-   the long poll answers at once, before the event was sent. `TestGoneReadersDontWait` still passes, since nobody waits at all.
+2. `TestWaitingForNews` fails. It prints that after about 200 ms it got `{Events:[] Next:0}`: with no room for anybody, nobody waits for
+   news. The reader is only held back for 200 ms, so that it doesn't come back at once, and then gets an empty answer, although the event
+   arrived meanwhile. `TestTurnedAwayReadersWait` and `TestGoneReadersDontWait` still pass.
 
 3. Its oldest events are more than 7 days old, so their segments may be gone. If its offset was deleted, it gets `410` with `oldest`. It
    has missed events and must not pretend otherwise: for the ledger's events, stop, and have the ledger send them again with `resend`. If

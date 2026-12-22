@@ -163,9 +163,10 @@ still sends.
 Every ledger fills the outbox, always: it's a migration, not a setting. A setting would be one more thing to forget. A ledger that
 lacks it would lose its events, and nobody would notice until a customer asked where their webhook went.
 
-Only the sender is optional. `api serve` starts it when `BROKER_URL` is set. Without a broker, rows pile up, and after 7 days the daily
-cleanup deletes them, so that the table doesn't grow forever. That's not a loss: the entries themselves stay, and `api events resend`
-can put them back (in the [next chapter](once.md)). While the broker is away, transfers go on as usual. `outbox_oldest_seconds` in
+Only the sender is optional. `api serve` starts it when `BROKER_URL` is set. Without a broker, rows pile up. Rows older than 7 days are deleted by the
+cleanup that also deletes old idempotency keys (`DELETE /v1/idempotency-keys`, which an admin or a scheduled job calls), so that the table
+doesn't grow forever. The entries themselves stay. But if the broker comes back after more than 7 days, readers will see a gap where the deleted
+rows were, and stop there, until somebody runs `api events resend` (in the [next chapter](once.md)) for that time. While the broker is away, transfers go on as usual. `outbox_oldest_seconds` in
 `/metrics` shows how far behind it is.
 
 ## What it costs

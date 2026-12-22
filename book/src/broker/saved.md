@@ -41,8 +41,13 @@ be. After a power cut, the data can be on the disk with no name pointing to it. 
 {{#include ../../../broker/fs.go:syncdir}}
 ```
 
-Windows doesn't need this step, and doesn't even let a program open a folder to sync it. So on Windows, `SyncDir` does nothing. The broker calls it
-anyway, everywhere it matters, so that it's correct on both.
+Windows doesn't let a program open a folder to sync it, so there `SyncDir` does nothing. The broker calls it anyway, everywhere it matters, so
+that it's correct on Linux.
+
+Does Windows need it? For renaming, yes. `os.Rename` returns before the new name is on the disk, and after a power cut the old file can be
+back. The reader groups of [Reader Groups](groups.md) rename a file to save their state, so on Windows we rename with a flag that waits until
+the move is on the disk (`MOVEFILE_WRITE_THROUGH`, in `rename_windows.go`). For new and deleted segment files, we rely on NTFS's journal. Our
+first version assumed Windows needed nothing at all; the independent review caught that. We haven't pulled a plug to see what NTFS really does.
 
 ### Disks that confirm too early
 
@@ -158,7 +163,7 @@ partition is there for exactly this: a test replaces it with a function that doe
 ```
 
 `powerCuts` is the power-cut test of the next chapter: producers send events, and the power goes off at random moments. In version C, the test
-counts confirmed events that are missing afterwards. On my laptop, four runs of it lost **3,384 to 3,394** confirmed records in 50 stories each:
+counts confirmed events that are missing afterwards. On my laptop, four runs of it lost **3,374 to 3,385** confirmed records in 50 stories each:
 
 ```powershell
 go test -count=1 -run WithoutSync -v .
