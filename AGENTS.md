@@ -16,6 +16,7 @@ cd queue && go vet ./... && go test -race ./...   # needs its own TEST_DATABASE_
 cd gateway && go vet ./... && go test -race ./... # needs the ledger's TEST_DATABASE_URL, and builds ../api
 cd cache && go vet ./... && go test -race ./...   # needs nothing, takes a minute
 cd broker && go vet ./... && go test -race ./...  # needs the ledger's TEST_DATABASE_URL, and builds ../api
+cd rag && .venv/Scripts/python -m unittest          # needs its own TEST_DATABASE_URL and QUEUE_TEST_DATABASE_URL, and builds ../queue
 python book/check_links.py && mdbook build book
 ```
 
@@ -49,6 +50,10 @@ python book/check_links.py && mdbook build book
 - **A new route** needs a line in `openapi.yaml` and a row in `TestAccessMatrix`. Both tests fail until it has them.
 - **Never edit a migration that has been committed.** Add a new file.
 - **Tests fail without a database.** Don't turn that into a skip.
+- **The RAG questions (`rag/evals/questions.json`) were written before any search ran on them.** Never change one to improve a
+  result. If one is wrong, fix it in a commit of its own that says why, and measure everything again.
+- **A passage's numbers are computed once.** `ingest.py` can be killed anywhere and run twice. After a change, run its crash test.
+- **On Windows, psycopg needs the selector event loop:** start everything with `db.run`, and other programs with `subprocess`.
 - **`shortcut:` comments** mark limits that were chosen on purpose. They aren't bugs.
 
 ## Claims need measurements

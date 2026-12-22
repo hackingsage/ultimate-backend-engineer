@@ -23,7 +23,7 @@ without it.
 | 3 | **API gateway** | Go | networking, proxies, load balancing, timeouts | **in this book** |
 | 4 | **Distributed cache** | Go | caching, consistency, coordination | **in this book** |
 | 5 | **Message broker** | Go | streaming, persistence, delivery guarantees | **in this book** |
-| 6 | RAG platform | Python | async APIs, ingestion pipelines, AI infrastructure | planned |
+| 6 | **RAG platform** | Python | async APIs, ingestion pipelines, AI infrastructure | **in this book** |
 | 7 | Webhook delivery | Python | background processing, event-driven design | planned |
 | 8 | Real-time analytics | Go + Python | ingestion, processing, querying | planned |
 | 9 | Service registry | Go | service discovery, failure handling, consensus | planned |

@@ -1,6 +1,6 @@
 # The Big Picture: Nine Systems, One Ledger
 
-Here is where we're going. The ledger API, the job queue, the gateway, the cache and the broker exist today. Everything with a dashed border is the
+Here is where we're going. The ledger API, the job queue, the gateway, the cache, the broker and the RAG platform exist today. Everything with a dashed border is the
 rest of the journey.
 
 ```mermaid
@@ -16,9 +16,9 @@ flowchart LR
     B -.-> W["webhooks (7)"]
     B -.-> N["analytics (8)"]
     R["registry (9)"] -. "where is everyone?" .-> G
-    D["RAG platform (6)"] -. "ingestion jobs" .-> Q
+    D["RAG platform (6)"] -- "ingestion jobs" --> Q
     classDef plan stroke-dasharray: 5 5
-    class W,N,R,D plan
+    class W,N,R plan
 ```
 
 ## Why a ledger?

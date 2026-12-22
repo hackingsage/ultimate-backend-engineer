@@ -144,7 +144,7 @@ def make_app(
     llm_url: str,
     api_keys: Sequence[str],
     first_word: float,
-    total: float = 120.0,
+    total: float,
     gate: Gate | None = None,
 ) -> web.Application:
     if not all(api_keys):

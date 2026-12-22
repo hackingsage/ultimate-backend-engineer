@@ -1,0 +1,29 @@
+# 2026-12-22, Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, Python 3.13.1, PostgreSQL 18.7; everything on one laptop
+# The documents: Parts I to V of this book at commit f6779c7, code filled in. 62 questions (52 the book answers, 10 it doesn't).
+# Retrieval doesn't vary between runs. Raw: rag-retrieval-*.json. Command: python -m rag eval
+
+# right passage among the first 5, of 52 (mean reciprocal rank in brackets)
+#                                                   words      meaning    both       every-word (Postgres's own rule)
+300 words, the model reads only 256 tokens          23 (0.32)  30 (0.46)  33 (0.48)  1 (0.02)
+300 words, long passages read in pieces (in use)    23 (0.32)  32 (0.46)  36 (0.52)  1 (0.02)
+150 words, long passages read in pieces             14 (0.15)  32 (0.43)  26 (0.34)  1 (0.02)
+# how much the model never saw before long passages were read in pieces:
+300 words: 553 passages, median 303 tokens, longest 2016; 57% longer than 256 tokens; 38% of all tokens never seen
+150 words: 890 passages, median 178 tokens, longest 2016; 19% longer than 256 tokens; 21% of all tokens never seen
+
+# embedding: 200 passages of 300 words, cut at 256 tokens, three rounds (other programs may have been running)
+one at a time: 27.2, 26.1, 28.2 ms per passage; in batches of 32: 18.6, 17.9, 17.1 ms
+
+# answers by gemma-3-4b-it Q4_K_M on the inference engine, 5 passages, one question at a time, 62 questions unless noted. Raw: rag-answers-*.json
+# seconds until the first word
+prompts read by the processor, 20 consecutive questions of a run that was stopped: 54.8 to 196.3
+prompts read by the GPU (Intel Arc, in the same laptop): median 12.4, from 7.1 to 21.0 (first prompt); median 12.6, 7.8 to 21.1 (second)
+# the prompt decides more than anything else
+#                                          only citations   answered, then added "I don't know"   refused, of the 10 unanswerable
+first prompt: instructions before passages 21 of 62         0 of 62                               7 of 10
+second: repeated after, refusal last       0 of 62          37 of 62                              8 of 10
+# two more prompts on a practice set of 16 other questions (12 answerable, 4 not); correct as judged by reading. Raw: rag-practice-*.json
+prompt A: refusal first, format last       0 of 16          0 of 16      refused 4 of 4   correct: 8 of 12 + 4 of 4 = 12 of 16   (chosen)
+prompt B: format only                      0 of 16          0 of 16      refused 2 of 4   correct: 9 of 12 + 2 of 4 = 11 of 16
+# prompt A on the test set was stopped after 5 questions: too few to say anything. To run it: python -m rag eval answers
+# citations outside the passages given: 0 in every run

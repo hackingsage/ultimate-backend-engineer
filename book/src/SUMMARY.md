@@ -71,6 +71,19 @@
 - [At Least Once, Counted Once](broker/once.md)
 - [Killing Everything](broker/killing.md)
 
+# Part VI: The RAG Platform (Python)
+
+- [Asking Your Documents](rag/asking.md)
+- [Python, Asynchronously](rag/asyncio.md)
+- [Reading In](rag/reading-in.md)
+- [Finding by Words](rag/words.md)
+- [Finding by Meaning](rag/meaning.md)
+- [Both at Once](rag/both.md)
+- [How Do You Know?](rag/measuring.md)
+- [Writing the Answer](rag/answering.md)
+- [Too Many Questions](rag/too-many.md)
+- [Breaking It](rag/breaking.md)
+
 ---
 
 [Glossary](appendix/glossary.md)

@@ -17,6 +17,9 @@ from rag.config import Config
 from rag.queue import QueueClient
 
 
+ANSWER_TIME = 120.0  # seconds for the rest of an answer, after the longest wait for its first word
+
+
 def migrate(cfg: Config, args: list[str]) -> None:
     cfg.require("database_url")
 
@@ -82,6 +85,7 @@ def serve(cfg: Config, args: list[str]) -> None:
                     search=lambda mode, question, k: search.search(pool, index, model, mode, question, k),
                     add_job=lambda document_id, attempt: ingest.add_job(queue, document_id, attempt),
                     llm_url=cfg.llm_url, api_keys=cfg.api_keys, first_word=cfg.first_word,
+                    total=cfg.first_word + ANSWER_TIME,
                 )
                 runner = await api.listen(app, host, int(port))
                 logging.info("listening on %s", cfg.addr)
@@ -194,7 +198,7 @@ def ask(cfg: Config, args: list[str]) -> None:
             for n, hit in enumerate(hits, 1):
                 print(f"[{n}] {hit.title} > {hit.heading}")
             print()
-            async for token in answer.answer(cfg.llm_url, " ".join(args), hits, cfg.first_word, 120.0):
+            async for token in answer.answer(cfg.llm_url, " ".join(args), hits, cfg.first_word, cfg.first_word + ANSWER_TIME):
                 print(token, end="", flush=True)
             print()
         finally:

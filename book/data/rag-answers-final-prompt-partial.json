@@ -1,0 +1,80 @@
+{
+  "note": "stopped after these; the first questions of the file, so early chapters only and no unanswerable ones",
+  "answers": [
+    {
+      "id": "q01",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 9.620852499999728,
+      "seconds": 17.777399499999774,
+      "cited": [
+        1,
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The author chose a ledger because it allows for verification of accuracy – “you can tell when it’s wrong.” [1] Unlike a to-do list, a ledger provides a constant check on the sum of money, making bugs visible that other programs might hide. [1] This focus on accuracy is crucial for a payment system, mirroring real payment systems that rely on verifiable records. [1, 2] The author also recognized the potential for other programs to interact with the ledger, necessitating a message broker to facilitate communication. [2]"
+    },
+    {
+      "id": "q02",
+      "kind": "same-words",
+      "found": true,
+      "first_word": 9.91978459999973,
+      "seconds": 18.218554900000072,
+      "cited": [
+        1,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "A lost update occurs because Postgres’s read committed isolation level only guarantees that you don’t see uncommitted data, not that what you read remains consistent [1, 5]. The constraint on the account prevents the balance from going negative, and the lock ensures that updates happen in a predictable order [1, 4].  The naive version lost money because it recalculated the balance based on an outdated value, while the code with the constraint and lock prevents this by ensuring the balance is always checked before an update [1, 5]."
+    },
+    {
+      "id": "q03",
+      "kind": "other-words",
+      "found": true,
+      "first_word": 9.308507700000064,
+      "seconds": 15.78349900000012,
+      "cited": [
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "If Alice pays Bob at the very moment Bob pays Alice, the two payments can get stuck waiting on each other forever due to a deadlock. To prevent this, all transfers must be made in the same order. Specifically, if both transfers lock the smaller id first, one gets it, and the other waits *without holding anything the first one needs*. This avoids the circular dependency that leads to the deadlock [2]."
+    },
+    {
+      "id": "q04",
+      "kind": "exact-term",
+      "found": true,
+      "first_word": 13.887328599999819,
+      "seconds": 22.71479079999972,
+      "cited": [
+        2
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "The ledger sees error code 40P01 when Postgres breaks a deadlock between two transfers. This error occurs because Postgres sacrifices one of the transactions to prevent an infinite loop where both transactions are indefinitely waiting for each other to complete [2]. The system identifies the deadlock and terminates one of the transactions to avoid a permanent stall, resulting in the error being reported [2]. The fix involves ensuring that all transactions acquire locks in the same order to eliminate the possibility of a circular dependency [2]."
+    },
+    {
+      "id": "q05",
+      "kind": "same-words",
+      "found": false,
+      "first_word": 13.392025399999966,
+      "seconds": 22.160493899999892,
+      "cited": [
+        1,
+        4,
+        5
+      ],
+      "wrong_citations": [],
+      "refused": false,
+      "error": null,
+      "answer": "It’s not safe to check for an idempotency key, move the money, and then save the key afterwards because each attempt would be treated as a new payment. The system relies on the same key being used for every attempt to ensure that the operation is idempotent, meaning it has the same effect regardless of how many times it’s executed [1, 5]. If a new key were generated with each attempt, the system wouldn’t recognize the previous attempt and would incorrectly process the payment again [1, 4]."
+    }
+  ]
+}

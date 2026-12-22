@@ -127,7 +127,7 @@ as the first-word limit allows; after that the answer ends with `error`. The nin
 once. A client that hangs up cancels its request to the model. Searching alone (`POST /v1/search`) doesn't wait for the model, and isn't
 limited by it.
 
-**Timeouts:** the model must send its first word within a limit, and finish within 2 minutes; otherwise the answer ends with `error`.
+**Timeouts:** the model must send its first word within a limit, and finish within 2 minutes after that limit; otherwise the answer ends with `error`.
 The first-word limit is measured, not guessed: five passages make a prompt of a few thousand tokens, and a laptop's processor needs a while
 to read them. The first measurement sets the default, and if needed, a smaller `k`, shorter passages (at most 300 words) or a cap on the
 answer's length (400 tokens). The book shows the numbers.

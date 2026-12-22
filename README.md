@@ -15,7 +15,7 @@ Nine backend systems, built for real and then connected, with a book that teache
 | 3 | API gateway | [`gateway/`](gateway/) | Go | networking, proxies, load balancing, timeouts | **built** |
 | 4 | Distributed cache | [`cache/`](cache/) | Go | caching, consistency, coordination | **built** |
 | 5 | Message broker | [`broker/`](broker/) | Go | streaming, persistence, delivery guarantees | **built** |
-| 6 | RAG platform | `rag/` | Python | async APIs, ingestion pipelines, AI infrastructure | planned |
+| 6 | RAG platform | [`rag/`](rag/) | Python | async APIs, ingestion pipelines, AI infrastructure | **built** |
 | 7 | Webhook delivery | `webhooks/` | Python | background processing, event-driven design | planned |
 | 8 | Real-time analytics | `analytics/` | Go + Python | ingestion, processing, querying | planned |
 | 9 | Service registry | `registry/` | Go | service discovery, failure handling, consensus | planned |
@@ -165,6 +165,10 @@ go vet ./...; go test ./...          # about a minute: one test cuts cables betw
 cd ../broker
 $env:TEST_DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_test"
 go vet ./...; go test ./...          # about a minute: one test kills the broker, ledgers and readers
+cd ../rag
+$env:TEST_DATABASE_URL = "postgres://rag_dev:rag_dev@127.0.0.1:5432/rag_test"
+$env:QUEUE_TEST_DATABASE_URL = "postgres://queue_dev:queue_dev@127.0.0.1:5432/queue_test"
+.venv\Scripts\python -m unittest     # about a minute and a half: one test kills workers at random. It builds the queue
 cd ..; python book/check_links.py; mdbook build book
 ```
 
