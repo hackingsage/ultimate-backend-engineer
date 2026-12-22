@@ -2,16 +2,22 @@
 # nothing else running. Command, from webhooks/: python -m bench.bench. Two readers, two deliverers. Three rounds each, in the order they ran
 
 # from the ledger's answer to a transfer until the receiver has the news, one transfer after the other, 40 per round
-round 1: median 157 ms, p95 235, max 440
-round 2: median 143 ms, p95 235, max 244
-round 3: median 144 ms, p95 402, max 429
-# an earlier run: medians 168, 165, 153; p95 216, 225, 203; max 219, 358, 395
+round 1: median 155 ms, p95 245, max 399
+round 2: median 141 ms, p95 243, max 384
+round 3: median 154 ms, p95 243, max 329
 # the same, beside 30 addresses that answer only after 14 seconds, with events waiting
-round 1: median 163 ms, p95 403, max 637
-round 2: median 158 ms, p95 396, max 417
-round 3: median 162 ms, p95 407, max 408
+round 1: median 173 ms, p95 349, max 357
+round 2: median 161 ms, p95 226, max 372
+round 3: median 143 ms, p95 231, max 259
 
-# calls per second when thousands of events wait: 4000 or 5000 events, 100 accounts at each address
-1 address:    92, 91, 87
-10 addresses: 93, 96, 93
-50 addresses: 90, 96, 97
+# calls per second when 4000 or 5000 events wait, 100 accounts at each address. At most 4 calls at once to one address from each deliverer
+1 address:    207, 279, 312
+10 addresses: 1272, 1238, 1288
+50 addresses: 1401, 1382, 1363
+
+# A first set of runs measured the wrong program: the receivers lived in a test class that runs asyncio in its debug mode, and were the slowest
+# part. Calls per second then: 1 address 92, 91, 87; 10 addresses 93, 96, 93; 50 addresses 90, 96, 97. What gave it away: always the same number.
+# Latency then: medians 157, 143, 144 ms, and 163, 158, 162 beside the hanging ones.
+
+# one deliverer alone with calls that return at once: 624 deliveries per second, one run of 8 s
+# one HTTP call on this laptop, 3 times 200: 1.4, 3.9, 1.6 ms on a new connection each time; 0.2 ms on one that is used again
