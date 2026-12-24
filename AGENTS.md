@@ -17,6 +17,7 @@ cd gateway && go vet ./... && go test -race ./... # needs the ledger's TEST_DATA
 cd cache && go vet ./... && go test -race ./...   # needs nothing, takes a minute
 cd broker && go vet ./... && go test -race ./...  # needs the ledger's TEST_DATABASE_URL, and builds ../api
 cd rag && .venv/Scripts/python -m unittest          # needs its own TEST_DATABASE_URL and QUEUE_TEST_DATABASE_URL, and builds ../queue
+cd webhooks && .venv/Scripts/python -m unittest     # needs its own TEST_DATABASE_URL, and builds ../api and ../broker. About 5 minutes
 python book/check_links.py && mdbook build book
 ```
 
@@ -54,6 +55,11 @@ python book/check_links.py && mdbook build book
   result. If one is wrong, fix it in a commit of its own that says why, and measure everything again.
 - **A passage's numbers are computed once.** `ingest.py` can be killed anywhere and run twice. After a change, run its crash test.
 - **On Windows, psycopg needs the selector event loop:** start everything with `db.run`, and other programs with `subprocess`.
+- **Locks in `webhooks/` are taken in one order:** the endpoint, its lanes by account, deliveries, events. `lanes.py` says it at the top.
+  Another order is a deadlock that you'll only see under load.
+- **Only a lane's oldest pending delivery may be sent**, and an event is given up only after an accepted ping. Failures alone never decide it.
+- **Every address is checked at the moment of the call, and we connect to exactly the checked one** (`address.py`, `call.py`). Never call a
+  customer's URL in any other way, and never show or save what their server answered.
 - **`shortcut:` comments** mark limits that were chosen on purpose. They aren't bugs.
 
 ## Claims need measurements

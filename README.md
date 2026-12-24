@@ -16,7 +16,7 @@ Nine backend systems, built for real and then connected, with a book that teache
 | 4 | Distributed cache | [`cache/`](cache/) | Go | caching, consistency, coordination | **built** |
 | 5 | Message broker | [`broker/`](broker/) | Go | streaming, persistence, delivery guarantees | **built** |
 | 6 | RAG platform | [`rag/`](rag/) | Python | async APIs, ingestion pipelines, AI infrastructure | **built** |
-| 7 | Webhook delivery | `webhooks/` | Python | background processing, event-driven design | planned |
+| 7 | Webhook delivery | [`webhooks/`](webhooks/) | Python | background processing, event-driven design | **built** |
 | 8 | Real-time analytics | `analytics/` | Go + Python | ingestion, processing, querying | planned |
 | 9 | Service registry | `registry/` | Go | service discovery, failure handling, consensus | planned |
 
@@ -161,6 +161,21 @@ Ask questions about your documents, and get answers that name their sources. Pyt
 
 The book's chapter [Asking Your Documents](https://hackingsage.github.io/ultimate-backend-engineer/rag/asking.html) has the whole setup.
 
+## Project 7: webhooks
+
+Customers register an address, and we call it when money moves on their accounts. Python; reads the message broker's events.
+
+| | |
+|---|---|
+| Order | each account's news arrives in order at each address; when a call fails, only that account waits |
+| Nothing lost silently | tried for three days; a ping tells one bad event from a dead server; everything can be sent again |
+| Slow neighbours | news took about 150 ms from the transfer to the receiver, and 143 to 173 ms next to thirty servers that hang on purpose |
+| Our own network | every address is checked at the moment of the call, and we connect to exactly the one we checked |
+| Chaos | real ledger, real broker, programs killed ten times, servers that refuse, lie and hang: every balance and every order was right. [How](https://hackingsage.github.io/ultimate-backend-engineer/webhooks/everything.html) |
+| Speed | 1,238 to 1,401 calls/s to ten or more addresses, 207 to 312 to a single one, with two senders on one laptop |
+
+The book's chapter [Don't Call Us, We'll Call You](https://hackingsage.github.io/ultimate-backend-engineer/webhooks/first-call.html) has the whole setup.
+
 ## Tests
 
 ```powershell
@@ -182,6 +197,9 @@ cd ../rag
 $env:TEST_DATABASE_URL = "postgres://rag_dev:rag_dev@127.0.0.1:5432/rag_test"
 $env:QUEUE_TEST_DATABASE_URL = "postgres://queue_dev:queue_dev@127.0.0.1:5432/queue_test"
 .venv\Scripts\python -m unittest     # about a minute and a half: one test kills workers at random. It builds the queue
+cd ../webhooks
+$env:TEST_DATABASE_URL = "postgres://webhooks_dev:webhooks_dev@127.0.0.1:5432/webhooks_test"
+.venv\Scripts\python -m unittest     # about five minutes: one test kills everything at random. It builds the ledger and the broker
 cd ..; python book/check_links.py; mdbook build book
 ```
 

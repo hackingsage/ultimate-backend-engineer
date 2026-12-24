@@ -24,7 +24,7 @@ without it.
 | 4 | **Distributed cache** | Go | caching, consistency, coordination | **in this book** |
 | 5 | **Message broker** | Go | streaming, persistence, delivery guarantees | **in this book** |
 | 6 | **RAG platform** | Python | async APIs, ingestion pipelines, AI infrastructure | **in this book** |
-| 7 | Webhook delivery | Python | background processing, event-driven design | planned |
+| 7 | **Webhook delivery** | Python | background processing, event-driven design | **in this book** |
 | 8 | Real-time analytics | Go + Python | ingestion, processing, querying | planned |
 | 9 | Service registry | Go | service discovery, failure handling, consensus | planned |
 

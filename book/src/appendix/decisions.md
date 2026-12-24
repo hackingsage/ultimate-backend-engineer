@@ -230,3 +230,35 @@ both.
 **Why.** We changed the prompt twice after looking at the test, and noticed that we were starting to [fit it to the test](../rag/answering.md).
 
 **What we gave up.** Certainty about the last step: the final prompt hasn't been run on the whole test set yet.
+
+## 28. When a call fails, only the same account waits
+
+**Decision.** News about one account stays in order at each address. Everything else goes on.
+
+**Why.** Order matters within an account: "the balance is 40" must not arrive after "the balance is 15". Between accounts it doesn't.
+
+**What we gave up.** Simplicity: we keep a [lane](../webhooks/lanes.md) for every account at every address.
+
+## 29. A ping decides between a bad event and a dead server
+
+**Decision.** An event is given up only when the server accepts a ping and still refuses the event after three days.
+
+**Why.** If there's only one event to send, its failures look the same either way. Giving up during an outage would lose news.
+
+**What we gave up.** Receivers have to accept calls that carry no news. One that doesn't is switched off some day, and nothing is lost.
+
+## 30. We call only addresses that we've just checked
+
+**Decision.** For each call, we look the name up ourselves, check every address it leads to, and connect to exactly that one.
+
+**Why.** Checking the URL once, when it's registered, protects nobody: a name can [lead somewhere else](../webhooks/ssrf.md) a second later.
+
+**What we gave up.** Speed: a new connection for every call.
+
+## 31. The secret is computed, not stored
+
+**Decision.** An endpoint's secret comes from its id, a version and one master key.
+
+**Why.** A stolen database then contains no secrets of customers.
+
+**What we gave up.** The master key can't be changed without changing every customer's secret.

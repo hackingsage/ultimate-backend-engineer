@@ -96,3 +96,14 @@ Terms in the order you'll usually meet them. The chapter that explains each one 
 | **Prompt injection** | Text in a document that tries to give the model orders. [Writing the answer](../rag/answering.md) |
 | **Temperature** | How much chance a model may use when it picks the next word. 0 is none. [Writing the answer](../rag/answering.md) |
 | **Server-Sent Events** | One HTTP answer that stays open and brings news piece by piece. [Too many questions](../rag/too-many.md) |
+| **Webhook** | A call to the customer's own server when something happens, so that they needn't ask. [Don't call us](../webhooks/first-call.md) |
+| **Endpoint** | An address that a customer registered, with its accounts and its secret. [Don't call us](../webhooks/first-call.md) |
+| **Lane** | One account at one endpoint. Only its oldest unfinished delivery may be sent. [What waits?](../webhooks/lanes.md) |
+| **Head-of-line blocking** | The first in line can't go on, and so nobody behind it can. [What waits?](../webhooks/lanes.md) |
+| **Deadlock order** | If everybody takes locks in the same order, nobody waits in a circle. [What waits?](../webhooks/lanes.md) |
+| **Bulkhead** | Separate places for separate risks, like the walls inside a ship: a flood stays in one part. [Calling strangers](../webhooks/strangers.md) |
+| **Ping** | A call without news. It asks only whether anybody is there. [Trying again for three days](../webhooks/three-days.md) |
+| **HMAC** | A checksum that only somebody with the secret can make or check. [Is it really you?](../webhooks/signatures.md) |
+| **Replay attack** | Sending a recorded, correctly signed call again. The signed time stops it. [Is it really you?](../webhooks/signatures.md) |
+| **SSRF** | Server-side request forgery: making a server call an address that the attacker can't reach. [No doors into our network](../webhooks/ssrf.md) |
+| **DNS rebinding** | A name that leads to a harmless address when it's checked, and to an internal one when it's used. [No doors into our network](../webhooks/ssrf.md) |
