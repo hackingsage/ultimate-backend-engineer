@@ -166,15 +166,15 @@ class KilledTest(unittest.TestCase):
             try:
                 deadline = time.monotonic() + 90
                 kill_at, kills = time.monotonic() + 1.5, 0
-                entry = 1
-                while entry <= 300 or kills < 6:
+                entry, up = 1, False
+                while entry <= 300 or kills < 6 or not up:  # up: it's running again after the last kill
                     self.assertLess(time.monotonic(), deadline)
                     if kills < 6 and time.monotonic() > kill_at:
                         stop()
                         start()
                         kills += 1
                         kill_at = time.monotonic() + random.uniform(1, 2)
-                    if send(entry):
+                    if up := send(entry):
                         entry += 1
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as response:
                     shown = json.load(response)
