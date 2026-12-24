@@ -23,3 +23,5 @@ __pycache__/
 /.superpowers/
 /.claude/worktrees/
 /rag/evals/*-progress.jsonl
+/analytics/ingest/ingest
+/analytics/data/

@@ -1,0 +1,21 @@
+[project]
+name = "analytics"
+version = "0.1.0"
+description = "Answers questions about the ledger's money from column files, seconds after a transfer"
+requires-python = ">=3.13"
+dependencies = [
+    "aiohttp>=3.14,<4",
+    "numpy>=2.3,<3",
+    "tzdata",
+]
+
+[project.optional-dependencies]
+bench = ["duckdb>=1.4,<2", "psycopg[binary]>=3.3,<4"]
+test = ["psycopg[binary]>=3.3,<4"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["analytics"]
