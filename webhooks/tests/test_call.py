@@ -106,7 +106,12 @@ class InsideTest(CallTestCase):
     async def test_a_name_that_changes_its_mind(self):
         out, inn, port = await self.both(says(OK))
         # Every way to look a name up in Python ends here, so a second lookup by aiohttp would get the internal address.
-        with mock.patch("socket.getaddrinfo", side_effect=[answers(OUTSIDE)] + [answers(INSIDE)] * 9) as asked:
+        turns = iter([OUTSIDE] + [INSIDE] * 9)
+
+        def look_up(host, port, *args, **kwargs):  # with the port that was asked for, or nobody could ever get in through it
+            return [(*info[:4], (info[4][0], port, *info[4][2:])) for info in answers(next(turns))]
+
+        with mock.patch("socket.getaddrinfo", side_effect=look_up) as asked:
             first = await self.call(f"http://hook.test:{port}/")
             self.assertEqual((first.ok, first.status, asked.call_count), (True, 200, 1))
             second = await self.call(f"http://hook.test:{port}/")

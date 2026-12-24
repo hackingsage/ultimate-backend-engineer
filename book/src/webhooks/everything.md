@@ -98,14 +98,18 @@ The good shop and the bad one lack exactly as many. And 196 events weren't lost.
 [everything after a gap waits](table.md), because we'd rather say nothing than tell the story in the wrong order.
 
 The bugs leave different traces, and you can read them. With progress that's committed too early, *all* shops of a customer lack the same
-events, because these were lost, or got stuck, before anybody was called. With failures that are counted as deliveries, the good shops have everything. So the first
-question in a real accident is the same: who's missing something, and who isn't?
+events, because these were lost, or got stuck, before anybody was called. With failures that are counted as deliveries, the good shops have
+everything. So the first question in a real accident is the same: who's missing something, and who isn't?
 
-And the last one is a surprise. Without a lease, the same lane is handed out again while its first call is still on the way. Each time it gets a new token, so the first call's report has an old one, and [doesn't count](strangers.md). In my run, the deliverers reported 17,347 calls in vain, and only 701 counted. After ten minutes, 3,897 events were still waiting. The shops saw no wrong balance and no wrong order. They were just called all the time, with news that they already had. Only the clock can see that.
+And the last one is a surprise. Without a lease, the same lane is handed out again while its first call is still on the way. Each time it
+gets a new token, so the first call's report has an old one, and [doesn't count](strangers.md). In my run, the deliverers reported 17,347
+calls in vain, and only 701 counted. After ten minutes, 3,897 events were still waiting. Most calls brought the shops news that they already
+had. The test never got as far as comparing balances: only the clock noticed.
 
 ## The test that was right for the wrong reason
 
-The clock had a story of its own. The first version of this test gave the shops 90 seconds to hear everything. We put bugs in, ran several of these tests at the same time, and it failed for each of them. Wonderful!
+The clock had a story of its own. The first version of this test gave the shops 90 seconds to hear everything. We put bugs in, ran several
+of these tests at the same time, and it failed for each of them. Wonderful!
 
 > [!IMPORTANT]
 > **Pause and predict**
@@ -113,8 +117,8 @@ The clock had a story of its own. The first version of this test gave the shops 
 > What's missing before we can say that the test catches these bugs?
 
 A run *without* a bug, under the same conditions. We made one, and it failed too. The machine was so busy with all these ledgers, brokers
-and databases that correct code didn't get done in 90 seconds either. So the failures had proved nothing. Maybe the test had seen the
-bugs. Maybe it had only seen a busy laptop.
+and databases that correct code didn't get done in 90 seconds either. So the failures had proved nothing. Maybe the test had seen the bugs.
+Maybe it had only seen a busy laptop.
 
 That run is called a **control**. In medicine, some patients get a pill with nothing in it, for the same reason: you want to know what would
 have happened anyway.
@@ -122,7 +126,8 @@ have happened anyway.
 So what should the limit be? 90 seconds is wrong on a slow machine, and ten minutes means waiting ten minutes for every bug. The question
 was wrong. We don't want to know how *long* it takes, but whether it still **gets on**. Now the test fails when no shop has heard anything
 new for 45 seconds. An event that's lost for good is noticed after 45 seconds, and a slow machine may take its time. That's how the run with
-285 seconds passed. The ten minutes are still there, for the case where it gets on, but hardly. The table above is from after that change, and I ran mine one after the other, with a control at the end.
+285 seconds passed. The ten minutes are still there, for the case where it gets on, but hardly. The table above is from after that change,
+and I ran mine one after the other, with a control at the end.
 
 > [!WARNING]
 > **Common mistake: believing a failure because you expected it**
@@ -152,7 +157,8 @@ One round's slowest calls were slower, the other two weren't.
 One address gets far fewer calls, since each deliverer makes at most 4 at once to the same one. That protects our customers' servers from
 us.
 
-The first set of numbers was wrong, by the way: 87 to 97 calls per second, whether we called one address or fifty. [Calling Strangers](strangers.md#always-the-same-number) tells that story.
+The first set of numbers was wrong, by the way: 87 to 97 calls per second, whether we called one address or fifty. [Calling
+Strangers](strangers.md#always-the-same-number) tells that story.
 
 ## What it can't do
 

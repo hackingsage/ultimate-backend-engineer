@@ -26,3 +26,7 @@ round 3: median 143 ms, p95 231, max 259
 # finding due lanes when 100,000 are due at one endpoint: 4.9 ms; 11.4 ms while other programs were running
 # replaying 100,000 events in parts: 16.4 s in all, one lane locked for at most 390 ms; busy 27.5 s and 826 ms
 # a dead receiver: its endpoint paused after 119 s (one run; the pauses are random)
+# the chaos test, correct code, three runs with other programs running: passed in 102, 115 and 285 s
+# with planted bugs, one run each: any order in a lane: caught after 188 s, by the order at a good shop. Progress committed too early: 196 and
+# 237 events missing for good, on one account of each customer. No lease: 17,347 reports came too late and 701 counted in ten minutes
+# Python 3.13.1's ipaddress.is_global calls 17 of the addresses that we refuse public
