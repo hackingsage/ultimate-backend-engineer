@@ -49,12 +49,21 @@ One answer that takes more than 2 seconds, and the endpoint moves to the slow ro
 is easy and coming back is hard, and that's on purpose: a server that's slow every third time would otherwise walk back and forth, and hold
 quick places each time.
 
-One hole is left. We only know that an endpoint is slow *after* its first slow answer. What about a crowd of new ones? They start with
-**one** call at a time, and get one more for each quick answer, up to four. You saw that in [`claim`](lanes.md#the-oldest-of-each-lane), as
-`1 + quick_calls`. Thirty new endpoints that hang take 30 of the 75 quick places, and not all of them. After their first call they're in the
-other room.
+What about a new endpoint, of which we know nothing? It starts in the **slow** room, and has to be quick once to get out. The price: if that
+room is full of hanging ones, a newcomer's first event waits for a place. In the quick room it
+begins with two calls at a time, and gets one more for each quick answer, up to four. You saw that in
+[`claim`](lanes.md#the-oldest-of-each-lane), as `1 + quick_calls`.
 
-It isn't perfect. Seventy-five hanging newcomers at the same moment would still fill the quick room, for up to 15 seconds, once.
+> [!WARNING]
+> **Common mistake: a rule that a patient attacker can satisfy**
+>
+> Our first version had only the ten quick answers. The reviewer played a customer who answers ten calls quickly, hangs for 14 seconds in the
+> quick room, answers ten quickly again, and so on. Every call is accepted, so nothing ever pauses. With 30 such endpoints, an honest
+> customer waited 80 seconds in all within a minute and a half, once 46 seconds in one go.
+
+So there's a second condition now: time. After the first slip, an endpoint stays in the slow room for at least a minute. After the second it's
+two, then four, up to a day (`slow_until`). A good day later, it's forgotten. With the same attack, the honest customer waited once, for 11
+seconds, when all the attackers arrived together. After that, never for more than 0.3 seconds.
 
 ## A lease, and a look at the clock
 
@@ -251,7 +260,7 @@ Two things to take from this:
 
 ## Exercises
 
-1. In a copy, let new endpoints start with four calls at once: in `claim`, replace `least(%(most)s, 1 + quick_calls)` with `%(most)s`. Run
+1. In a copy, let endpoints have four calls at once from their first moment in the quick room: in `claim`, replace `least(%(most)s, 1 + quick_calls)` with `%(most)s`. Run
    `tests.test_deliver`. Who waits, and for how long?
 2. An endpoint answers after 14 seconds, and a thousand of its lanes have one event each. One deliverer runs, and no other endpoint is slow.
    How long until the last event is delivered? What changes with a second deliverer? And if ten endpoints are like that?
@@ -260,7 +269,7 @@ Two things to take from this:
 <details>
 <summary>Solution</summary>
 
-1. The quick endpoint's news waits for as long as the neighbours hang. Thirty newcomers with four calls each want 120 places, and the quick
+1. The quick endpoint's news waits for as long as the neighbours hang. Thirty of them with four calls each want 120 places, and the quick
    room has 75. `test_slow_neighbours` gives up after ten seconds: its neighbours never let go. In real life, a call ends after 15 seconds
    at the latest, and then they move to the slow room.
 2. Four at a time, 14 seconds each: 250 rounds, 3,500 seconds, almost an hour. A second deliverer adds four more calls at once, so half of

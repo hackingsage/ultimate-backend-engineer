@@ -36,34 +36,56 @@ class Ledger:
 
     # ANCHOR: owns
     async def owns(self, token: str, account: str) -> bool:
+        return await self.get(token, account) is not None
+
+    async def latest(self, token: str, account: str) -> int:
+        """The account's newest entry, 0 if it has none."""
+        page = await self.get(token, account, "/entries?limit=1")
+        if page is None:
+            raise LedgerAway("the account was there a moment ago")
+        try:
+            return page["entries"][0]["id"] if page["entries"] else 0
+        except (KeyError, TypeError, IndexError):
+            raise LedgerAway("not an answer we understand") from None
+
+    async def get(self, token: str, account: str, more: str = "") -> dict | None:
+        """What the ledger says about an account. None: it doesn't exist, or isn't theirs."""
         account = str(uuid.UUID(account))  # raises ValueError: nothing but an id may go into the path
         try:
             # Waiting for a place counts too. If the ledger is slow, we say so soon instead of letting the line grow.
             async with asyncio.timeout(self.timeout), self.places:
                 async with self.http.get(
-                    f"{self.url}/v1/accounts/{account}",
+                    f"{self.url}/v1/accounts/{account}{more}",
                     headers={"Authorization": f"Bearer {token}"},
                     allow_redirects=False,  # the token is for the ledger, not for wherever it points
                 ) as resp:
                     status = resp.status
-        except (aiohttp.ClientError, OSError):  # TimeoutError is an OSError
+                    if status == 200:
+                        return await resp.json()
+        except (aiohttp.ClientError, OSError, ValueError):  # TimeoutError is an OSError
             raise LedgerAway("no answer") from None
         if status in (401, 403):
             raise Unauthorized
-        if status not in (200, 404):  # 429, 5xx, and anything we don't expect. Only a clear yes is a yes
+        if status != 404:  # 429, 5xx, and anything we don't expect
             raise LedgerAway(f"status {status}")
-        return status == 200
+        return None
     # ANCHOR_END: owns
 
     # ANCHOR: owns_all
     async def owns_all(self, token: str, accounts: Sequence[str]) -> bool:
+        return all((await self.each(self.owns, token, accounts)).values())
+
+    async def each(self, ask, token: str, accounts: Sequence[str]) -> dict:
+        """Asks about some accounts at a time. Stops after the first ones with a no."""
+        out = {}
         for some in itertools.batched(accounts, CHECKS_EACH):
             # return_exceptions: gather then waits for all of them, and none goes on asking after we have answered.
-            answers = await asyncio.gather(*(self.owns(token, a) for a in some), return_exceptions=True)
+            answers = await asyncio.gather(*(ask(token, a) for a in some), return_exceptions=True)
             for answer in answers:
                 if isinstance(answer, BaseException):
                     raise answer
-            if not all(answers):
-                return False
-        return True
+            out |= zip(some, answers)
+            if False in answers:
+                break
+        return out
     # ANCHOR_END: owns_all

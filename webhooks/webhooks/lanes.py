@@ -2,7 +2,8 @@
 
 Whoever waits for several locks takes them in this order: the endpoint, its lanes by account, their deliveries, the events. Deleting an
 endpoint does the same, because its row goes first. So nobody waits in a circle. claim and the cleanup of finished deliveries start in the
-middle. They may, because they skip what's locked, and never want anything that comes earlier.
+middle. They may, because they skip what's locked, and never want anything that comes earlier. A replay locks its events before their lane.
+It may too: whoever else locks events has nothing to do with lanes.
 All times are the database's. now() is the start of the transaction, so a lease can only be shorter than we think, never longer.
 """
 
@@ -130,10 +131,19 @@ def pause_after(base: float, asked: float | None) -> float:
 
 
 async def _measure(conn: AsyncConnection, endpoint_id: str, milliseconds: int) -> None:
-    """Which room the endpoint's calls wait in: one slow answer puts it into the slow one, ten quick ones in a row get it out."""
+    """Which room the endpoint's calls wait in. One slow answer puts it into the slow one, ten quick ones in a row get it out.
+
+    But not before some time is over: a minute after the first slip, then two, then four, up to a day. Otherwise somebody could be quick
+    ten times, hang in the quick room, and start again. After a good day it's forgotten. A new endpoint needs one quick answer.
+    """
     await conn.execute(
-        """update endpoints set slow = %(slow)s or (slow and quick_calls + 1 < %(enough)s),
-                  quick_calls = case when %(slow)s then 0 else least(quick_calls + 1, %(enough)s) end
+        """update endpoints set
+               slow = %(slow)s or (slow and (quick_calls + 1 < case when slips = 0 then 1 else %(enough)s end or coalesce(slow_until > now(), false))),
+               quick_calls = case when %(slow)s then 0 else least(quick_calls + 1, %(enough)s) end,
+               slips = case when not (%(slow)s and not slow) then slips when slow_until < now() - interval '1 day' then 1 else slips + 1 end,
+               slow_until = case when not (%(slow)s and not slow) then slow_until
+                                 when slow_until < now() - interval '1 day' then now() + interval '1 minute'
+                                 else now() + least(interval '1 minute' * 2 ^ least(slips, 11), interval '1 day') end
            where id = %(id)s""",
         {"slow": milliseconds > SLOW, "enough": QUICK_CALLS, "id": endpoint_id},
     )
@@ -227,7 +237,7 @@ async def due_pings(pool: AsyncConnectionPool, room: str, limit: int) -> list[Pi
                     select id from endpoints where next_ping_at <= now() and state = 'paused' and slow = %s
                     order by next_ping_at limit %s for update skip locked
                 )
-                update endpoints e set pings = pings + 1, next_ping_at = now() + make_interval(secs => %s) from due where e.id = due.id
+                update endpoints e set pings = pings + 1, last_ping_at = now(), next_ping_at = now() + make_interval(secs => %s) from due where e.id = due.id
                 returning e.id::text as endpoint_id, e.url, {VERSIONS} as versions, e.pings as number""",
             (room == "slow", limit, LEASE),
         )
@@ -314,7 +324,8 @@ async def enable(conn: AsyncConnection, endpoint_id: str) -> None:
     """For the customer: a ping is sent at once, and if it's accepted, everything goes on. Does nothing if it's active."""
     # After being disabled it starts afresh: three days for the pings, and three days for every event.
     changed = await conn.execute(
-        """update endpoints set state = 'paused', next_ping_at = now(),
+        """update endpoints set state = 'paused', pings = pings + 1,  -- the answer to an older ping doesn't count any more
+                  next_ping_at = greatest(now(), last_ping_at + interval '1 minute'),  -- the server may not be theirs
                   reason = case when state = 'disabled' then 'enabled, and waiting for an accepted ping' else reason end,
                   state_since = case when state = 'disabled' then now() else state_since end,
                   recovered_at = case when state = 'disabled' then now() else recovered_at end
@@ -323,6 +334,15 @@ async def enable(conn: AsyncConnection, endpoint_id: str) -> None:
     )
     if changed.rowcount:
         await _all_due(conn, endpoint_id)  # the customer says that it works again
+
+
+async def remove(conn: AsyncConnection, endpoint_id: str) -> None:
+    """For the customer, it's gone at once. A big one has a million rows, and deleting them in one go would hold up the news of everybody
+    whose events come in the same batch. So the cleanup does that, in parts."""
+    await conn.execute(
+        "update endpoints set state = 'disabled', deleted_at = now(), next_ping_at = null, reason = 'deleted' where id = %s", (endpoint_id,)
+    )
+    await conn.execute("delete from endpoint_accounts where endpoint_id = %s", (endpoint_id,))  # no news any more, and nobody's
 
 
 async def disable(conn: AsyncConnection, endpoint_id: str, reason: str) -> None:
@@ -408,7 +428,7 @@ async def cleanup(pool: AsyncConnectionPool, batch: int = 1000) -> int:
     we recognise an old event that comes back.
     """
     total = 0
-    for step in (_finished, _missed, _events):
+    for step in (_deleted, _finished, _missed, _events):
         while True:
             async with pool.connection() as conn:
                 deleted = await step(conn, batch)
@@ -416,6 +436,17 @@ async def cleanup(pool: AsyncConnectionPool, batch: int = 1000) -> int:
             if deleted == 0:  # not "less than a batch": one may be short because of locked rows
                 break
     return total
+
+
+async def _deleted(conn: AsyncConnection, batch: int) -> int:
+    """A part of an endpoint that its customer has deleted, and at last the endpoint itself."""
+    row = await (await conn.execute("select id from endpoints where deleted_at is not null limit 1 for update skip locked")).fetchone()
+    if row is None:
+        return 0
+    rows = await conn.execute("delete from deliveries where id in (select id from deliveries where endpoint_id = %s limit %s)", (row[0], batch))
+    if rows.rowcount == 0:
+        rows = await conn.execute("delete from endpoints where id = %s", row)
+    return rows.rowcount
 
 
 async def _finished(conn: AsyncConnection, batch: int) -> int:

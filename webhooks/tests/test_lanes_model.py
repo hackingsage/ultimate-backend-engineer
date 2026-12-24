@@ -42,7 +42,7 @@ class Model:
 
     def __init__(self, now: float):
         self.state, self.since, self.recovered, self.accepted = "active", now, now, now
-        self.failures, self.ping_at, self.ping = 0, NEVER, None
+        self.failures, self.ping_at, self.ping, self.last_ping = 0, NEVER, None, -NEVER
         self.lanes: dict[str, Lane] = {}
 
     def become(self, state: str, now: float) -> None:
@@ -169,7 +169,7 @@ class ModelTest(LanesCase):
                 pings = await lanes.due_pings(self.pool, "quick", 5)
                 self.assertEqual(len(pings), 1 if m.ping_at <= now() else 0)
                 if pings:
-                    m.ping_at = now() + lanes.LEASE
+                    m.ping_at, m.last_ping = now() + lanes.LEASE, now()
                     result = result if rnd.random() < ping_fails else OK
                     if rnd.random() < 0.9:  # otherwise its deliverer died
                         await lanes.report_ping(self.pool, pings[0], result)
@@ -181,10 +181,11 @@ class ModelTest(LanesCase):
                     m.become("disabled", now())
                 elif what == "enable" and m.state == "disabled":
                     m.become("paused", now())
+                    m.ping_at = max(now(), m.last_ping + 60)
                     m.recovered = now()
                     m.all_due(now())
                 elif what == "enable" and m.state == "paused":
-                    m.ping_at = now()
+                    m.ping_at = max(now(), m.last_ping + 60)
                     m.all_due(now())
             elif what == "replay":
                 async with self.pool.connection() as conn:

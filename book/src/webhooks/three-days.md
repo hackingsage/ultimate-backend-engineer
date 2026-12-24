@@ -140,7 +140,8 @@ Why in parts of 1,000? `add` locks the lane until the commit, and a reader with 
 twice (Intel Core Ultra 9 185H, Windows 11). The replay took 16.4 seconds, and 27.5 when the laptop was busy with other things. Nobody
 waited longer than 390 ms for the lane, and 826 ms in the busy run. In one single transaction, somebody could have waited for all of it.
 
-The price: a crash in the middle leaves half a replay. But asking again is safe. Events that are waiting already are left out. Those that
+The price: a crash in the middle leaves half a replay. But asking again is safe, ten minutes later. (Why not at once? The server
+[may not be theirs](ssrf.md#what-remains).) Events that are waiting already are left out. Those that
 went out in the meantime are sent once more, and a receiver that follows the rules doesn't mind.
 
 **Cleaning up.** Once or twice an hour, `cleanup` deletes what arrived more than 30 days ago and is finished. News for an endpoint that has

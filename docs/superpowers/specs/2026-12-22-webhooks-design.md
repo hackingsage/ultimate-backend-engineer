@@ -29,8 +29,9 @@ you. And it carries a promise to its end: the ledger and the broker keep one acc
 - Other kinds of events than the ledger's entries.
 - Filters, custom headers or transformations per customer.
 - A web page. Customers use the HTTP API.
-- Proving that the customer owns the *server* they registered. Somebody could send us to a stranger's public address. What limits the harm: only
-  as many calls as the customer makes transfers, and an address that fails is soon called only once in a while. The book says so.
+- Proving that the customer owns the *server* they registered. Somebody could send us to a stranger's public address. What limits the harm: a call for each
+  transfer of the customer, a replay at most every ten minutes, a ping at most once a minute, and an address that fails is soon called only once in
+  a while. The book says so. (Replays and pings had no limit until the review.)
 
 ### What would make it a failure
 
@@ -99,7 +100,9 @@ Other accounts go on meanwhile. Normally nothing is ever missing. It can happen 
 days). Then an operator runs `api events resend`, which can always fill the gap, because the ledger never deletes its entries. Until then, a metric and
 the log say so loudly, waiting events aren't deleted, and the customer sees them in the API as `waiting`, with the reason.
 
-The first event that we ever see of an account is released as it is. An endpoint gets the events that are released after it was created.
+When an endpoint is created, we ask the ledger for the latest entry of each account that we don't know yet: its news begins after that one. The first
+event of an account that nobody has registered is released as it is. (Until the review, that was so for every account, and lost first events went
+unnoticed.) An endpoint gets the events that are released after it was created.
 
 ## Delivering
 
@@ -113,7 +116,7 @@ A **lane** is one account at one endpoint. Only the oldest unfinished delivery o
 
 **A fair share of places.** A deliverer makes at most 100 calls at once, and at most 4 to one endpoint. That alone isn't enough: 25 endpoints that answer
 after 14 seconds would hold all 100 places. So there are two rooms: 75 places for endpoints that answer quickly, and 25 for those whose last
-calls took longer than 2 seconds. Slow ones only get in each other's way. Looking up names has threads of its own in each room, because a
+calls took longer than 2 seconds, and for new ones until their first quick answer. After each slip, it takes longer to come back, up to a day. Slow ones only get in each other's way. Looking up names has threads of its own in each room, because a
 name server can be slow on purpose too.
 
 **Trying again** with growing, randomised pauses, from 5 seconds up to 3 hours. If the server says when to come back (`Retry-After`), we

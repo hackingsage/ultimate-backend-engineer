@@ -113,7 +113,7 @@ class Bench(test_chaos.ChaosTest):
         async with self.pool.connection() as conn:
             await conn.execute("update endpoints set state = 'disabled'")
             await conn.execute(
-                """with e as (insert into endpoints (url, state, quick_calls, state_since) select %s, 'disabled', 10, now() from generate_series(1, %s) returning id),
+                """with e as (insert into endpoints (url, state, slow, quick_calls, state_since) select %s, 'disabled', false, 10, now() from generate_series(1, %s) returning id),
                         l as (insert into lanes (endpoint_id, account, next_at) select e.id, gen_random_uuid(), now() from e, generate_series(1, %s) returning endpoint_id, account),
                         n as (select endpoint_id, account, 1000000000 + (random() * 8e18)::bigint as entry from l, generate_series(1, %s)),
                         ev as (insert into events (entry, account, previous, body, released_at) select entry, account, 0, %s, now() from n returning entry)

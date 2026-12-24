@@ -16,7 +16,8 @@ import aiohttp
 
 from tests.helpers import SelectorLoopTestCase, migrated_pool, test_url
 from tests.test_ledger import ALICE, BOB, FakeLedger
-from webhooks import api, lanes, sign
+from tests.test_release import event
+from webhooks import api, lanes, release, sign
 from webhooks.address import Allowed
 from webhooks.ledger import Ledger
 
@@ -100,6 +101,52 @@ class ApiCase(SelectorLoopTestCase):
                 await lanes.add(conn, endpoint["id"], account, entries)
                 if state != "pending":
                     await conn.execute("update deliveries set state = %s, finished_at = now() where entry = any(%s)", (state, list(entries)))
+
+
+class LimitsTest(ApiCase):
+    async def test_the_first_event_can_be_missed_too(self):
+        # An account that we have never heard of. When the endpoint is registered, the ledger says where its news begins.
+        old, new = self.fake.account(ALICE), self.fake.account(ALICE)
+        self.fake.entries[old] = 40
+        status, _ = await self.ask("POST", "/v1/endpoints", ALICE, {"url": URL, "accounts": [old, new]})
+        self.assertEqual(status, 201)
+        async with self.pool.connection() as conn:  # 41 to 43 and 50 were lost on the way
+            await release.store(conn, [event(old, 44, 43), event(new, 51, 50)])
+        self.assertEqual(await self.sql("select count(*) from deliveries"), [(0,)])
+        async with self.pool.connection() as conn:  # api events resend
+            await release.store(conn, [event(old, 39, 38), event(old, 40, 39), *(event(old, n, n - 1) for n in range(41, 45)), event(new, 50, 0), event(new, 51, 50)])
+        self.assertEqual(await self.sql("select entry from deliveries order by account = %s, entry", new), [(n,) for n in (41, 42, 43, 44, 50, 51)])
+
+    async def test_deleted_at_once_and_cleaned_up_later(self):
+        mine = await self.endpoint()
+        here = f"/v1/endpoints/{mine['id']}"
+        async with self.pool.connection() as conn:
+            account = mine["accounts"][0]
+            await conn.execute("insert into events (entry, account, previous, body, released_at) select n, %s, n - 1, '{}', now() from generate_series(1, 2500) n", (account,))
+            await lanes.add(conn, mine["id"], account, range(1, 2501))
+        ((delivery,),) = await self.sql("select min(id) from deliveries")
+        self.assertEqual((await self.ask("DELETE", here))[0], 204)
+        for method, path in (("GET", here), ("DELETE", here), ("POST", here + "/enable"), ("GET", here + "/deliveries"), ("POST", f"/v1/deliveries/{delivery}/retry")):
+            self.assertEqual((await self.ask(method, path))[0], 404, path)
+        self.assertEqual((await self.ask("GET", f"/v1/endpoints?account={mine['accounts'][0]}"))[1]["endpoints"], [])
+        self.assertEqual(await lanes.claim(self.pool, "slow", 9, {}) + await lanes.claim(self.pool, "quick", 9, {}), [])
+        await lanes.cleanup(self.pool)
+        self.assertEqual(await self.sql("select (select count(*) from endpoints), (select count(*) from lanes), (select count(*) from deliveries)"), [(0, 0, 0)])
+
+    async def test_nobody_can_make_us_call_again_and_again(self):
+        mine = await self.endpoint()
+        here = f"/v1/endpoints/{mine['id']}"
+        await self.news(mine, 1, 2)
+        since = {"since": "2020-01-01T00:00:00Z"}
+        self.assertEqual((await self.ask("POST", here + "/replay", body=since))[0], 202)
+        await self.sql("update deliveries set state = 'delivered', finished_at = now() returning 1")
+        self.assertEqual((await self.ask("POST", here + "/replay", body=since))[0], 429)
+        ((delivery,),) = await self.sql("select min(id) from deliveries")
+        self.assertEqual((await self.ask("POST", f"/v1/deliveries/{delivery}/retry"))[0], 429, "it was sent again a moment ago")
+        await self.sql("update endpoints set replayed_at = now() - interval '11 minutes' returning 1")
+        await self.sql("update deliveries set created_at = now() - interval '11 minutes' returning 1")
+        self.assertEqual((await self.ask("POST", f"/v1/deliveries/{delivery}/retry"))[0], 202)
+        self.assertEqual((await self.ask("POST", here + "/replay", body=since))[0], 202)
 
 
 class WhoTest(ApiCase):
@@ -285,6 +332,7 @@ class EndpointTest(ApiCase):
         await self.news(mine, 1, state="pending")
         self.assertEqual((await self.ask("DELETE", f"/v1/endpoints/{mine['id']}"))[0], 204)
         self.assertEqual((await self.ask("DELETE", f"/v1/endpoints/{mine['id']}"))[0], 404)
+        await lanes.cleanup(self.pool)
         self.assertEqual(await self.sql("select count(*) from deliveries"), [(0,)])
         self.assertEqual(await self.sql("select id::text from endpoints"), [(other["id"],)])
 
@@ -317,11 +365,11 @@ class EndpointTest(ApiCase):
         self.assertEqual({status for status, _ in await asyncio.gather(*stuck)}, {200})
 
     async def test_replays_leave_connections_for_others(self):
-        mine = await self.endpoint()
+        all_mine = [await self.endpoint() for _ in range(6)]
         async with self.pool.connection() as conn:
             await conn.execute("select 1 from endpoints for update")
             body = {"since": "2020-01-01T00:00:00Z"}
-            stuck = [asyncio.create_task(self.ask("POST", f"/v1/endpoints/{mine['id']}/replay", body=body)) for _ in range(6)]
+            stuck = [asyncio.create_task(self.ask("POST", f"/v1/endpoints/{e['id']}/replay", body=body)) for e in all_mine]
             await asyncio.sleep(0.5)
             self.assertEqual((await asyncio.wait_for(self.ask("GET", "/metrics", None), 2))[0], 200)
             self.assertFalse(any(task.done() for task in stuck))
@@ -449,10 +497,10 @@ class DeliveriesTest(ApiCase):
         await self.sql("update deliveries set finished_at = '2026-01-02T00:00:00Z' where entry = 1")
         for bad in ({}, {"since": 5}, {"since": "yesterday"}, {"since": "2026-01-03"}, {"since": "2026-01-03T00:00:00"}, {"since": "\ud800"}):
             self.assertEqual((await self.ask("POST", here, body=bad))[0], 400, bad)
-        self.assertEqual(await self.ask("POST", here, body={"since": "2026-01-02T05:31:00+05:30"}), (202, {"replayed": 2}))
-        self.assertEqual(await self.ask("POST", here, body={"since": "2026-01-02T05:30:00+05:30"}), (202, {"replayed": 1}), "2 and 3 wait already")
-        self.assertEqual(await self.ask("POST", here, body={"since": "0001-01-01T00:00:00+14:00"}), (202, {"replayed": 0}))
-        self.assertEqual(await self.ask("POST", here, body={"since": "9999-12-31T23:59:59Z"}), (202, {"replayed": 0}))
+        for since, replayed in (("2026-01-02T05:31:00+05:30", 2), ("2026-01-02T05:30:00+05:30", 1),  # 2 and 3 wait already
+                                ("0001-01-01T00:00:00+14:00", 0), ("9999-12-31T23:59:59Z", 0)):  # fmt: skip
+            self.assertEqual(await self.ask("POST", here, body={"since": since}), (202, {"replayed": replayed}), since)
+            await self.sql("update endpoints set replayed_at = null returning 1")  # ten minutes later
 
 
 def routes(app) -> list[str]:

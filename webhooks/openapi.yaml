@@ -87,7 +87,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/EndpointId' }]
     post:
       summary: Send everything since a moment again
-      description: Only what was already delivered or given up since then, and isn't waiting to be sent anyway.
+      description: Only what was already delivered or given up since then, and isn't waiting to be sent anyway. At most every ten minutes.
       requestBody:
         required: true
         content:
@@ -100,6 +100,7 @@ paths:
         "404": { $ref: '#/components/responses/E404' }
         "409": { $ref: '#/components/responses/E409' }
         "413": { $ref: '#/components/responses/E413' }
+        "429": { $ref: '#/components/responses/E429' }
         "503": { $ref: '#/components/responses/E503' }
   /v1/endpoints/{id}/deliveries:
     parameters: [{ $ref: '#/components/parameters/EndpointId' }]
@@ -124,6 +125,7 @@ paths:
         "401": { $ref: '#/components/responses/E401' }
         "404": { $ref: '#/components/responses/E404' }
         "409": { $ref: '#/components/responses/E409' }
+        "429": { $ref: '#/components/responses/E429' }
         "503": { $ref: '#/components/responses/E503' }
   /healthz:
     get:
@@ -149,6 +151,7 @@ components:
     E409: { description: Not possible at the moment, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     E413: { description: Body over 64 KiB, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     E422: { description: "An address we don't call, or an account that isn't yours", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E429: { description: "Sent again less than ten minutes ago. Ask again after Retry-After", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     E503: { description: The ledger or our database is away. Ask again after Retry-After, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
   schemas:
     NewEndpoint:

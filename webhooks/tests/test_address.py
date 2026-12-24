@@ -1,5 +1,6 @@
 """Which addresses and URLs are allowed, and looking names up."""
 
+import asyncio
 import socket
 import threading
 import time
@@ -7,6 +8,7 @@ import unittest
 from unittest import mock
 
 from tests.helpers import SelectorLoopTestCase
+from webhooks import address
 from webhooks.address import Allowed, BadAddress, Lookup, LookupFailed, parse
 
 REFUSED = """
@@ -126,6 +128,29 @@ class AllowedTest(unittest.TestCase):
                 allowed.check_url(url)
 
 
+class BusyTest(SelectorLoopTestCase):
+    async def test_no_free_thread_is_our_problem(self):
+        """Names whose lookups take ages hold all threads. The next call must not look like a failure of its server."""
+        lookup, go = Lookup(threads=2, timeout=0.1), threading.Event()
+        self.addCleanup(lookup.close)
+        self.addCleanup(go.set)
+        allowed = Allowed("")
+
+        def ages(host, port, *args, **kwargs):
+            go.wait(20)
+            return answers("93.184.216.34")
+
+        with mock.patch("socket.getaddrinfo", ages), mock.patch.object(address, "WAIT", 0.2):
+            for _ in range(2):
+                with self.assertRaises(LookupFailed):
+                    await lookup.addresses(allowed.target("https://slow.example/"), allowed)
+            with self.assertRaises(address.Busy):
+                await lookup.addresses(allowed.target("https://good.example/"), allowed)
+            go.set()
+            await asyncio.sleep(0.2)
+            self.assertEqual(await lookup.addresses(allowed.target("https://good.example/"), allowed), ["93.184.216.34"])
+
+
 def answers(*ips: str):
     """What socket.getaddrinfo returns for a name with these addresses."""
     return [
@@ -179,7 +204,7 @@ class LookupTest(SelectorLoopTestCase):
             start = time.monotonic()
             with self.assertRaisesRegex(LookupFailed, "timed out"):
                 await slow.addresses(parse("https://slow.test/"), Allowed())
-            with self.assertRaisesRegex(LookupFailed, "timed out"):  # its only thread is still busy
+            with self.assertRaises(address.Busy):  # its only thread is still at it
                 await slow.addresses(parse("https://example.com/"), Allowed())
             self.assertEqual(await quick.addresses(parse("https://example.com/"), Allowed()), ["8.8.8.8"])
             self.assertLess(time.monotonic() - start, 3)

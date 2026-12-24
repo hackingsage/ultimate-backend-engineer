@@ -171,8 +171,10 @@ at every start when it isn't.
 - **Your own public addresses.** A server of yours with a public address counts as public, also if it trusts calls from inside. Don't let a
   server trust somebody only because of where they come from.
 - **Strangers.** A customer can register the address of somebody else's public server, and we'd call it. We can't tell, and don't pretend
-  to. What limits the harm: we only call when the customer's money moves, and after five failures in a row, [the endpoint is
-  paused](three-days.md) and only gets a ping now and then.
+  to. What limits the harm: we call when the customer's money moves, and after five failures in a row, [the endpoint is paused](three-days.md) and
+  only gets a ping now and then. Our first version stopped there, and forgot the buttons that we gave the customer. With `replay` they could
+  have every event sent again and again, and with `enable` a ping at any moment: the reviewer got 39 in ten seconds. Now a replay is
+  possible every ten minutes, for each event as well, and there's at most one ping a minute.
 
 > [!NOTE]
 > **What could be different**

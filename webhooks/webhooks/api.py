@@ -16,7 +16,7 @@ from aiohttp.http_exceptions import HttpProcessingError
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from webhooks import address, db, lanes, sign
+from webhooks import address, db, lanes, release, sign
 from webhooks.address import BadAddress
 from webhooks.config import Config
 from webhooks.ledger import Ledger, LedgerAway, Unauthorized
@@ -208,9 +208,13 @@ def make_app(
 
     # ANCHOR: must_own
     async def must_own(request: web.Request, accounts: Sequence[str], otherwise: Problem) -> None:
+        if not await asked(ledger.owns_all(request[TOKEN], accounts)):
+            raise otherwise
+
+    async def asked(question):
+        """What the ledger answers, or a problem that the customer understands."""
         try:
-            if not await ledger.owns_all(request[TOKEN], accounts):
-                raise otherwise
+            return await question
         except Unauthorized:
             raise unauthorized() from None
         except LedgerAway as e:
@@ -243,6 +247,7 @@ def make_app(
             raise Problem(422, "bad_url", str(e)) from None
         # Which account it was isn't said, and neither whether it exists.
         await must_own(request, accounts, Problem(422, "unknown_account", "one of these accounts doesn't exist, or isn't yours"))
+        latest = await asked(ledger.each(ledger.latest, request[TOKEN], accounts))
         async with database() as conn:
             # Two requests at once would both count 9 endpoints. So whoever counts an account's endpoints locks it until the commit.
             # The accounts are sorted, so two requests can't wait for each other.
@@ -256,6 +261,7 @@ def make_app(
             cur = await conn.execute("insert into endpoints (url) values (%s) returning id::text, secret_version", (url,))
             id, version = await cur.fetchone()
             await conn.execute("insert into endpoint_accounts select %s::uuid, unnest(%s::uuid[])", (id, accounts))
+            await release.begin(conn, latest)
             endpoint = await describe_one(conn, id)
         headers = NO_STORE | {"Location": f"/v1/endpoints/{id}"}
         return answer(endpoint | {"secret": secret(id, version)}, 201, headers)
@@ -278,8 +284,8 @@ def make_app(
 
     async def delete(request: web.Request) -> web.Response:
         id = await my_endpoint(request)
-        async with long_ones, database(LONG_DB_TIME) as conn:
-            await conn.execute("delete from endpoints where id = %s", (id,))
+        async with database() as conn:
+            await lanes.remove(conn, id)
         return web.Response(status=204)
 
     async def enable(request: web.Request) -> web.Response:
@@ -323,6 +329,13 @@ def make_app(
         id = await my_endpoint(request)
         since = read_since((await read_json(request, {"since"})).get("since"))
         async with long_ones, database(LONG_DB_TIME) as conn:
+            # Each replay is as many calls as there are events, and the server may not be theirs.
+            cur = await conn.execute(
+                "update endpoints set replayed_at = now() where id = %s and (replayed_at is null or replayed_at < now() - interval '10 minutes')", (id,)
+            )
+            if cur.rowcount == 0:
+                raise Problem(429, "too_soon", "ask for a replay at most every ten minutes", {"Retry-After": "600"})
+            await conn.commit()
             count = await lanes.replay_since(conn, id, since)
         return answer({"replayed": count}, 202)
 
@@ -332,12 +345,22 @@ def make_app(
             raise no_such
         id = int(request.match_info["id"])
         async with database() as conn:
-            cur = await conn.execute("select account::text from deliveries where id = %s", (id,))
+            cur = await conn.execute(
+                "select account::text from deliveries d join endpoints e on e.id = d.endpoint_id where d.id = %s and deleted_at is null", (id,)
+            )
             row = await cur.fetchone()
         await must_own(request, [row[0] if row else str(uuid.uuid4())], no_such)  # asked in any case, as in my_endpoint
         async with database() as conn:
+            cur = await conn.execute(
+                """select 1 from deliveries d join deliveries r using (endpoint_id, account, entry)
+                   where d.id = %s and r.replay and r.state <> 'pending' and r.created_at > now() - interval '10 minutes'""", (id,)
+            )
+            if await cur.fetchone():
+                raise Problem(429, "too_soon", "this event was sent again less than ten minutes ago", {"Retry-After": "600"})
             # An event waits only once at each endpoint. Otherwise a customer could multiply the calls to a server that may not be theirs.
             if not await lanes.replay_one(conn, id):
+                if not await (await conn.execute("select 1 from deliveries where id = %s", (id,))).fetchone():
+                    raise no_such  # the cleanup was faster
                 raise Problem(409, "already_waiting", "this event is already waiting to be sent")
         return answer({"replayed": 1}, 202)
     # ANCHOR_END: replay

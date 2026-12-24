@@ -12,7 +12,7 @@ from datetime import UTC
 import aiohttp
 from aiohttp.abc import AbstractResolver, ResolveResult
 
-from webhooks.address import Allowed, BadAddress, Lookup, LookupFailed
+from webhooks.address import Allowed, BadAddress, Busy, Lookup, LookupFailed
 from webhooks.model import Result
 
 log = logging.getLogger("webhooks.call")
@@ -58,7 +58,7 @@ async def call(
     connect: float = 3,
     tls: ssl.SSLContext | None = None,  # only for tests: whose certificates to trust
 ) -> Result:
-    """Makes one call. Whatever happens is in the result: only a cancellation is raised."""
+    """Makes one call. Whatever happens is in the result. Only a cancellation is raised, and Busy, if we couldn't even begin."""
     start = time.monotonic()
     status = retry_after = None
     try:
@@ -66,6 +66,8 @@ async def call(
         error = None if 200 <= status < 300 else f"answered {status}"
         if 300 <= status < 400:
             error += ", and we don't follow redirects"
+    except Busy:
+        raise
     except Exception as exc:
         error = _in_our_words(exc)
     return Result(error is None, status, error, round((time.monotonic() - start) * 1000), retry_after)

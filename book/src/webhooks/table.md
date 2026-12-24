@@ -88,8 +88,18 @@ Because old events can come back. An operator runs `api events resend --since` w
 once more. The events are gone from our table, so the table can't tell us that we've had them. The one number can: they aren't newer than
 it. Without the row, an account would look new, and the shop would hear about all its payments of the last three months a second time.
 
-And a really new account? The first event that we ever see of it is released as it is, whatever its `previous` says. It has to start
-somewhere. The ledger may have been running for years before there were any webhooks.
+And a really new account? It has to start somewhere. The ledger may have been running for years before there were any webhooks. If nobody has
+registered the account, the first event that we see is where we begin, and nobody misses the ones before.
+
+But if somebody *has* registered it, a missing first event is a lost event. Our first version took the first one that arrived for the first one
+there is, and the reviewer showed what follows: entries 1 to 3 get lost, 4 arrives, and nobody ever hears about the others, not even after a
+`resend`. So when an endpoint is created, we ask the ledger for the account's latest entry, and write that down as the beginning:
+
+```python
+{{#include ../../../webhooks/webhooks/release.py:begin}}
+```
+
+That's why `lock` tells 0 and `None` apart. 0 means "registered, and it had no entries yet". `None` means "never heard of it".
 
 ## Why we don't stop
 

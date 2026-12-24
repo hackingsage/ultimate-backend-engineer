@@ -25,7 +25,7 @@ Several of these lines are there because of something that could go wrong:
 - **`uuid.UUID(account)`** lets nothing but an id into the path. The account comes from a stranger. With `../transfers`, we'd ask a
   different question than we think, with somebody's token.
 - **`allow_redirects=False`**: a redirect says "ask over there". The token is meant for the ledger, and not for wherever it points.
-- **Only 200 is a yes, and only 404 is a no.** 401 and 403 mean that the token is worth nothing. Everything else, also an answer that
+- **Only 200 with an answer that we can read is a yes, and only 404 is a no.** 401 and 403 mean that the token is worth nothing. Everything else, also an answer that
   we've never seen before, means "we don't know".
 
 ```mermaid
@@ -46,6 +46,9 @@ sequenceDiagram
     end
 ```
 
+`latest` asks one more thing when an endpoint is created: how far the account's news has got. [The next chapter](table.md) needs it to notice when
+the very first events are lost.
+
 We don't remember the answer. If Meera logs out, or takes an API key back, it counts here at the next request. The price is a question to
 the ledger each time. That's fine for managing endpoints, which people do a few times a year. (The ledger can remember such answers for 5
 seconds. [Part IV](../cache/tokens.md) shows how much care that takes, and how little it brought.)
@@ -58,7 +61,7 @@ An endpoint can have up to 100 accounts. When it's created, every one of them mu
 {{#include ../../../webhooks/webhooks/ledger.py:owns_all}}
 ```
 
-`asyncio.gather` asks five at once and waits for all five. Then come the next five. And in `owns`, `self.places` lets at most 20 questions
+`asyncio.gather` asks five at once and waits for all five. Then come the next five. And in `get`, `self.places` lets at most 20 questions
 go out at the same time, for all customers together. So somebody with 100 accounts can't take all the places, and our service can't run
 over the ledger.
 

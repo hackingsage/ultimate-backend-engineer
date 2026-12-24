@@ -59,7 +59,7 @@ class LanesCase(SelectorLoopTestCase):
         """Moves everything into the past, which is the same as time passing."""
         async with self.pool.connection() as conn:
             for table, columns in {
-                "endpoints": "old_secret_until next_ping_at last_accepted_at recovered_at state_since created_at deleted_until",
+                "endpoints": "old_secret_until next_ping_at last_accepted_at recovered_at state_since created_at deleted_until last_ping_at slow_until replayed_at",
                 "lanes": "next_at leased_until",
                 "deliveries": "first_attempt_at finished_at created_at",
                 "attempts": "at",
@@ -316,6 +316,50 @@ class ReportTest(LanesCase):
         self.assertEqual(await self.sql("select state, next_ping_at from endpoints"), [("disabled", None)])
         self.assertEqual(await self.one("select state from deliveries"), "pending", "nothing is given up")
 
+    async def test_a_new_endpoint_has_to_show_that_its_quick(self):
+        e = await self.one("insert into endpoints (url) values ('https://a.example/') returning id::text")
+        for n in range(3):
+            await self.news(e, account(n))
+        self.assertEqual(await self.claim(), [])
+        (c, *_) = await self.claim(room="slow", limit=1)
+        await lanes.report(self.pool, c, Result(True, 200, None, 10))
+        self.assertEqual(len(await self.claim()), 2)
+
+    async def test_each_time_it_gets_harder_to_come_back(self):
+        """Ten quick answers, then hanging in the quick room, then ten quick ones again: every answer accepted, and a place taken each time."""
+        e = await self.endpoint()
+        for n in range(90):
+            await self.news(e, account(n))
+
+        async def answers(room: str, n: int, milliseconds: int):
+            for _ in range(n):
+                c = (await self.claim(limit=1, room=room))[0]
+                await lanes.report(self.pool, c, Result(True, 200, None, milliseconds))
+
+        for minutes in (1, 2, 4, 8):
+            await answers("quick", 1, 14_000)
+            await answers("slow", 12, 10)
+            self.assertEqual(await self.claim(), [], "ten quick answers aren't enough")
+            left = await self.one("select extract(epoch from slow_until - now())::float / 60 from endpoints")
+            self.assertAlmostEqual(left, minutes, delta=0.2)
+            await self.sql("update endpoints set slow_until = now() - interval '1 second' returning 1")
+            await answers("slow", 1, 10)
+        await self.sql("update endpoints set slow_until = now() - interval '2 days' returning 1")  # a good day, and it's forgotten
+        await answers("quick", 1, 14_000)
+        self.assertLess(await self.one("select extract(epoch from slow_until - now())::float / 60 from endpoints"), 1.1)
+
+    async def test_enabling_sends_one_ping_a_minute(self):
+        e = await self.endpoint()
+        async with self.pool.connection() as conn:
+            await lanes.disable(conn, e, "x")
+            await lanes.enable(conn, e)
+        self.assertTrue(await self.ping(GONE))
+        async with self.pool.connection() as conn:
+            await lanes.enable(conn, e)
+        self.assertFalse(await self.ping(GONE))
+        await self.sql("update endpoints set next_ping_at = next_ping_at - interval '1 minute' returning 1")
+        self.assertTrue(await self.ping(GONE))
+
     async def test_rooms(self):
         e = await self.endpoint(quick_calls=0)
         for n in range(30):
@@ -328,6 +372,7 @@ class ReportTest(LanesCase):
         await call("quick", 2000)
         await call("quick", 2001)
         self.assertEqual(await self.claim(), [], "one slow answer is enough")
+        await self.sql("update endpoints set slow_until = now() - interval '1 second' returning 1")
         for _ in range(9):
             await call("slow", 10)
         await call("slow", 3000)
@@ -461,6 +506,7 @@ class PingTest(LanesCase):
             await lanes.enable(conn, e)
         await lanes.report_ping(self.pool, new, OK)
         self.assertEqual(await self.state(e), "paused", "enabling asks again")
+        await self.later(60)
         self.assertTrue(await self.ping(OK))
         self.assertEqual(await self.state(e), "active")
 

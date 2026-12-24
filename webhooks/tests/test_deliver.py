@@ -141,7 +141,7 @@ class PlacesTest(DeliverCase):
         self.assertEqual((world.most["all"], self.deliverer.busy), (13, Counter()))
 
     async def test_slow_neighbours(self):
-        """Thirty new endpoints that hang, with a thousand events, and a quick one. Its news must not wait for a place."""
+        """Thirty endpoints that were quick once and now hang, with a thousand events, and a quick one. Its news must not wait for a place."""
         quick = await self.endpoint()
         for _ in range(30):
             e = await self.endpoint(quick_calls=0)
@@ -193,7 +193,7 @@ class TroubleTest(DeliverCase):
         d = deliver.Deliverer(self.pool, {"quick": world}, sign, places={"quick": 1})
         (c,) = await self.claim()
         with self.assertLogs("webhooks.deliver", "WARNING"):
-            await d.make("quick", c, time.monotonic() - 11)
+            await d.make("quick", c, deliver.clock() - 11)
         self.assertEqual(world.calls, [])
         await d.make("quick", c, time.monotonic() - 9)
         self.assertEqual(len(world.calls), 1)
@@ -201,7 +201,7 @@ class TroubleTest(DeliverCase):
     async def test_time_is_measured_from_before_the_claim(self):
         """The answer of the database can take long. Its lease began before we heard of it."""
         await self.news(await self.endpoint(), account(1))
-        world, claim, clock, slept = World(), lanes.claim, time.monotonic, 0
+        world, claim, clock, slept = World(), lanes.claim, deliver.clock, 0
 
         async def slow_claim(*args):
             nonlocal slept
@@ -210,7 +210,7 @@ class TroubleTest(DeliverCase):
             return claims
 
         d = deliver.Deliverer(self.pool, {"quick": world}, sign, places={"quick": 1})
-        with mock.patch.object(lanes, "claim", slow_claim), mock.patch.object(deliver.time, "monotonic", lambda: clock() + slept):
+        with mock.patch.object(lanes, "claim", slow_claim), mock.patch.object(deliver, "clock", lambda: clock() + slept):
             self.assertEqual(await d.fill("quick"), 1)
             await asyncio.gather(*d.running["quick"])
         self.assertEqual(world.calls, [])

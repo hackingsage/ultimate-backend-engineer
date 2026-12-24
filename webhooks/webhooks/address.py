@@ -139,14 +139,22 @@ class Allowed:
 
 
 # ANCHOR: lookup
+WAIT = 1.0  # seconds that a call waits for a free thread
+
+
+class Busy(Exception):
+    """All threads are taken by other names. That's our problem, and says nothing about this one."""
+
+
 class Lookup:
     """Looks names up. One for each room, because a name server can be slow on purpose, and each lookup holds a thread until it ends.
 
     shortcut: a lookup that we gave up on keeps its thread until the operating system gives up too. Enough of them make the others of
-    the same room wait. Use an asynchronous DNS library if that happens.
+    the same room wait for some minutes. Use an asynchronous DNS library if that happens.
     """
 
     def __init__(self, threads: int = 16, timeout: float = 3):
+        self.free = asyncio.Semaphore(threads)
         self.threads = ThreadPoolExecutor(threads, thread_name_prefix="lookup")
         self.timeout = timeout
 
@@ -157,10 +165,16 @@ class Lookup:
         else:
             loop = asyncio.get_running_loop()
             try:
+                async with asyncio.timeout(WAIT):
+                    await self.free.acquire()
+            except TimeoutError:
+                raise Busy from None
+            work = self.threads.submit(socket.getaddrinfo, target.host, target.port, type=socket.SOCK_STREAM)
+            # The thread is free again when the lookup ends, not when we give up on it.
+            work.add_done_callback(lambda _: loop.is_closed() or loop.call_soon_threadsafe(self.free.release))
+            try:
                 async with asyncio.timeout(self.timeout):
-                    infos = await loop.run_in_executor(
-                        self.threads, lambda: socket.getaddrinfo(target.host, target.port, type=socket.SOCK_STREAM)
-                    )
+                    infos = await asyncio.wrap_future(work)
             except TimeoutError:
                 raise LookupFailed("looking up the name timed out") from None
             except (OSError, UnicodeError):

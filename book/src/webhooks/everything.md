@@ -32,8 +32,8 @@ All six follow the [four rules for receivers](receiver.md#four-rules). And here'
 > Which of the four is the most dangerous for the shop's books?
 
 The lie, and hanging up is the same thing without words. The event is counted already, and we send it again, because we think that it
-failed. If the shop didn't remember the ids, it would count it twice. That's why a good receiver matters, and why nearly half of the trouble
-is of this kind.
+failed. If the shop didn't remember the ids, it would count it twice. That's why a good receiver matters, and why more than half of the trouble is
+of this kind.
 
 ## Ten kills
 
@@ -168,8 +168,8 @@ Strangers](strangers.md#always-the-same-number) tells that story.
 - **It keeps no order across accounts.** The two halves of one transfer may arrive in any order.
 - **It can't tell whose server an address is.** [Somebody can register a stranger's](ssrf.md#what-remains).
 - **It depends on one key.** If `SECRET_KEY` leaks, all secrets have.
-- **One database.** While it's down, nothing is delivered. Nothing is lost either, as long as it comes back before the broker deletes its
-  events, after 7 days.
+- **One database.** While it's down, nothing is delivered. Nothing is lost either. If it's away for more than 7 days, the broker has
+  deleted some events, and somebody has to run [`api events resend`](table.md).
 
 > [!NOTE]
 > **What could be different**

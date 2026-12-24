@@ -18,6 +18,7 @@ class FakeLedger:
     def __init__(self):
         self.owners: dict[str, str] = {}  # account -> token
         self.tokens = {ALICE, BOB}
+        self.entries: dict[str, int] = {}  # account -> its latest entry
         self.status: int | None = None  # answer this instead
         self.hold: asyncio.Event | None = None  # answer only once it's set
         self.asked: list[tuple[str, str]] = []  # (path, Authorization)
@@ -45,6 +46,9 @@ class FakeLedger:
             if token not in self.tokens:
                 return web.Response(status=401)
             mine = self.owners.get(request.match_info.get("id")) == token
+            if mine and request.path.endswith("/entries"):
+                latest = self.entries.get(request.match_info["id"])
+                return web.json_response({"entries": [{"id": latest}] if latest else []}, headers=headers)
             return web.json_response({"id": "..."}, status=200 if mine else 404, headers=headers)
         finally:
             self.active -= 1
@@ -55,6 +59,7 @@ class FakeLedger:
     async def start(self, case: unittest.IsolatedAsyncioTestCase) -> str:
         app = web.Application()
         app.router.add_get("/v1/accounts/{id}", self.handle)
+        app.router.add_get("/v1/accounts/{id}/entries", self.handle)
         app.router.add_get("/elsewhere", self.elsewhere)
         self.runner = web.AppRunner(app, handler_cancellation=True)
         await self.runner.setup()

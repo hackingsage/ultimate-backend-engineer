@@ -18,6 +18,7 @@ import psycopg
 from psycopg_pool import AsyncConnectionPool
 
 from webhooks import db, lanes
+from webhooks.address import Busy
 from webhooks.config import Config
 from webhooks.model import Claim, Ping, Result
 
@@ -27,6 +28,9 @@ PLACES = {"quick": 75, "slow": 25}
 POLL = 0.25  # seconds between two looks for something due, when there was nothing
 CALL = 15  # seconds that a call may take in all
 MARGIN = 5  # and what we allow for reporting it
+
+# This machine's own time, also while it sleeps. On Linux, monotonic() stands still then, and a lease would look younger than it is.
+clock = (lambda: time.clock_gettime(time.CLOCK_BOOTTIME)) if hasattr(time, "CLOCK_BOOTTIME") else time.monotonic
 
 Call = Callable[[str, dict[str, str], bytes], Awaitable[Result]]  # url, headers, body
 Sign = Callable[[str, list[int], str, bytes], dict[str, str]]  # endpoint, versions of its secret, id of the message, body
@@ -97,7 +101,7 @@ class Deliverer:
             free = self.places[room] - len(self.running[room])
             if free <= 0:
                 break
-            asked = time.monotonic()  # before the lease begins, so we think that it ends a little too early, never too late
+            asked = clock()  # before the lease begins, so we think that it ends a little too early, never too late
             for item in await take(self.pool, room, free):
                 task = asyncio.create_task(self.make(room, item, asked))
                 self.running[room].add(task)
@@ -127,10 +131,15 @@ class Deliverer:
         ends = asked + (item.left if isinstance(item, Claim) else lanes.LEASE)
         # This machine may have slept, or been busy, since the lease began. Then somebody else may be sending this already, or even the
         # one after it. If we freeze right after this line, a late repeat goes out: receivers must cope with those.
-        if time.monotonic() > ends - CALL - MARGIN:
+        if clock() > ends - CALL - MARGIN:
             log.warning("too late to call for %s: the lease is nearly over", item.endpoint_id)
             return
-        result = await self.calls[room](item.url, headers, body)
+        try:
+            result = await self.calls[room](item.url, headers, body)
+        except Busy:
+            # Nothing was sent, and it isn't their fault. When the lease ends, somebody tries again.
+            log.warning("no free thread to look up the name for %s", item.endpoint_id)
+            return
         while True:
             try:
                 if isinstance(item, Ping):
@@ -140,7 +149,7 @@ class Deliverer:
                 return
             except psycopg.Error as e:
                 # Until the lease ends, nobody else makes this call, so it's worth trying to save the result.
-                if time.monotonic() > ends:
+                if clock() > ends:
                     log.error("not reported, so the call will be made again: %s", e)
                     return
             await asyncio.sleep(0.5 + random.random())
@@ -181,7 +190,7 @@ def main_deliver(cfg: Config, args: list[str]) -> None:
         except NotImplementedError:
             pass  # Windows has nothing like it
         # Threads of its own for each room: a name server that is slow on purpose holds up only the slow ones.
-        lookups = {room: address.Lookup() for room in PLACES}
+        lookups = {room: address.Lookup(threads=2 * places) for room, places in PLACES.items()}
         pool = await db.connect(cfg.database_url)
         try:
             deliverer = Deliverer(pool, {room: caller(lookup) for room, lookup in lookups.items()}, signed)

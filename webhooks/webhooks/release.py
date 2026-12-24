@@ -19,7 +19,7 @@ async def store(conn: AsyncConnection, events: list[dict]) -> None:
             lowest[e["account"]] = e
     last = await lock(conn, sorted(lowest))
     for account, entry in last.items():
-        if entry == 0:  # the first event we ever see of it is released as it is, whatever came before
+        if entry is None:  # nobody has registered it yet, so nobody misses what came before: we begin here
             last[account] = lowest[account]["previous"]
 
     new = [e for e in events if e["entry"] > last[e["account"]]]
@@ -34,8 +34,10 @@ async def store(conn: AsyncConnection, events: list[dict]) -> None:
     await deliver(conn, released)
 
 
-async def lock(conn: AsyncConnection, accounts: list[str]) -> dict[str, int]:
-    """Locks the accounts until the commit, and returns the last released entry of each: 0 for one we've never seen.
+async def lock(conn: AsyncConnection, accounts: list[str]) -> dict[str, int | None]:
+    """Locks the accounts until the commit, and returns the last released entry of each: None for one we've never seen.
+
+    0 is something else: `begin` wrote that the account had no entries yet when an endpoint was registered.
 
     A new account has no row to lock, so it gets one. A second reader's insert waits for the first one's commit, and then reads the
     row again. That's why this is one "insert", and not a "select for update". Everybody locks in the same order, or two could
@@ -44,11 +46,26 @@ async def lock(conn: AsyncConnection, accounts: list[str]) -> dict[str, int]:
     rows = await conn.execute(
         """insert into released (account, last_entry) select account, 0 from unnest(%s::uuid[]) as a (account) order by account
            on conflict (account) do update set last_entry = released.last_entry
-           returning account::text, last_entry""",
+           returning account::text, case when xmax <> 0 then last_entry end""",  # xmax is 0 for a row that this statement inserted
         (accounts,),
     )
     return dict(await rows.fetchall())
 # ANCHOR_END: store
+
+
+# ANCHOR: begin
+async def begin(conn: AsyncConnection, latest: dict[str, int]) -> None:
+    """For accounts that get their first endpoint: their news begins after the ledger's latest entry. An account that we know stays as it is.
+
+    Without this, the first event that arrives would count as the first there is. If the ones before it were lost on the way, nobody
+    would ever know.
+    """
+    await conn.execute(
+        """insert into released (account, last_entry) select * from unnest(%s::uuid[], %s::bigint[]) as a (account, entry) order by account
+           on conflict do nothing""",
+        (list(latest), list(latest.values())),
+    )
+# ANCHOR_END: begin
 
 
 # ANCHOR: release

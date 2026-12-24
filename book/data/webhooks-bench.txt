@@ -30,3 +30,18 @@ round 3: median 143 ms, p95 231, max 259
 # with planted bugs, one run each: any order in a lane: caught after 188 s, by the order at a good shop. Progress committed too early: 196 and
 # 237 events missing for good, on one account of each customer. No lease: 17,347 reports came too late and 701 counted in ten minutes
 # Python 3.13.1's ipaddress.is_global calls 17 of the addresses that we refuse public
+
+# 2026-12-24, found by the reviewer and measured again after the fix, one run each
+# 30 endpoints that answer ten calls quickly and then hang for 14 s, again and again, for 90 s; waiting times of an honest customer's news
+before: 80 s in all, the longest 45.7 s. With 40 such endpoints: 77 s and 13.5 s
+after: 11.3 s once at the beginning, then 45 times between 0.0 and 0.3 s
+# deleting an endpoint with 300,000 deliveries in one statement: 6.3 s, and storing a batch with another customer's event took 6.1 s meanwhile
+# pings that a customer could cause within 10 s by enabling again and again: 39 before, 1 after
+
+# 2026-12-24, after the review: did the new rules for the rooms cost anything? The laptop was slower than on the 22nd, with old and new code
+# from the ledger's answer until the receiver has the news, medians of three rounds: new 158, 159, 157 ms; old 162, 161, 159
+# beside 30 addresses that hang: new 144, 156, 156 ms; old 156, 157, 161
+# calls per second to 50 addresses, old and new by turns, three rounds each time
+new: 469 454 659 | 395 540 470 | 638 548 400
+old: 503 571 691 | 492 460 572 | 498 437 472 | 472 481 472
+# So: no difference that we can see. One start of the new code failed, and its output was lost; it didn't happen again in 55 more

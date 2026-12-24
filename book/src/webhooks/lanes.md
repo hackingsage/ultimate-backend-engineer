@@ -193,6 +193,10 @@ Look at the right side: who wrote that second step? Nobody. `on delete cascade` 
 three tables, in an order that isn't written in any of our Python files. When you list the locks that your program takes, the database's own
 steps belong on the list.
 
+Today, a customer who deletes an endpoint doesn't start that statement any more. It had one more flaw: with 300,000 deliveries it took 6
+seconds, and everybody whose news came in the same batch waited too. Now `remove` only marks the endpoint, and takes its accounts away, so that
+it's gone for its owner. The cleanup deletes the rows later, a thousand at a time, and keeps to the same order.
+
 This is the repaired version. It locks the endpoint before it touches a delivery:
 
 ```python
