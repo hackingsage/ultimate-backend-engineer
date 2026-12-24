@@ -120,15 +120,31 @@ async def waiting(conn: AsyncConnection) -> tuple[int, datetime | None]:
     return await rows.fetchone()
 
 
+async def missing_since(conn: AsyncConnection) -> str | None:
+    """From when the ledger must send its events again, so that nothing can wait any more. None: nothing waits.
+
+    What's missing came after the last event that did arrive. A minute more, because the ledger's times and ids needn't agree exactly.
+    If that event was cleaned up, we don't know when it was. Sending everything again is slow and harmless.
+    """
+    rows = await conn.execute(
+        """select to_char(min(coalesce((e.body ->> 'time')::timestamptz - interval '1 minute', '2000-01-01Z')) at time zone 'UTC',
+                          'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+           from (select distinct account from events where released_at is null) w
+           left join released r using (account) left join events e on e.entry = r.last_entry"""
+    )
+    return (await rows.fetchone())[0]
+
+
 async def warn(pool: AsyncConnectionPool) -> None:
     """Says so once a minute while events wait. Only `api events resend` can help them."""
     while True:
         try:
             async with pool.connection() as conn:
                 count, since = await waiting(conn)
-            if count:
+                again = await missing_since(conn)
+            if count and again:
                 log.warning("%d events wait because an earlier one of their account is missing, the oldest since %s. "
-                            "Run `api events resend --since` with a time before that", count, since.isoformat())
+                            "Run `api events resend --since %s`", count, since.isoformat(), again)
         except psycopg.Error as e:
             log.warning("can't count the waiting events: %s", e)
         await asyncio.sleep(WARN)

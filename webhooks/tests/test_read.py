@@ -384,6 +384,22 @@ class ReadTest(helpers.SelectorLoopTestCase):
         for t in ("2026-12-22T10:00:00Z", "2026-12-22T10:00:00.1Z", "2026-12-22T10:00:00.123456789Z", "2026-12-22T15:30:00.123456+05:30"):
             self.assertTrue(read.valid({**event("01900000-0000-7000-8000-000000000001", 1, 0), "time": t}), t)
 
+    async def test_from_when_to_send_again(self):
+        # What's missing came after the last event that did arrive, and long before the one that waits was seen.
+        a, b = "01900000-0000-7000-8000-000000000001", "01900000-0000-7000-8000-000000000002"
+        async with self.pool.connection() as conn:
+            self.assertIsNone(await read.missing_since(conn))
+            for account, entry, time in ((a, 10, "2026-12-01T10:00:00Z"), (b, 20, "2026-12-03T10:00:00Z")):
+                await conn.execute("insert into events (entry, account, previous, body, released_at) values (%s, %s, 0, %s, now())", (entry, account, json.dumps({"time": time})))
+                await conn.execute("insert into released values (%s, %s)", (account, entry))
+            wait = "insert into events (entry, account, previous, body) values (%s, %s, %s, '{}')"
+            await conn.execute(wait, (23, b, 22))
+            self.assertEqual(await read.missing_since(conn), "2026-12-03T09:59:00Z")
+            await conn.execute(wait, (13, a, 12))
+            self.assertEqual(await read.missing_since(conn), "2026-12-01T09:59:00Z")
+            await conn.execute("delete from events where entry = 10")  # cleaned up: then we don't know, and only everything is safe
+            self.assertEqual(await read.missing_since(conn), "2000-01-01T00:00:00Z")
+
     async def test_a_warning_while_events_wait(self):
         await self.query("insert into events (entry, account, previous, body) values (3, gen_random_uuid(), 2, '{}') returning 1")
         with unittest.mock.patch.object(read, "WARN", 0.01), self.assertLogs("webhooks.read", "WARNING") as logs:
@@ -397,7 +413,9 @@ class ReadTest(helpers.SelectorLoopTestCase):
             before = len(logs.output)
             await asyncio.sleep(0.1)
             task.cancel()
+            await asyncio.gather(task, return_exceptions=True)  # or its query would still hold the table when the schema is dropped
         self.assertIn("1 events wait", logs.output[0])
+        self.assertIn("api events resend --since 2000-01-01T00:00:00Z", logs.output[0])
         self.assertEqual(len(logs.output), before)
 
     async def test_what_the_client_says(self):
