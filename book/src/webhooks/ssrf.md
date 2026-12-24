@@ -222,9 +222,8 @@ Work in a copy of the `webhooks` folder, and only against the tests, which stay 
 <summary>Solution</summary>
 
 1. It fails with `(False, None, 2) != (True, 200, 1)`: the name was looked up twice, and the call failed. The second lookup gave aiohttp the
-   internal address, but `open` made no socket for it. I took `socket_factory=checked.open, ` out too, and tried it with a small program of
-   my own: now the internal server got the call. (The test fails in both cases, but it doesn't show that connection: its made-up addresses
-   have port 443, where nobody listens.)
+   internal address, but `open` made no socket for it. That's why there are two protections. Take `socket_factory=checked.open, ` out as
+   well, and the message changes to `(True, 200, 2) != (True, 200, 1)`: "success", because the call really reached the *internal* server.
 2. `test_one_internal_address_among_others`, with `(2, 1) != (0, 0)`. The public server was called twice, and the internal one once. (Take
    the change out again.)
 3. It's safe against names that change their mind. But honest servers move, too: a new provider, a new address, and all their news go to
