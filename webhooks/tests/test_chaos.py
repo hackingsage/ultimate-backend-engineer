@@ -222,6 +222,7 @@ class ChaosTest(SelectorLoopTestCase):
                                from_account=source, to_account=target, amount=rng.randint(1, 100), currency="INR")
                 await asyncio.sleep(rng.random() * 0.1)
 
+        # ANCHOR: killing
         hurry = asyncio.create_task(self.hurry())
         paying = [asyncio.create_task(pay(n)) for n in range(10)]
         killed = Counter()
@@ -233,11 +234,13 @@ class ChaosTest(SelectorLoopTestCase):
             victim.start()
             killed["broker" if victim is self.broker else victim.args[-1]] += 1
         await asyncio.gather(*paying)
+        # ANCHOR_END: killing
         self.story += f"; killed {dict(killed)}"
 
         truth = await self.truth(customers)
         self.assertEqual(sum(len(entries) for entries, _ in truth.values()), 2 * (TRANSFERS // 10 * 10) + len(accounts))
 
+        # ANCHOR: checking
         async def all_heard() -> bool:
             return all(shop.entries[a] == set(truth[a][0]) for shop, which in shops.values() for a in which)
 
@@ -256,6 +259,7 @@ class ChaosTest(SelectorLoopTestCase):
                 self.assertEqual(shop.balance[account], (entries[-1], balance), f"{name}: the balance; {self.story}")
                 self.assertEqual(shop.heard[account], entries, f"{name}: heard of them for the first time in another order; {self.story}")
             self.assertEqual(set(shop.entries), set(which), f"{name}: news of an account that isn't its own")
+        # ANCHOR_END: checking
     # ANCHOR_END: chaos
         async with self.pool.connection() as conn:
             states = await (await conn.execute("select state, count(*) from deliveries group by 1")).fetchall()

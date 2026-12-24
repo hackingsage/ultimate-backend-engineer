@@ -21,3 +21,8 @@ round 3: median 143 ms, p95 231, max 259
 
 # one deliverer alone with calls that return at once: 624 deliveries per second, one run of 8 s
 # one HTTP call on this laptop, 3 times 200: 1.4, 3.9, 1.6 ms on a new connection each time; 0.2 ms on one that is used again
+
+# 2026-12-24, same laptop, measured for the chapters: one or two runs each, not three rounds
+# finding due lanes when 100,000 are due at one endpoint: 4.9 ms; 11.4 ms while other programs were running
+# replaying 100,000 events in parts: 16.4 s in all, one lane locked for at most 390 ms; busy 27.5 s and 826 ms
+# a dead receiver: its endpoint paused after 119 s (one run; the pauses are random)

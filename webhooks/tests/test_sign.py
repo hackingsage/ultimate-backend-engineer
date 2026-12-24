@@ -6,11 +6,13 @@ from webhooks import sign
 
 # From the tests of Standard Webhooks' own libraries: test_sign_function in libraries/python/tests/test_webhooks.py, and TestWebhookSign in
 # libraries/go/webhook_test.go, https://github.com/standard-webhooks/standard-webhooks
+# ANCHOR: published
 SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
 ID = "msg_p5jXN8AQM9LWM0D4loKWxJek"
 TIME = 1614265330
 BODY = b'{"test": 2432232314}'
 SIGNATURE = "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
+# ANCHOR_END: published
 
 OTHER = sign.secret(b"m" * 32, "other", 1)
 

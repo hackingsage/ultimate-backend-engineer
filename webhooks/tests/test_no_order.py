@@ -7,6 +7,7 @@ from webhooks import lanes
 
 
 # ANCHOR: no_order
+# ANCHOR: version_b
 async def claim_any(pool) -> list[tuple[int, int, str]]:
     """Version B: every pending delivery that was never tried, or failed more than five seconds ago, whatever its lane. Oldest first."""
     async with pool.connection() as conn:
@@ -18,7 +19,9 @@ async def claim_any(pool) -> list[tuple[int, int, str]]:
         )
         return await rows.fetchall()
 
+# ANCHOR_END: version_b
 
+# ANCHOR: believer
 class Believer:
     """A simple receiver, like many: the last message it accepted is the truth. Its first call finds it busy."""
 
@@ -33,7 +36,9 @@ class Believer:
         self.heard.append(self.balance)
         return True
 
+# ANCHOR_END: believer
 
+# ANCHOR: no_order_tests
 class NoOrderTest(LanesCase):
     async def asyncSetUp(self):
         await super().asyncSetUp()
@@ -60,4 +65,5 @@ class NoOrderTest(LanesCase):
             await self.later(11)
         self.assertEqual(self.receiver.heard, [40, 15])
         self.assertEqual(self.receiver.balance, 15)
+# ANCHOR_END: no_order_tests
 # ANCHOR_END: no_order

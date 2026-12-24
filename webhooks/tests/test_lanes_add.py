@@ -14,7 +14,9 @@ class AddTest(SelectorLoopTestCase):
             for entry in (5, 7, 9):
                 await conn.execute("insert into events (entry, account, previous, body) values (%s, %s, 0, %s)", (entry, ACCOUNT, json.dumps({})))
             await lanes.add(conn, endpoint, ACCOUNT, [5, 7])
+            await conn.commit()  # now() is the start of the transaction: in the same one, a wrong time would look right
             (due,) = await (await conn.execute("select next_at from lanes")).fetchone()
+            await conn.commit()
             await lanes.add(conn, endpoint, ACCOUNT, [9])
             got = await (await conn.execute("select entry, state from deliveries order by id")).fetchall()
             self.assertEqual(got, [(5, "pending"), (7, "pending"), (9, "pending")])

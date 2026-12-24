@@ -141,6 +141,7 @@ async def _measure(conn: AsyncConnection, endpoint_id: str, milliseconds: int) -
 
 
 # ANCHOR: report
+# ANCHOR: report_accepted
 async def report(pool: AsyncConnectionPool, claim: Claim, result: Result) -> bool:
     """Writes down how a call went, and when its lane is due again. False: the lease was lost or the lane deleted, and nothing changed."""
     async with pool.connection() as conn:
@@ -174,6 +175,8 @@ async def report(pool: AsyncConnectionPool, claim: Claim, result: Result) -> boo
             if result.ok:
                 await conn.execute("update endpoints set failures = 0, last_accepted_at = now() where id = %s", (claim.endpoint_id,))
             return True
+# ANCHOR_END: report_accepted
+# ANCHOR: report_failed
         (attempts, overdue), (failures, since), (claimed_at,) = tried, endpoint, lane
         await conn.execute(
             """update lanes set next_at = now() + make_interval(secs => %s), leased_until = null, token = null
@@ -188,6 +191,7 @@ async def report(pool: AsyncConnectionPool, claim: Claim, result: Result) -> boo
         elif overdue:
             await _pause(conn, claim.endpoint_id, "an event has failed for three days, so we ask with a ping whether anything is accepted")
         return True
+# ANCHOR_END: report_failed
 # ANCHOR_END: report
 
 
@@ -268,13 +272,15 @@ async def _recover(conn: AsyncConnection, endpoint_id: str) -> None:
 
     shortcut: if no deliverer ran for most of the three days, few tries are enough. Count tries as well if yours stop for days.
     """
-    await conn.execute(
+    rows = await conn.execute(
         """update endpoints set state = 'active', state_since = now(), reason = null, next_ping_at = null, failures = 0,
                   last_accepted_at = now(),
                   recovered_at = case when state_since <= now() - interval '1 hour' then now() else recovered_at end
-           where id = %s""",
+           where id = %s returning recovered_at = now()""",
         (endpoint_id,),
     )
+    if (await rows.fetchone())[0]:
+        await _all_due(conn, endpoint_id)
     # Its latest failure must have come after the three days. If the last one is older, it gets one more try.
     # A lane whose call is on its way is left alone: that call will be reported, and if it failed, there's another ping.
     rows = await conn.execute(
@@ -293,10 +299,21 @@ async def _recover(conn: AsyncConnection, endpoint_id: str) -> None:
 
 
 # ANCHOR: enable
+async def _all_due(conn: AsyncConnection, endpoint_id: str) -> None:
+    """After an outage, nobody waits any longer for the end of a pause that belongs to it. It may have three hours left."""
+    await conn.execute(
+        """with waiting as (
+               select account from lanes where endpoint_id = %(id)s and next_at > now() and (leased_until is null or leased_until <= now())
+               order by account for update
+           ) update lanes l set next_at = now() from waiting where l.endpoint_id = %(id)s and l.account = waiting.account""",
+        {"id": endpoint_id},
+    )
+
+
 async def enable(conn: AsyncConnection, endpoint_id: str) -> None:
     """For the customer: a ping is sent at once, and if it's accepted, everything goes on. Does nothing if it's active."""
     # After being disabled it starts afresh: three days for the pings, and three days for every event.
-    await conn.execute(
+    changed = await conn.execute(
         """update endpoints set state = 'paused', next_ping_at = now(),
                   reason = case when state = 'disabled' then 'enabled, and waiting for an accepted ping' else reason end,
                   state_since = case when state = 'disabled' then now() else state_since end,
@@ -304,6 +321,8 @@ async def enable(conn: AsyncConnection, endpoint_id: str) -> None:
            where id = %s and state <> 'active'""",
         (endpoint_id,),
     )
+    if changed.rowcount:
+        await _all_due(conn, endpoint_id)  # the customer says that it works again
 
 
 async def disable(conn: AsyncConnection, endpoint_id: str, reason: str) -> None:
@@ -328,6 +347,7 @@ async def replay_one(conn: AsyncConnection, delivery_id: int) -> bool:
     return part is not None and part[0] == 1
 
 
+# ANCHOR: replay_since
 async def replay_since(conn: AsyncConnection, endpoint_id: str, since: datetime) -> int:
     """Sends again what the endpoint has got, or what was given up, since that moment. Returns how many events.
 
@@ -350,6 +370,7 @@ async def replay_since(conn: AsyncConnection, endpoint_id: str, since: datetime)
             await conn.execute("select set_config('statement_timeout', %s, true)", limit)
     return total
 
+# ANCHOR_END: replay_since
 # ANCHOR_END: replay
 
 
@@ -410,6 +431,7 @@ async def _finished(conn: AsyncConnection, batch: int) -> int:
 
 
 # ANCHOR: missed
+# ANCHOR: missed_news
 async def _missed(conn: AsyncConnection, batch: int) -> int:
     """News that waited for an endpoint which has been disabled for 30 days as well. The endpoint remembers that something is gone."""
     rows = await conn.execute(
@@ -433,6 +455,7 @@ async def _missed(conn: AsyncConnection, batch: int) -> int:
         {"id": endpoint[0], "batch": batch},
     )
     return (await rows.fetchone())[0]
+# ANCHOR_END: missed_news
 
 
 async def _events(conn: AsyncConnection, batch: int) -> int:

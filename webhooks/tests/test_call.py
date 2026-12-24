@@ -212,6 +212,7 @@ class StrangeServersTest(CallTestCase):
         result = await self.answer(says(b"HTTP/1.1 503 Busy\r\nRetry-After: 120\r\nContent-Length: 0\r\n\r\n"))
         self.assertEqual((result.ok, result.retry_after), (False, 120))
 
+    # ANCHOR: hanging
     async def test_servers_that_hang(self):
         for name, answer in {
             "after the request": hangs,
@@ -223,6 +224,7 @@ class StrangeServersTest(CallTestCase):
             with self.subTest(name):
                 result = await self.answer(answer)
                 self.assertEqual((result.ok, result.status, result.error), (False, None, "timed out"))
+    # ANCHOR_END: hanging
 
     async def test_a_server_that_never_accepts(self):
         with socket.create_server((OUTSIDE, 0)) as sleeping:  # the operating system connects, and nobody reads

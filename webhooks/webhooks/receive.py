@@ -9,19 +9,24 @@ from aiohttp import web
 from webhooks import sign
 from webhooks.config import Config
 
+# ANCHOR: tables
 SCHEMA = """
 create table if not exists seen (id text primary key);
 create table if not exists accounts (account text primary key, events int not null, entry int not null, balance int not null);
 """
+# ANCHOR_END: tables
 
 
 # ANCHOR: receiver
+# ANCHOR: init
 class Receiver:
     def __init__(self, secret: str, file: str = ":memory:"):
         self.secret = secret
         self.db = sqlite3.connect(file)
         self.db.executescript(SCHEMA)
+# ANCHOR_END: init
 
+    # ANCHOR: post
     async def post(self, request: web.Request) -> web.Response:
         body = await request.read()  # the exact bytes: JSON that was read and written again has another signature
         try:
@@ -32,7 +37,9 @@ class Receiver:
         # here, answer, and do it afterwards.
         self.take(id, json.loads(body))
         return web.Response(status=204)
+    # ANCHOR_END: post
 
+    # ANCHOR: take
     def take(self, id: str, event: dict) -> None:
         # One transaction: either both are saved, the id and the work, or neither. If we die before the answer, the call comes again.
         with self.db:
@@ -41,7 +48,9 @@ class Receiver:
             if new and event["type"] == "account.entry":
                 self.work(event["data"])
             # Everything else is fine too: a ping only asks whether we're there, and a type that we don't know may be new.
+    # ANCHOR_END: take
 
+    # ANCHOR: work
     def work(self, entry: dict) -> None:
         # The highest entry has the current balance, even if an older one arrives after it.
         self.db.execute(
@@ -51,7 +60,9 @@ class Receiver:
                    entry = max(entry, excluded.entry)""",
             entry,
         )
+    # ANCHOR_END: work
 
+    # ANCHOR: app
     async def show(self, request: web.Request) -> web.Response:
         rows = self.db.execute("select account, events, entry, balance from accounts order by account")
         return web.json_response([dict(zip(("account", "events", "entry", "balance"), row)) for row in rows])
@@ -60,6 +71,7 @@ class Receiver:
         app = web.Application(client_max_size=64 * 1024)  # a longer body gets a 413 before anything is done with it
         app.add_routes([web.post("/", self.post), web.get("/", self.show)])
         return app
+    # ANCHOR_END: app
 # ANCHOR_END: receiver
 
 

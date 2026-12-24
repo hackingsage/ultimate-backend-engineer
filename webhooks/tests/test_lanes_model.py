@@ -83,10 +83,12 @@ class Model:
         elif self.state == "active" and (self.failures >= 5 or max(d.first, self.recovered) + 3 * DAY <= now):
             self.become("paused", now)
 
+    # ANCHOR: model_ping
     def report_ping(self, result, now: float) -> None:
         if result.ok:
             if self.since <= now - HOUR:
                 self.recovered = now
+                self.all_due(now)
             self.become("active", now)
             self.failures, self.accepted = 0, now
             for lane in self.lanes.values():
@@ -98,6 +100,12 @@ class Model:
             self.become("disabled", now)
         else:
             self.ping_at = now + 2 * min(max(now - self.since, 5), 1.5 * HOUR)
+    # ANCHOR_END: model_ping
+
+    def all_due(self, now: float) -> None:
+        for lane in self.lanes.values():
+            if now < lane.next_at < NEVER and lane.leased_until <= now:
+                lane.next_at = now
 
 
 class ModelTest(LanesCase):
@@ -174,8 +182,10 @@ class ModelTest(LanesCase):
                 elif what == "enable" and m.state == "disabled":
                     m.become("paused", now())
                     m.recovered = now()
+                    m.all_due(now())
                 elif what == "enable" and m.state == "paused":
                     m.ping_at = now()
+                    m.all_due(now())
             elif what == "replay":
                 async with self.pool.connection() as conn:
                     n = await lanes.replay_since(conn, id, await self.one("select now() - interval '100 years'"))
