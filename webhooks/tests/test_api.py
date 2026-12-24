@@ -112,6 +112,7 @@ class WhoTest(ApiCase):
         ((delivery,),) = await self.sql("select id from deliveries")
         here = f"/v1/endpoints/{mine['id']}"
         new = {"url": URL, "accounts": [account]}
+        # ANCHOR: matrix
         #        route: (path, body, as the owner, as somebody else)
         table = {
             "POST /v1/endpoints": ("/v1/endpoints", new, 201, 422),
@@ -125,6 +126,7 @@ class WhoTest(ApiCase):
             "DELETE /v1/endpoints/{id}": (here, None, 204, 404),  # the last one: afterwards it's gone
         }
         self.assertEqual({*table, "GET /healthz", "GET /metrics"}, set(routes(self.app)), "every route needs a row")
+        # ANCHOR_END: matrix
         before = await self.sql("select * from endpoints")
         for route, (path, body, _, other) in table.items():
             method = route.split()[0]
