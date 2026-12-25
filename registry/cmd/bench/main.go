@@ -222,21 +222,13 @@ func (c *cluster) newCopy(dir, program string) {
 	fmt.Printf("registry run: the program answers after %4.0f ms, and through the gateway after %4.0f ms\n", ms(direct), ms(time.Since(began)))
 	log := make([]byte, 4096)
 	n, _ := stderr.Read(log)
-	run.Process.Kill()
-	if _, rest, ok := strings.Cut(string(log[:n]), "pid="); ok { // run is gone, but its program lives on
-		if pid, err := strconv.Atoi(strings.FieldsFunc(rest, func(r rune) bool { return r < '0' || r > '9' })[0]); err == nil {
-			if p, err := os.FindProcess(pid); err == nil {
-				p.Kill()
-			}
-		}
-	}
-	run.Wait()
-	for range 100 {
-		if code, _ := ask("GET", "http://"+copyAddr, ""); code == 0 {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	_, rest, _ := strings.Cut(string(log[:n]), "pid=")
+	pid, err := strconv.Atoi(strings.FieldsFunc(rest+" ", func(r rune) bool { return r < '0' || r > '9' })[0])
+	check(err)
+	p, err := os.FindProcess(pid)
+	check(err)
+	check(p.Kill())
+	run.Wait() // it signs off, so that the next round begins without this copy
 	client.CloseIdleConnections()
 }
 

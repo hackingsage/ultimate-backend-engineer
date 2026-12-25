@@ -1,0 +1,54 @@
+Service registry, measured 2026-12-25 on an Intel Core Ultra 9 185H laptop with 32 GB RAM and Windows 11, nothing else running.
+Three nodes, clients, gateway and disks are all on this one machine. Command: cmd/bench <registry> <gateway> (see registry/cmd/bench/main.go).
+A change is confirmed once two of three nodes have synced it. The leader is killed as a program, so its port refuses connections at once.
+
+round 1
+changes,   1 clients:     65 per second, median  12.1 ms, 99% within  38.2 ms, 0 failed
+changes,  10 clients:    171 per second, median  53.2 ms, 99% within 140.7 ms, 0 failed
+changes, 100 clients:   1707 per second, median  54.7 ms, 99% within 135.5 ms, 0 failed
+round 2
+changes,   1 clients:     68 per second, median  10.9 ms, 99% within  39.6 ms, 0 failed
+changes,  10 clients:    231 per second, median  38.0 ms, 99% within 111.2 ms, 0 failed
+changes, 100 clients:   1358 per second, median  70.1 ms, 99% within 169.0 ms, 0 failed
+round 3
+changes,   1 clients:     68 per second, median  12.1 ms, 99% within  37.3 ms, 0 failed
+changes,  10 clients:    200 per second, median  42.8 ms, 99% within 126.9 ms, 0 failed
+changes, 100 clients:   1275 per second, median  76.4 ms, 99% within 152.9 ms, 0 failed
+leader killed: a change works again after  1.12 s
+leader killed: a change works again after  1.75 s
+leader killed: a change works again after  1.35 s
+leader killed: a change works again after  1.10 s
+leader killed: a change works again after  1.42 s
+leader killed: a change works again after  1.22 s
+leader killed: a change works again after  1.84 s
+leader killed: a change works again after  1.74 s
+leader killed: a change works again after  1.48 s
+leader killed: a change works again after  1.04 s
+registry run: the program answers after   32 ms, and through the gateway after  231 ms
+registry run: the program answers after   34 ms, and through the gateway after  243 ms
+registry run: the program answers after   28 ms, and through the gateway after  239 ms
+registry run: the program answers after   29 ms, and through the gateway after  248 ms
+registry run: the program answers after   29 ms, and through the gateway after  231 ms
+reports, round 1, 9989 copies on the list: 39670 per second, 0 failed
+reports, round 2, 9989 copies on the list: 37449 per second, 0 failed
+reports, round 3, 9989 copies on the list: 35445 per second, 0 failed
+
+The chaos test (go test -v -run TestChaos), the first complete run, before the sign-off was tried for longer than 3 seconds:
+
+    chaos_test.go:403: a ledger crashes, and starts again at another port             0.4 s, 76 payments
+    chaos_test.go:403: a node dies while a ledger moves                               0.4 s, 109 payments
+    chaos_test.go:403: a node is cut off from the others, but not from programs       4.3 s, 1377 payments
+    chaos_test.go:403: a node loses its disk                                         33.8 s, 10923 payments
+    chaos_test.go:403: a ledger crashes, and starts again at another port             0.4 s, 134 payments
+    chaos_test.go:403: a node dies while a ledger moves                               0.2 s, 49 payments
+    chaos_test.go:403: a node is cut off from the others, but not from programs       4.1 s, 1346 payments
+    chaos_test.go:403: a node loses its disk                                          1.8 s, 590 payments
+    chaos_test.go:403: a whole machine dies, so nobody signs its ledger off          30.3 s, 9402 payments
+    chaos_test.go:403: nobody reaches the registry for 40 seconds                    41.1 s, 13357 payments
+    chaos_test.go:403: all nodes start again at once                                  1.2 s, 400 payments
+    37763 payments, each exactly once
+--- PASS: TestChaos (133.98s)
+PASS
+
+Only the step 'a node loses its disk', repeated. With 3 seconds for the sign-off, about 12 of 60 to 70 steps took 33 to 34 s (a dead copy stayed until the rule about silence removed it).
+With 8 seconds: 60 steps, the slowest took 3.6 s.
