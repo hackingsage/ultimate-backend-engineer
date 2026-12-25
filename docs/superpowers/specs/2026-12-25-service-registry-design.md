@@ -1,6 +1,6 @@
 # Project 9, the service registry: design
 
-Status: draft, not approved yet.
+Status: approved by Arul on 2026-12-25.
 
 Part of [Ultimate Backend Engineer](2026-12-20-ultimate-backend-engineer-design.md). Its rules for the repo, the book, dependencies and
 measurements apply here too.
@@ -116,7 +116,7 @@ Each change to a service gives it a new **version**, the number of the log entry
 
 ### Silence
 
-`run` reports to the leader every 5 seconds. Reports don't go through the log: the leader keeps the times in memory. That's thousands of disk writes less, and what's lost is
+`run` sends a report every 5 seconds, which any node passes on to the leader. Reports don't go through the log: the leader keeps the times in memory. That's thousands of disk writes less, and what's lost is
 only how long a silence has lasted.
 
 1. **After 15 seconds** without a report, a copy becomes `unsure`. It stays on the list.
