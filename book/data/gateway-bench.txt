@@ -42,3 +42,10 @@ gateway, 3 copies      accounts=100   concurrency=16    4227.5 transfers/s   p50
 gateway_retries_total{result="sent"} 21
 gateway_tries_total{copy="http://127.0.0.1:8103",outcome="bad"} 21
 the books balance
+
+--- the chaos test and a slow disk, 2026-12-25, Intel Core Ultra 9 185H, 32 GB, Windows 11
+28 runs of TestChaos (14 of the published version, 14 of the registry branch), with a probe beside them that notes every fsync of 8 KiB, every
+commit of one row and every "select 1" that takes over 0.3 s.
+failed: 6 (4 published, 2 branch). All 6 had such pauses in the 5 s before the first failed request. Slowest per failed run, sync / commit:
+1.40/0.75  1.29/2.25  0.71/0.85  0.72/2.63  0.79/1.11  0.54/1.02 s
+passed: 22. 21 without a pause, 1 with (0.66/1.03 s). What made the disk pause is not known.

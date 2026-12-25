@@ -118,4 +118,4 @@ Planted mistakes in the chaos test, 2026-12-25, one at a time in a copy, go test
   run doesn't sign off when its program ends: caught 3 of 3
   a restarted node ignores its log: caught 3 of 3 (twice by a wrong list, once by a new cluster id)
   none, as a control: passed 8 of 8 (16768 + 21540 + 15898 + 23412 + 10323 + 11560 + 21625 + 16202 = 137328 payments, none failed)
-  In one earlier run with the first mistake planted, one payment got a 504 after a try took too long. It never came back, and we don't know why it happened.
+  In one earlier run with the first mistake planted, one payment got a 504 after a try took too long. It never came back. The gateway's chaos test gives the same error when the disk pauses (see gateway-bench.txt), but in this run nobody measured the disk.

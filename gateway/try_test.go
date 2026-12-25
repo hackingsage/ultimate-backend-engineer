@@ -272,7 +272,7 @@ func TestTryConnectTimeout(t *testing.T) {
 // The gateway has a time for everything together. When that ends a try, it's a timeout too.
 func TestTryTotalTime(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second) // enough to connect, even on a busy machine
 	defer cancel()
 	_, arrived, err := tryForwarder(t).try(ctx, tryRawCopy(t, tryFrozen), httptest.NewRequest("GET", "/", nil), nil, "id", tryLong)
 	if !arrived || !errors.Is(err, context.DeadlineExceeded) {

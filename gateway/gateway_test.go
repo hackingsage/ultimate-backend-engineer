@@ -218,14 +218,18 @@ func TestNoCopyLeft(t *testing.T) {
 
 func TestClientHangsUp(t *testing.T) {
 	t.Parallel()
-	ended := make(chan struct{}, 10)
-	slow := newFakeCopy(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done(); ended <- struct{}{} })
+	arrived, ended := make(chan struct{}, 10), make(chan struct{}, 10)
+	slow := newFakeCopy(t, func(w http.ResponseWriter, r *http.Request) {
+		arrived <- struct{}{}
+		<-r.Context().Done()
+		ended <- struct{}{}
+	})
 	g := newTestGateway(t, func(c *config) {
 		c.Routes[0].TryTimeout.Duration, c.Routes[0].TotalTimeout.Duration = 5*time.Second, 9*time.Second
 	}, slow.URL)
 	for range 6 { // more often than the breaker allows failures
 		ctx, hangUp := context.WithCancel(context.Background())
-		time.AfterFunc(50*time.Millisecond, hangUp)
+		go func() { <-arrived; hangUp() }()
 		g.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, "GET", "/v1/x", nil))
 		select {
 		case <-ended:
