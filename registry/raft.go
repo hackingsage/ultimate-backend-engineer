@@ -122,14 +122,16 @@ func newRaft(c raftConfig, v vote, s snapshot, log []entry, now time.Time) *raft
 		round: uint64(c.Random() * (1 << 53)),
 	}
 	r.saveFrom = r.last() + 1
-	r.standAt = now.Add(r.patience())
+	r.waitAgain()
 	r.startRecovery()
 	return r
 }
 
-// patience is random, so that two nodes seldom want to lead at the same moment, and not again and again.
-func (r *raft) patience() time.Duration {
-	return r.PatienceMin + time.Duration(r.Random()*float64(r.PatienceMax-r.PatienceMin))
+// waitAgain gives others the time to lead. It's random, so that two nodes seldom want to lead at the same moment, and not again and again.
+//
+// Hearing of a higher term is no reason to wait again. Otherwise a node with an old log, which can't win, could keep those from trying who can.
+func (r *raft) waitAgain() {
+	r.standAt = r.now.Add(r.PatienceMin + time.Duration(r.Random()*float64(r.PatienceMax-r.PatienceMin)))
 }
 
 func (r *raft) majority() int { return r.Nodes/2 + 1 } // of all nodes, whether they answer or not
@@ -237,6 +239,7 @@ func (r *raft) receive(m message, now time.Time) {
 		if m.Term == r.vote.Term { // otherwise it's from an old leader, and the answer tells it so
 			r.follow(m.From)
 			r.leaderHeard = now
+			r.waitAgain()
 			answer.Index, answer.Yes = r.take(m)
 		}
 		r.send(m.From, answer)
@@ -267,8 +270,10 @@ func (r *raft) follow(leader int) {
 		r.readsDone = append(r.readsDone, readDone{ID: read.id})
 	}
 	r.reads = nil
+	if r.role == leading {
+		r.waitAgain()
+	}
 	r.role, r.leaderNode = follower, leader
-	r.standAt = r.now.Add(r.patience())
 }
 
 // askFirst asks whether we would win, before we raise our term. A node that was cut off would otherwise come back with a high
@@ -276,6 +281,7 @@ func (r *raft) follow(leader int) {
 func (r *raft) askFirst() {
 	r.follow(nobody)
 	r.role = asking
+	r.waitAgain()
 	r.votes = map[int]bool{r.Self: true}
 	r.round++
 	r.sendAll(message{Kind: msgWould, Round: r.round, Index: r.last(), LogTerm: r.termAt(r.last())})
@@ -291,6 +297,7 @@ func (r *raft) wouldVote(m message) bool {
 func (r *raft) stand() {
 	r.newTerm(r.vote.Term+1, r.Self)
 	r.role = candidate
+	r.waitAgain()
 	r.votes = map[int]bool{}
 	r.round++
 	r.sendAll(message{Kind: msgAsk, Round: r.round, Index: r.last(), LogTerm: r.termAt(r.last())})
@@ -304,6 +311,7 @@ func (r *raft) giveVote(m message) bool {
 	}
 	r.vote.For, r.voteChanged = m.From, true
 	r.follow(nobody)
+	r.waitAgain()
 	return true
 }
 
@@ -368,7 +376,8 @@ func (r *raft) propose(data [][]byte, now time.Time) (first, term uint64, ok boo
 // ANCHOR: send_log
 
 // shortcut: about 1 MB of entries per message. Send more, or compress them, if followers can't keep up.
-const maxAppend = 1 << 20
+// The tests make it smaller, so that a log arrives in many pieces.
+var maxAppend = 1 << 20
 
 // greet sends each node what it lacks, or just a greeting.
 func (r *raft) greet() {

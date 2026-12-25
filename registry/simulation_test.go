@@ -33,6 +33,8 @@ var (
 	raftSeeds = flag.Int("raft.seeds", 1000, "run the simulation with this many seeds")
 )
 
+func init() { maxAppend = 300 } // about four entries, so that logs arrive in pieces
+
 // ANCHOR: simulation
 
 // raftSim runs a cluster in simulated time and without any real waiting. Everything random comes from the seed, so the same seed always
@@ -50,6 +52,9 @@ type raftSim struct {
 	lost, twice, veryLate float64 // probabilities
 	slowDisk              float64
 	killed                float64 // at each step of saving and sending
+	trouble               bool    // false: whatever trouble was planned doesn't happen any more
+	noEntries             bool    // all messages with entries are lost
+	crowded               bool    // the nodes all lose their patience at nearly the same moment
 	oneByOne              bool    // take new work only when the last is saved
 	noAskFirst            bool    // whoever asks first is told yes at once
 
@@ -114,6 +119,13 @@ func (h *simEvents) Pop() any {
 	return x
 }
 
+func (s *raftSim) random() float64 {
+	if s.crowded {
+		return s.rng.Float64() / 20
+	}
+	return s.rng.Float64()
+}
+
 func (s *raftSim) chance(p float64) bool { return s.rng.Float64() < p }
 
 func (s *raftSim) upTo(d time.Duration) time.Duration {
@@ -123,6 +135,15 @@ func (s *raftSim) upTo(d time.Duration) time.Duration {
 func (s *raftSim) after(d time.Duration, do func()) {
 	s.counter++
 	heap.Push(&s.events, simEvent{s.now + d, s.counter, do})
+}
+
+// plan is after for trouble.
+func (s *raftSim) plan(d time.Duration, do func()) {
+	s.after(d, func() {
+		if s.trouble {
+			do()
+		}
+	})
 }
 
 func (s *raftSim) fail(format string, args ...any) {
@@ -141,7 +162,7 @@ func newRaftSim(seed uint64, nodes int) *raftSim {
 		s.nodes = append(s.nodes, &simNode{
 			rate: 1 - raftDrift + 2*raftDrift*s.rng.Float64(),
 			config: raftConfig{
-				Self: i, Nodes: nodes, Greet: raftGreet, PatienceMin: raftPatienceMin, PatienceMax: raftPatienceMax, Random: s.rng.Float64,
+				Self: i, Nodes: nodes, Greet: raftGreet, PatienceMin: raftPatienceMin, PatienceMax: raftPatienceMax, Random: s.random,
 			},
 		})
 		s.after(s.upTo(4*time.Second), func() { s.start(i) })
@@ -180,10 +201,11 @@ func (s *raftSim) stop(i int) {
 	s.nodes[i].r = nil
 }
 
-// kill stops a node that will soon be started again.
+// kill stops a node that will be started again, sometimes at once.
 func (s *raftSim) kill(i int) {
 	s.stop(i)
-	s.after(s.upTo(2*time.Second), func() { s.start(i) })
+	pause := []time.Duration{10 * time.Millisecond, time.Second, 5 * time.Second}[s.rng.IntN(3)]
+	s.after(s.upTo(pause), func() { s.start(i) })
 }
 
 // wipe takes a node's disk away. We promise to survive that for one node at a time: not a second one before the first counts again.
@@ -276,8 +298,13 @@ func (s *raftSim) save(i, step int) {
 			}
 		},
 	}
-	if s.chance(s.killed) {
-		s.kill(i)
+	killed := s.killed
+	if w.Vote != nil {
+		killed *= 5 // these are the promises
+	}
+	if s.chance(killed) {
+		s.stop(i)
+		s.after(10*time.Millisecond, func() { s.start(i) }) // so soon that messages from before are still on their way
 		return
 	}
 	if step == len(steps) {
@@ -395,7 +422,7 @@ func (s *raftSim) send(messages []message) {
 			copies = 2
 		}
 		for range copies {
-			if s.cut[m.From][m.To] || s.chance(s.lost) {
+			if s.cut[m.From][m.To] || s.chance(s.lost) || s.noEntries && len(m.Entries) > 0 {
 				continue
 			}
 			delay := s.upTo(s.delay) // different for each message, so they overtake each other
@@ -545,7 +572,6 @@ func (s *raftSim) disturb() {
 	if leader := s.leader(); leader != nobody && s.chance(0.4) {
 		i = leader // the most interesting victim
 	}
-	n := s.nodes[i]
 	switch s.rng.IntN(16) {
 	case 0: // one direction between two nodes
 		s.cut[i][s.rng.IntN(len(s.nodes))] = true
@@ -569,17 +595,10 @@ func (s *raftSim) disturb() {
 		}
 	case 4, 5, 6: // the cables are fine again
 		s.cut = [5][5]bool{}
-	case 7: // a very quick restart
-		s.stop(i)
-		s.start(i)
-	case 8, 9:
-		if n.r == nil {
-			s.start(i)
-		} else {
-			s.stop(i)
-		}
+	case 7, 8, 9:
+		s.kill(i)
 	case 10:
-		n.paused = s.now + s.upTo(5*time.Second)
+		s.nodes[i].paused = s.now + s.upTo(5*time.Second)
 	case 11, 12:
 		s.wipe(i)
 	case 13: // the power fails everywhere. One disk may not survive it
@@ -589,17 +608,66 @@ func (s *raftSim) disturb() {
 		for j := range s.nodes {
 			s.kill(j)
 		}
-	case 14: // a follower that just helped to confirm something loses its disk, and the leader can't be reached any more
-		for j := range s.nodes {
-			s.cut[i][j], s.cut[j][i] = true, true
-		}
-		s.wipe((i + 1 + s.rng.IntN(len(s.nodes)-1)) % len(s.nodes))
-	case 15: // the leader hardly reaches anybody, dies, and comes back later. This leaves old entries at the ends of the logs
-		for j := range s.nodes {
-			s.cut[i][j] = s.chance(0.6)
-		}
-		s.after(s.upTo(time.Second), func() { s.kill(i); s.cut = [5][5]bool{} })
+	case 14:
+		s.wipeHelper(i)
+	case 15:
+		s.oldEntry(i)
 	}
+}
+
+// wipeHelper aims at what pure chance finds too rarely. The leader confirms changes with the help of one half only, and one of these
+// helpers, whom everybody can reach, loses its disk. Whatever it does now, those who never got the changes mustn't win with its vote. Then
+// the leader goes too, perhaps just when the helper has a part of the log again.
+func (s *raftSim) wipeHelper(leader int) {
+	others := slices.DeleteFunc(s.rng.Perm(len(s.nodes)), func(j int) bool { return j == leader })
+	helper, half := others[0], len(s.nodes)/2
+	far := others[len(others)-half:]
+	s.cut = [5][5]bool{}
+	for j := range s.nodes {
+		for _, k := range far {
+			if j != helper && !slices.Contains(far, j) {
+				s.cut[j][k], s.cut[k][j] = true, true
+			}
+		}
+	}
+	at := s.upTo(2 * time.Second)
+	s.plan(at, func() { s.wipe(helper) })
+	at += s.upTo(5 * time.Second)
+	s.plan(at, func() { s.cut = [5][5]bool{} })
+	at += s.upTo(3 * time.Second)
+	s.plan(at, func() { s.kill(leader) })
+}
+
+// oldEntry aims at the second rare thing, an entry of an old term that a later leader finds at the end of its log. Three leaders in a row live
+// only a short time. What the first two put into their logs reaches nobody. The third one is the first again, and may just begin to copy its old
+// entries. Then the second comes back.
+func (s *raftSim) oldEntry(first int) {
+	s.cut = [5][5]bool{}
+	s.noEntries = true
+	s.plan(s.upTo(time.Second), func() {
+		s.stop(first)
+		s.whenLed(func(second int) {
+			s.stop(second)
+			s.start(first)
+			s.noEntries = false
+			s.whenLed(func(third int) {
+				s.plan(s.upTo(500*time.Millisecond), func() {
+					s.stop(third)
+					s.start(second)
+					s.plan(5*time.Second, func() { s.start(third) })
+				})
+			})
+		})
+	})
+}
+
+// whenLed waits until there's a leader.
+func (s *raftSim) whenLed(do func(leader int)) {
+	if leader := s.leader(); leader != nobody {
+		do(leader)
+		return
+	}
+	s.plan(20*time.Millisecond, func() { s.whenLed(do) })
 }
 
 // ANCHOR_END: chaos
@@ -626,7 +694,8 @@ func runRaft(seed uint64, noAskFirst bool) (result raftResult) {
 
 	s.delay = s.upTo(200 * time.Millisecond)
 	s.lost, s.twice, s.veryLate = 0.3*s.rng.Float64(), 0.2, 0.2*s.rng.Float64()
-	s.slowDisk, s.killed = 0.1*s.rng.Float64(), 0.004*s.rng.Float64()
+	s.slowDisk, s.killed = 0.2*s.rng.Float64(), 0.02*s.rng.Float64()*s.rng.Float64()
+	s.trouble, s.crowded = true, s.chance(0.5)
 	for begin := s.now; s.now < begin+40*time.Second; {
 		s.run(s.upTo(2*time.Second), nil)
 		if s.failure == "" {
@@ -634,7 +703,7 @@ func runRaft(seed uint64, noAskFirst bool) (result raftResult) {
 		}
 	}
 
-	s.cut = [5][5]bool{}
+	s.trouble, s.crowded, s.noEntries, s.cut = false, false, false, [5][5]bool{}
 	s.delay, s.lost, s.twice, s.veryLate, s.slowDisk, s.killed = 5*time.Millisecond, 0, 0, 0, 0, 0
 	// Some nodes stay dead, but never a majority, and only if all others have a disk that counts. A recovery needs everybody.
 	dead := s.rng.Perm(len(s.nodes))[:s.rng.IntN(len(s.nodes)/2+1)]
