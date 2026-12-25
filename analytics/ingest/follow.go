@@ -104,7 +104,9 @@ func (f *follower) run(parent context.Context) error {
 			return err
 		}
 		at, f.looked = b.at, b.looked // only now, when it's saved
-		f.publish()
+		if err := f.publish(); err != nil {
+			return err
+		}
 	}
 	// ANCHOR_END: loop
 	return ended(context.Cause(ctx))
@@ -253,15 +255,13 @@ func (f *follower) repaired(ctx context.Context, at []partitionInfo) ([]int64, e
 // had, it's when the broker got the last event that we've saved, because the next one can't be older. The slowest partition decides.
 //
 // shortcut: it compares our clock, the broker's and the ledger's. They must agree within a few seconds, as they do with NTP.
-func (f *follower) publish() {
+func (f *follower) publish() error {
 	until := slices.Min(f.looked) - margin
 	if until <= f.complete.Load() {
-		return
+		return nil
 	}
 	f.complete.Store(until) // before writing: if that fails halfway, somebody may have read it
-	if err := f.st.publish(until); err != nil {
-		f.log.Warn("can't publish complete_until, trying again", "err", err)
-	}
+	return f.st.publish(until)
 }
 
 // ANCHOR_END: complete
