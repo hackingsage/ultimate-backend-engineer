@@ -25,3 +25,5 @@ __pycache__/
 /rag/evals/*-progress.jsonl
 /analytics/ingest/ingest
 /analytics/data/
+/registry/registry
+/registry/data/
