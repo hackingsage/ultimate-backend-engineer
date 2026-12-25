@@ -292,43 +292,44 @@ func (w *town) listed(i int, query string) map[string]string {
 	return states
 }
 
-var copyInMetrics = regexp.MustCompile(`copy="([^"]+)",[^\n]*state="ok"`)
+var copyInMetrics = regexp.MustCompile(`gateway_copy_state\{copy="([^"]+)",state="([^"]+)"`)
 
-// inUse is what the gateway sends requests to.
-func (w *town) inUse() []string {
-	var urls []string
+// atGateway is the state of every copy that the gateway knows, by URL.
+func (w *town) atGateway() map[string]string {
+	states := map[string]string{}
 	for _, m := range copyInMetrics.FindAllStringSubmatch(string(w.get(w.adminAt, "/metrics")), -1) {
-		urls = append(urls, m[1])
+		states[m[1]] = m[2]
 	}
-	slices.Sort(urls)
-	return slices.Compact(urls)
+	return states
 }
 
 func (w *town) waitFor(what string, limit time.Duration, done func() bool) {
 	w.t.Helper()
 	for start := time.Now(); !done(); time.Sleep(50 * time.Millisecond) {
 		if time.Since(start) > limit {
-			w.t.Fatalf("gave up waiting for %s. Running: %v; listed: %v, %v, %v; the gateway uses %v", what, slices.Sorted(maps.Keys(w.ledgers)),
-				w.listed(0, ""), w.listed(1, ""), w.listed(2, ""), w.inUse())
+			w.t.Fatalf("gave up waiting for %s. Running: %v; listed: %v, %v, %v; the gateway has %v", what, slices.Sorted(maps.Keys(w.ledgers)),
+				w.listed(0, ""), w.listed(1, ""), w.listed(2, ""), w.atGateway())
 		}
 	}
 }
 
 // settled says whether the registry and the gateway know exactly the ledgers that run.
 func (w *town) settled() bool {
-	running := slices.Sorted(maps.Keys(w.ledgers))
+	lists := []map[string]string{w.atGateway()}
 	for i := range 3 {
-		states := w.listed(i, "?confirmed=true")
-		if !slices.Equal(slices.Sorted(maps.Keys(states)), running) {
+		lists = append(lists, w.listed(i, "?confirmed=true"))
+	}
+	for _, list := range lists {
+		if len(list) != len(w.ledgers) {
 			return false
 		}
-		for _, state := range states {
-			if state != stateOK {
+		for url := range w.ledgers {
+			if list[url] != stateOK {
 				return false
 			}
 		}
 	}
-	return slices.Equal(w.inUse(), running)
+	return true
 }
 
 // ANCHOR: chaos
@@ -447,6 +448,7 @@ func TestChaos(t *testing.T) {
 		w.killLedger(some(), true)
 	})
 
+	// ANCHOR: chaos_away
 	// For 40 seconds, nobody reaches the registry: longer than it takes to remove a silent copy.
 	before := paid.Load()
 	running := slices.Sorted(maps.Keys(w.ledgers))
@@ -473,6 +475,7 @@ func TestChaos(t *testing.T) {
 	if n := paid.Load() - before; n < 1000 {
 		t.Errorf("only %d payments while the registry was away", n)
 	}
+	// ANCHOR_END: chaos_away
 
 	old := w.answer(0, "?confirmed=true")
 	step("all nodes start again at once", soon, func() {
