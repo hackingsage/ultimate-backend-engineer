@@ -26,7 +26,7 @@ type peers struct {
 }
 
 func newPeers(self int, addrs []string, password string, log *slog.Logger) *peers {
-	p := &peers{self: self, password: password, log: log, client: &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 16},
+	p := &peers{self: self, password: password, log: log, client: &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: 256},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}} // or a stranger could get the password
 	for _, addr := range addrs {
 		p.urls = append(p.urls, "http://"+addr)

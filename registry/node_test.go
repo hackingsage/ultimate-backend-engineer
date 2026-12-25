@@ -96,6 +96,9 @@ func (tr *trio) start(i int) {
 	})
 }
 
+// It keeps enough connections open for all of a test's clients. With a new one for each request, Windows runs out of ports.
+var testClient = &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: 200}}
+
 // ask sends one request to one node. Its code is 0 if there's no answer.
 func (tr *trio) ask(i int, password, method, path, body string) (code int, answer string) {
 	req, err := http.NewRequest(method, "http://"+tr.c.Nodes[i].Client+path, strings.NewReader(body))
@@ -103,7 +106,7 @@ func (tr *trio) ask(i int, password, method, path, body string) (code int, answe
 	if password != "" {
 		req.Header.Set("Authorization", "Bearer "+password)
 	}
-	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	resp, err := testClient.Do(req)
 	if err != nil {
 		return 0, err.Error()
 	}
