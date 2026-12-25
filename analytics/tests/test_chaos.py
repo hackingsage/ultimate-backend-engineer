@@ -250,9 +250,6 @@ class ChaosTest(unittest.IsolatedAsyncioTestCase):
             await self.trouble()
             over = True
             await asyncio.gather(*paying)
-            for ledger in self.ledgers:  # and once more, everything from the beginning
-                await asyncio.to_thread(ledger.run, "events", "resend", "--since", "2000-01-01T00:00:00Z")
-
             true = await asyncio.to_thread(self.truth)
 
             async def sent() -> bool:
@@ -265,7 +262,11 @@ class ChaosTest(unittest.IsolatedAsyncioTestCase):
                 return False
 
             await self.until(sent, 60, "the ledgers have sent everything")
-            await self.until(right, 60, "our answers are the ledgers' own")
+            await self.until(right, 30, "our answers are the ledgers' own")
+            # And once more, everything from the beginning. Not before the check: it would repair what we lost.
+            for ledger in self.ledgers:
+                await asyncio.to_thread(ledger.run, "events", "resend", "--since", "2000-01-01T00:00:00Z")
+            await self.until(sent, 60, "the ledgers have sent everything again")
             await asyncio.sleep(3)  # the last repeats are on their way
             self.assertTrue(await right(), "and they stay so")
             asking.cancel()
