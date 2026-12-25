@@ -69,3 +69,45 @@ six copies, c0 dead for good:
 three of six dead, then a seventh registers: all three are removed 15 s later. One of two dead, then a third: the same
 one of one dead, then a second: it stays. Then a third as well: the dead one is removed 15 s later
 A try with three real nodes while other tests kept the disk busy: a leader at 15:25:44, another at 15:26:03, and a silent copy removed at 15:26:34.
+
+For the chapters "The Log", "On Disk" and "A Node Without Its Disk", 2026-12-25, same machine, other programs running, so the times are only rough.
+
+go test -count=1 -v -run 'TestSimulation$' .      (the numbers of stories are the same in every run, the time isn't: 0.6 and 1.6 s)
+    1000 stories: 4446 leaders, 114194 changes and 59297 reads confirmed, 37866 kills, 1955 lost disks and 1825 recoveries, 1460 snapshots sent
+    5000 stories: 22284 leaders, 561976 changes and 293551 reads confirmed, 191993 kills, 9572 lost disks and 8847 recoveries, 7028 snapshots sent (6 s)
+    20000 stories: passed (41 s)
+
+Planted mistakes, one at a time in a copy. The first story that found each, counted from seeds 0, 1000000 and 2000000, with up to 5000 stories each:
+    a vote for anybody, however old their log                  0, 7, 2
+    "I have it" sent before it's saved                         14, 4, 69
+    an old message cuts the log                                5, 6, 3
+    the longer log wins                                        145, 22, 56
+    our own copy counts before it's saved                      120, 12, 86
+    two votes in one term                                      209, 1431, 9
+    entries of an old term counted                             578, 2269, 1326
+    a vote sent before it's saved                              1790, 1954, 2400
+    our own vote counts before it's saved                      never (harmless with several nodes: the questions go out only after saving)
+    a higher term makes everybody wait again                   never (TestShortLogDoesNotBlockTheOthers finds it)
+    the round of an old greeting is repeated                   never (TestAnswerToEarlierLifeIsNoRound finds it)
+    a node without its disk votes at once                      0, 0, 0
+    ... votes while it's recovering                            2, 6, 2
+    ... counts at the first entry it gets                      0, 1, 0
+    ... counts once it has what the leader calls confirmed     0, 2, 2
+    ... saves that it counts before the entries                12, 36, 8
+    ... forgets in a restart that it was recovering            1, 0, 0
+    ... doesn't go to a higher term                            62, 21, 29
+    the first start doesn't wait for all                       13, 9, 3
+
+go test -run PowerCuts . : 4953 cuts, 1.1 to 2.1 s. Planted in disk.go, each found in three of three runs with other seeds: no sync of the log, no sync
+before a rename, no sync of the folder, no sync at opening, zeros as a record, the log before the snapshot.
+With real power cuts only, and no kills, the missing sync at opening isn't found.
+
+Three real nodes, c loses its folder, one run: the leader steps down at 16.984 s, the next one leads at 18.227 s, and c counts at 18.268 s.
+
+Terms and Votes (terms.md). Mistakes planted in a copy of raft.go, go test -run 'TestSimulation$' ., same laptop. Each seed is the first that failed.
+free := true in giveVote (two votes per term):              seed 209, "term 1 had the leader {node:3 life:2}, and now {node:0 life:2}"
+asNewAsOurs compares only the length:                       seed 145, "node 1 leads in term 5 without entry 52, which was confirmed"
+no asNewAsOurs in giveVote:                                 1,000 seeds pass. With 50,000: seed 2073, "node 3 leads in term 4 without entry 59, which was confirmed"
+no asNewAsOurs in giveVote and wouldVote:                   seed 0
+a leader never steps down for lack of a majority:           1,000 seeds pass. TestNoMajority hangs (stopped after 25 s)
+TestReturningNodeDoesNotDisturb, cut off for 10 s:          with asking first, term 1 before and 1 after. Without, term 1 before and 10 after
