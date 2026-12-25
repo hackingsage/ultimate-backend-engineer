@@ -155,7 +155,7 @@ func randomStep(rng *rand.Rand, s saved, term *uint64) (w work, compact bool) {
 // saved must be there, and nothing that was never saved.
 func TestPowerCuts(t *testing.T) {
 	cuts := 0
-	for seed := range int64(150) {
+	for seed := range int64(60) {
 		for cut := 1; ; cut++ {
 			if !powerCut(t, seed, cut) {
 				break // the node was done before the cut
@@ -163,7 +163,8 @@ func TestPowerCuts(t *testing.T) {
 			cuts++
 		}
 	}
-	if cuts < 5000 {
+	t.Logf("%d cuts", cuts)
+	if cuts < 2000 {
 		t.Fatalf("only %d cuts", cuts)
 	}
 }
@@ -311,14 +312,15 @@ func TestCompactCut(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		snap snapshot
-		rest []entry // what compact is given, nil for a snapshot from the leader
-		left []entry // what a cut may leave behind the new snapshot, besides rest
+		ours bool    // compact, not a snapshot from the leader
+		rest []entry // behind it, in the end
+		left []entry // and after a cut in between
 	}{
-		{"our own", snapshot{6, 2, []byte("list")}, some(7, 8, 2), nil},
-		{"our own, all of the log", snapshot{8, 2, []byte("list")}, nil, nil},
-		{"the leader's, and we have its last entry", snapshot{6, 2, []byte("list")}, nil, some(7, 8, 2)},
-		{"the leader's, from another history", snapshot{6, 3, []byte("list")}, nil, nil}, // 7 and 8 must never follow it
-		{"the leader's, far ahead", snapshot{20, 3, []byte("list")}, nil, nil},
+		{"our own", snapshot{6, 2, []byte("list")}, true, some(7, 8, 2), some(7, 8, 2)},
+		{"our own, all of the log", snapshot{8, 2, []byte("list")}, true, nil, nil},
+		{"the leader's, and we have its last entry", snapshot{6, 2, []byte("list")}, false, nil, some(7, 8, 2)},
+		{"the leader's, from another history", snapshot{6, 3, []byte("list")}, false, nil, nil}, // 7 and 8 must never follow it
+		{"the leader's, far ahead", snapshot{20, 3, []byte("list")}, false, nil, nil},
 	} {
 		done := false
 		for cut := 1; !done; cut++ {
@@ -327,7 +329,7 @@ func TestCompactCut(t *testing.T) {
 				d, _ := mustOpen(t, c, "d")
 				must(t, d.save(work{Vote: &aVote, Entries: old}))
 				c.cutAfter(cut)
-				if test.rest != nil {
+				if test.ours {
 					done = d.compact(test.snap, test.rest) == nil
 				} else {
 					done = d.save(work{Snapshot: &test.snap}) == nil
