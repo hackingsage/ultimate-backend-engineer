@@ -20,6 +20,7 @@ type histogram struct {
 
 // metrics counts requests. Its labels come from our own route table, never from the client: a label
 // that a stranger can choose lets them fill our memory with new ones.
+// shortcut: a copy that the registry has removed keeps its few lines until a restart. Drop them if copies often move
 type metrics struct {
 	mu        sync.Mutex
 	counts    map[string]int64 // by name and labels
