@@ -51,6 +51,7 @@ paths:
         - $ref: '#/components/parameters/id'
       responses:
         "204": { description: Done, and saved by a majority of the nodes }
+        "400": { $ref: '#/components/responses/Problem' }
         "401": { $ref: '#/components/responses/Problem' }
         "503": { $ref: '#/components/responses/Problem' }
   /v1/services/{name}/copies/{id}/alive:

@@ -64,9 +64,9 @@ func (p *peers) run(ctx context.Context, to int) {
 		cancel()
 		if ctx.Err() == nil && away != (err != nil) {
 			if away = err != nil; away {
-				p.log.Warn("can't reach a node, trying on", "node", p.urls[to], "error", err.Error())
+				p.log.Warn("can't reach a node, trying on", "peer", p.urls[to], "error", err.Error())
 			} else {
-				p.log.Info("a node answers again", "node", p.urls[to])
+				p.log.Info("a node answers again", "peer", p.urls[to])
 			}
 		}
 	}

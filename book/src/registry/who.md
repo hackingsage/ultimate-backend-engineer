@@ -239,7 +239,8 @@ start.
 > **Common mistake: the address that only works at home**
 >
 > `--url` is what *others* will use. `http://127.0.0.1:8081` means "this machine", whoever reads it. On three real machines, each gateway would call itself. The registry can't notice: the URL is
-> correct, it only means something else everywhere. There, use the machine's name or its address in your network.
+> correct, it only means something else everywhere. And if two machines do it, both copies have the same URL, and each takes the other's place on the list, again and again. After the third time, `run` says so in its log and
+> waits a minute before it tries again. Use the machine's name or its address in your network.
 
 > [!NOTE]
 > **What could be different**

@@ -94,7 +94,7 @@ func runProgram(s runSettings) (code int, err error) {
 	}
 	if s.signals == nil { // only now, so that Ctrl+C still ends us before there's a program
 		signals := make(chan os.Signal, 8)
-		signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+		signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // the last one: the terminal was closed
 		defer signal.Stop(signals)
 		s.signals = signals
 	}
@@ -179,22 +179,29 @@ func startKeeping(s runSettings) *keeper {
 
 // keep registers the copy and reports, until ctx ends. Nothing that goes wrong here may touch the program.
 func (k *keeper) keep(ctx context.Context) {
-	listed := false
+	listed, heard, replaced := false, false, 0 // heard: since we've registered, at least one report was accepted
 	for ctx.Err() == nil {
 		began, pause := time.Now(), k.reportEvery
 		var err error
 		if listed {
 			err = k.client.report(ctx, k.name, k.id)
+			heard = heard || err == nil
 		} else {
 			err = k.register(ctx)
-			listed = err == nil
+			listed, heard = err == nil, false
 		}
 		if errors.Is(err, errNotListed) { // we were silent for too long, or the registry was set up anew
-			k.log.Warn("the registry doesn't know this copy any more, so it registers again", "id", k.id)
-			listed = false
-			continue
+			if listed = false; heard {
+				replaced = 0
+			}
+			if replaced++; replaced < 3 {
+				k.log.Warn("the registry doesn't know this copy any more, so it registers again", "id", k.id)
+				continue
+			}
+			// Each time we register, somebody takes our place before we've reported once. If both of us went on like that, the list would never rest.
+			err, pause = errors.New("another copy seems to use the same URL. Is --url really this machine, as others see it?"), 12*k.reportEvery
 		}
-		if err != nil {
+		if err != nil && pause == k.reportEvery {
 			pause = k.retryEvery
 		}
 		k.say(ctx, err)

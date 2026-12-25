@@ -256,6 +256,33 @@ func TestRunRegistrySetUpAnew(t *testing.T) {
 	r.wantCode(0, 5*time.Second)
 }
 
+// TestRunSameURLTwice: --url is wrong on one of two machines, and each copy takes the other's place. The list must come to rest.
+func TestRunSameURLTwice(t *testing.T) {
+	f := &fakeRegistry{}
+	// The fake keeps both copies. So whoever registers throws out the others, as the real list does.
+	f.first = func(w http.ResponseWriter, r *http.Request) bool {
+		if r.Method == "PUT" {
+			f.mu.Lock()
+			clear(f.copies)
+			f.mu.Unlock()
+		}
+		return false
+	}
+	addr := serveFake(t, f)
+	one, two := startRun(t, []string{addr}, nil), startRun(t, []string{addr}, nil)
+	time.Sleep(3 * time.Second) // 30 reports of each
+	if n := f.count("PUT"); n > 14 {
+		t.Errorf("two copies with the same URL registered %d times in 30 periods", n)
+	}
+	for _, r := range []*running{one, two} {
+		r.ask("/exit")
+		r.wantCode(0, 10*time.Second)
+	}
+	if !strings.Contains(one.log.String()+two.log.String(), "same URL") {
+		t.Error("nobody said what's wrong")
+	}
+}
+
 // TestRunFrozenNode: the node that has taken all reports so far freezes. The others must hear of us before we count as silent.
 func TestRunFrozenNode(t *testing.T) {
 	var frozen atomic.Bool

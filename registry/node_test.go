@@ -493,3 +493,43 @@ func TestSignOffOvertakes(t *testing.T) {
 }
 
 // ANCHOR_END: overtakes
+
+// TestReadsShareARound: a hundred reads that wait at the same time must not cost a hundred trips to the other nodes.
+func TestReadsShareARound(t *testing.T) {
+	d, v, s, log, err := openDisk(osFS{}, t.TempDir())
+	must(t, err)
+	defer d.close()
+	quiet := slog.New(slog.DiscardHandler)
+	n, err := newNode(0, []string{"a"}, d, v, s, log, newPeers(0, []string{"a"}, "", quiet), quiet)
+	must(t, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	ended := make(chan error)
+	go func() { ended <- n.run(ctx) }()
+	defer func() { cancel(); must(t, <-ended) }()
+	eventually(t, "a leader", func() bool { return n.confirmedRead(ctx) == nil })
+
+	var before, after uint64
+	busy := make(chan struct{})
+	n.calls <- func(time.Time) { before = n.raft.round; <-busy }
+	var reads sync.WaitGroup
+	for range 100 {
+		reads.Go(func() {
+			if err := n.confirmedRead(ctx); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	eventually(t, "all reads to wait", func() bool { return len(n.calls) == 100 })
+	close(busy)
+	reads.Wait()
+	must(t, n.do(ctx, func(time.Time) { after = n.raft.round }))
+	if after-before > 10 { // a few greetings may come in between
+		t.Errorf("100 reads took %d rounds", after-before)
+	}
+}
+
+// TestSignOffChecksNames: whatever goes into the log costs disk space on all nodes, even if it does nothing.
+func TestSignOffChecksNames(t *testing.T) {
+	tr := newTrio(t)
+	tr.want(400, tr.leader(0, 1, 2), "DELETE", "/v1/services/ledger/copies/"+strings.Repeat("x", 5000), "")
+}

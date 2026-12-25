@@ -111,6 +111,9 @@ func (n *node) run(ctx context.Context) error {
 			return nil
 		case call := <-n.calls:
 			call(time.Now())
+			for range len(n.calls) { // all that wait by now, so that they share one trip to the disk and to the others
+				(<-n.calls)(time.Now())
+			}
 		case p := <-n.proposals:
 			n.propose(p)
 		case <-tick.C:

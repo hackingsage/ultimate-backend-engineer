@@ -61,8 +61,9 @@ func serve(ctx context.Context, c config, name string, fs fsys, log *slog.Logger
 	}
 	quiet := slog.NewLogLogger(log.Handler(), slog.LevelWarn)
 	front := &http.Server{Handler: n.clientRoutes(c), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: quiet,
-		BaseContext: func(net.Listener) context.Context { return ctx }} // so that those who wait for news don't hold up the end
-	back := &http.Server{Handler: n.peerRoutes(c.peerPassword), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, ErrorLog: quiet}
+		WriteTimeout: longestWait + 15*time.Second,                      // for those who ask and never read the answer
+		BaseContext:  func(net.Listener) context.Context { return ctx }} // so that those who wait for news don't hold up the end
+	back := &http.Server{Handler: n.peerRoutes(c.peerPassword), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, ErrorLog: quiet}
 	for server, listener := range map[*http.Server]net.Listener{front: clients, back: others} {
 		running.Go(func() {
 			if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {

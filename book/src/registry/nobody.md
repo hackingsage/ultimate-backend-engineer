@@ -170,7 +170,7 @@ On one laptop (Intel Core Ultra 9 185H, 32 GB, Windows 11), with the nodes, the 
 | From `registry run` until the new copy answers through the gateway, five times | 231 to 248 ms |
 | Reports that the leader can hear, with 9,989 copies on the list | 35,445 to 39,670 per second |
 
-The last row is worth a calculation. Each copy reports every 5 seconds, so 10,000 copies make 2,000 reports per second. The nodes heard about eighteen times as many. That's because reports [don't go through the log](silence.md): if each had to be written to two disks, a hundred clients would be stuck below 2,000.
+The last row is worth a calculation. Each copy reports every 5 seconds, so 10,000 copies make 2,000 reports per second. The nodes heard 18 to 20 times as many. That's because reports [don't go through the log](silence.md): if each had to be written to two disks, a hundred clients would be stuck below 2,000.
 
 ## What we'd use at work
 

@@ -144,7 +144,12 @@ func (n *node) register(w http.ResponseWriter, r *http.Request) {
 }
 
 func (n *node) signOff(w http.ResponseWriter, r *http.Request) {
-	n.answerChange(w, r, change{Kind: "off", Service: r.PathValue("name"), ID: r.PathValue("id")})
+	name, id := r.PathValue("name"), r.PathValue("id")
+	if err := errors.Join(checkName(name), checkID(id)); err != nil {
+		fail(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+	n.answerChange(w, r, change{Kind: "off", Service: name, ID: id})
 }
 
 func (n *node) answerChange(w http.ResponseWriter, r *http.Request, c change) {

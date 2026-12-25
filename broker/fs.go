@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 )
 
@@ -67,7 +69,26 @@ func (f osFile) Truncate(size int64) error {
 
 func (osFS) Remove(name string) error     { return os.Remove(name) }
 func (osFS) Rename(from, to string) error { return rename(from, to) }
-func (osFS) MkdirAll(dir string) error    { return os.MkdirAll(dir, 0o755) }
+
+// MkdirAll also makes the names of the new folders safe. Otherwise a power cut could take the whole folder away, with everything synced in it.
+func (o osFS) MkdirAll(dir string) error {
+	var parents []string // of the folders that don't exist yet
+	for d := filepath.Clean(dir); ; d = filepath.Dir(d) {
+		if _, err := os.Stat(d); !errors.Is(err, os.ErrNotExist) || d == filepath.Dir(d) {
+			break
+		}
+		parents = append(parents, filepath.Dir(d))
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for _, parent := range parents {
+		if err := o.SyncDir(parent); err != nil && !errors.Is(err, os.ErrPermission) {
+			return err
+		}
+	}
+	return nil
+}
 
 func (osFS) ReadDir(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
