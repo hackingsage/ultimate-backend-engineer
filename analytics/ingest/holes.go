@@ -87,6 +87,7 @@ func (s *seen) take(r row) bool {
 func (s *seen) ranges() []hole {
 	out := []hole{}
 	for _, gaps := range s.holes {
+		// ANCHOR: reach
 		for _, g := range gaps {
 			h := hole{To: g.to + margin, Count: 1}
 			if g.after.entry > 0 {
@@ -95,6 +96,7 @@ func (s *seen) ranges() []hole {
 			}
 			out = append(out, h)
 		}
+		// ANCHOR_END: reach
 	}
 	start := func(h hole) int64 {
 		if h.From == nil {

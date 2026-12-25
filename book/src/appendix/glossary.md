@@ -107,3 +107,16 @@ Terms in the order you'll usually meet them. The chapter that explains each one 
 | **Replay attack** | Sending a recorded, correctly signed call again. The signed time stops it. [Is it really you?](../webhooks/signatures.md) |
 | **SSRF** | Server-side request forgery: making a server call an address that the attacker can't reach. [No doors into our network](../webhooks/ssrf.md) |
 | **DNS rebinding** | A name that leads to a harmless address when it's checked, and to an internal one when it's used. [No doors into our network](../webhooks/ssrf.md) |
+| **Column store** | A database or file that keeps each column's values together, so that a question reads only the columns it needs. [A question](../analytics/question.md) |
+| **Manifest** | A numbered list of the files that count, saved together with how far we've read. [Counted twice](../analytics/twice.md) |
+| **Fingerprint** | Here: the last event that we've read. If the broker has another one there, it's another broker. [Counted twice](../analytics/twice.md) |
+| **Hole** | Entries of an account that must exist, because a later one names them, but haven't arrived. [Holes](../analytics/holes.md) |
+| **Footer** | A table of contents at the end of a file, written when everything else is known. [A file of columns](../analytics/columns.md) |
+| **Magic number** | The first bytes of a file, which say what kind of file it is. [A file of columns](../analytics/columns.md) |
+| **Little-endian** | A number is stored with its least important byte first. [Small numbers](../analytics/small.md) |
+| **Dictionary** | Here: each different value stored once. The rows only hold its place in the list. [Small numbers](../analytics/small.md) |
+| **Bit-packing** | Giving each number only as many bits as the largest one needs. [Small numbers](../analytics/small.md) |
+| **Event time, arrival time** | When it happened, and when we heard of it. [Which minute?](../analytics/late.md) |
+| **Late event** | One that arrives after its time was called complete. [Which minute?](../analytics/late.md) |
+| **Watermark** | The time up to which everything has probably arrived. Our `complete_until`. [Which minute?](../analytics/late.md) |
+| **Merging, compaction** | Making one large file out of several small ones, while others go on reading. [Too many files](../analytics/merging.md) |

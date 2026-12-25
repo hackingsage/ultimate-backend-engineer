@@ -101,7 +101,7 @@ func TestAddAndReopen(t *testing.T) {
 		t.Fatalf("a new store: %+v", m)
 	}
 	mustPut(t, s, 1, 10)
-	if m := s.now(); m.Version != 1 || len(m.Files) != 3 {
+	if m := s.now(); m.Version != 2 || len(m.Files) != 3 {
 		t.Fatalf("10 rows of three days: %+v", m)
 	}
 	if err := s.add(nil, func(m *manifest) { m.Late = 7 }); err != nil {
@@ -115,7 +115,7 @@ func TestAddAndReopen(t *testing.T) {
 		t.Fatalf("add after close: %v", err)
 	}
 	s = open(t, osFS{}, dir)
-	if got := s.now(); fmt.Sprint(got) != fmt.Sprint(want) || got.Version != 2 || got.Late != 7 {
+	if got := s.now(); fmt.Sprint(got) != fmt.Sprint(want) || got.Version != 3 || got.Late != 7 {
 		t.Fatalf("reopened: %+v, not %+v", got, want)
 	}
 	mustHave(t, s, 10)
@@ -345,6 +345,10 @@ func TestOneWriter(t *testing.T) {
 
 func TestTidyWaits(t *testing.T) {
 	dir := t.TempDir()
+	first := open(t, osFS{}, dir) // without any manifest, column files aren't leftovers
+	if err := errors.Join(first.add(nil, func(*manifest) {}), first.close()); err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"77.col", "78.col.tmp", "complete.json.tmp", "notes.txt", "repaired"} { // left over, or not ours
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
@@ -402,13 +406,13 @@ func TestTidyKeepsTenManifests(t *testing.T) {
 	for n := range int64(25) {
 		mustPut(t, s, n+1, n+1)
 	}
-	want(1, 25)
+	want(1, 26) // the first one is empty
 	s = open(t, c, "d") // what an earlier run left is found too
 	mustTidy(t, s, 0)
-	want(16, 25)
+	want(17, 26)
 	mustPut(t, s, 26, 26)
 	mustTidy(t, s, 0)
-	want(17, 26)
+	want(18, 27)
 }
 
 func TestPublish(t *testing.T) {
@@ -430,7 +434,7 @@ func TestPublish(t *testing.T) {
 	}
 	mustPut(t, s, 1, 1)
 	publish(5)
-	expect(complete{1, 5})
+	expect(complete{2, 5})
 	reader, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -439,11 +443,11 @@ func TestPublish(t *testing.T) {
 	mustPut(t, s, 2, 2)
 	publish(6)
 	if runtime.GOOS == "windows" {
-		expect(complete{1, 5}) // the old one, whole
+		expect(complete{2, 5}) // the old one, whole
 	}
 	reader.Close()
 	publish(7)
-	expect(complete{2, 7})
+	expect(complete{3, 7})
 }
 
 func TestErrorIsFinal(t *testing.T) {
@@ -468,7 +472,7 @@ func TestDamagedManifest(t *testing.T) {
 	s := open(t, c, "d")
 	mustPut(t, s, 1, 3)
 	mustPut(t, s, 4, 6)
-	newest := "d/" + manifestName(2)
+	newest := "d/" + manifestName(3)
 	good, err := readAll(c, newest)
 	if err != nil {
 		t.Fatal(err)
@@ -478,7 +482,7 @@ func TestDamagedManifest(t *testing.T) {
 		if err := writeSynced(c, newest, data); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := openStore(c, "d"); !errors.Is(err, errDamaged) || !strings.Contains(err.Error(), manifestName(2)) {
+		if _, err := openStore(c, "d"); !errors.Is(err, errDamaged) || !strings.Contains(err.Error(), manifestName(3)) {
 			t.Fatalf("%s: %v", what, err)
 		}
 	}
@@ -488,7 +492,7 @@ func TestDamagedManifest(t *testing.T) {
 		try(fmt.Sprint("a flipped bit at ", at), bad)
 		try(fmt.Sprint("cut off at ", at), good[:at])
 	}
-	before, err := readAll(c, "d/"+manifestName(1))
+	before, err := readAll(c, "d/"+manifestName(2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +510,7 @@ func TestCheck(t *testing.T) {
 		mustPut(t, s, 3*n+1, 3*n+1)
 	}
 	var out bytes.Buffer
-	if err := check(c, "d", &out); err != nil || out.String() != "version 6: 6 files with 6 rows are fine\n" {
+	if err := check(c, "d", &out); err != nil || out.String() != "version 7: 6 files with 6 rows are fine\n" {
 		t.Fatalf("%v: %s", err, &out)
 	}
 	c.corrupt("d/2.col", 100)
@@ -532,7 +536,7 @@ func TestCheck(t *testing.T) {
 	if err := s.each(func([]row) {}); err == nil {
 		t.Error("each read damaged files")
 	}
-	c.corrupt("d/"+manifestName(6), 5)
+	c.corrupt("d/"+manifestName(7), 5)
 	if err := check(c, "d", io.Discard); !errors.Is(err, errDamaged) {
 		t.Errorf("a damaged manifest: %v", err)
 	}
@@ -577,13 +581,13 @@ func TestDeletedManifests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := errors.Join(s.publish(1), s.close()); err != nil { // before the first manifest, there's nothing to miss
+	if err := s.close(); err != nil { // before the first manifest, there's nothing to miss
 		t.Fatal(err)
 	}
 	if s, err = openStore(osFS{}, dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := errors.Join(s.add(extremeRows(), func(*manifest) {}), s.publish(1), s.close(), os.Remove(filepath.Join(dir, manifestName(1)))); err != nil {
+	if err := errors.Join(s.add(extremeRows(), func(*manifest) {}), s.close(), os.Remove(filepath.Join(dir, manifestName(1))), os.Remove(filepath.Join(dir, manifestName(2)))); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := openStore(osFS{}, dir); err == nil {

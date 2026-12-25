@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	fillDir    = flag.String("fill", "", "for bench/bench.py: write made-up events into this folder")
+	fillDir    = flag.String("fill", "", "for bench/compare.py: write made-up events into this folder")
 	fillEvents = flag.Int("events", 10_000_000, "how many")
 )
 

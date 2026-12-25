@@ -102,6 +102,7 @@ func TestWidths(t *testing.T) {
 	}
 }
 
+// ANCHOR: test_flipped_bits
 func TestEveryFlippedBit(t *testing.T) {
 	fs := newCrashFS(1)
 	if _, err := writeFile(fs, "d/x.col", randomRows(rand.New(rand.NewSource(2)), 20)); err != nil {
@@ -128,6 +129,8 @@ func TestEveryFlippedBit(t *testing.T) {
 		try("cut off", at, good[:at])
 	}
 }
+
+// ANCHOR_END: test_flipped_bits
 
 // The samples are what Python's tests read. If this fails, the format has changed: then its version must change too.
 func TestSamplesAreCurrent(t *testing.T) {

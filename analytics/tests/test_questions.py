@@ -88,7 +88,8 @@ class QuestionsTest(FolderTest):
                 with self.subTest(seed=seed, start=start, end=end, currency=currency, by=by, limit=limit):
                     self.assertEqual(flow(s, currency, cuts), plain_flow(rows, currency, cuts))
                     self.assertEqual(sizes(s, currency, start, end), plain_sizes(rows, currency, start, end))
-                    self.assertEqual(busiest(s, currency, start, end, by, limit), plain_busiest(rows, currency, start, end, by, limit))
+                    with mock.patch.object(questions, "MOST_WAITING", rng.choice([0, 5, 1000])):
+                        self.assertEqual(busiest(s, currency, start, end, by, limit), plain_busiest(rows, currency, start, end, by, limit))
 
     def test_sums_beyond_64_bits(self):
         for amounts in ([2**63 - 1] * 5, [-(2**63)] * 5, [-(2**63), 2**63 - 1, -1], [2**32, -(2**32), 2**32 - 1], []):

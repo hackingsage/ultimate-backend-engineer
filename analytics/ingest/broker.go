@@ -107,7 +107,7 @@ func (b *client) extent(ctx context.Context, partition int) (e extent, err error
 // extents asks for one partition after the other until there's no next one: the broker doesn't say how many it has.
 func (b *client) extents(ctx context.Context) ([]extent, error) {
 	var all []extent
-	for {
+	for len(all) < 10_000 {
 		e, err := b.extent(ctx, len(all))
 		if refused(err, "no_partition") != nil && len(all) > 0 {
 			return all, nil
@@ -117,6 +117,7 @@ func (b *client) extents(ctx context.Context) ([]extent, error) {
 		}
 		all = append(all, e)
 	}
+	return nil, errors.New("this isn't a broker: it says yes to every partition")
 }
 
 type event struct {

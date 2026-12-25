@@ -8,6 +8,8 @@ import (
 
 const sharingViolation = syscall.Errno(32)
 
+// ANCHOR: lock
+
 // lockFile opens name so that nobody else can open it. Windows closes it when the process ends, however it ends.
 func lockFile(name string) (*os.File, error) {
 	p, err := syscall.UTF16PtrFromString(name)
@@ -24,6 +26,8 @@ func lockFile(name string) (*os.File, error) {
 	}
 	return os.NewFile(uintptr(h), name), nil
 }
+
+// ANCHOR_END: lock
 
 // inUse: the file couldn't be replaced because somebody has it open. Windows has two errors for that.
 func inUse(err error) bool {

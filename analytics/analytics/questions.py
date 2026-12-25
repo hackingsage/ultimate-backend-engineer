@@ -7,6 +7,7 @@ import numpy as np
 from analytics.files import Part, Snapshot
 
 MOST_SIZES = 20_000_000
+MOST_WAITING = 1_000_000  # accounts of files that busiest hasn't added up yet
 LOW = 0xFFFFFFFF  # the lower 32 of 64 bits
 
 
@@ -72,12 +73,13 @@ def sizes(s: Snapshot, currency: str, start: int, end: int) -> dict:
 def busiest(s: Snapshot, currency: str, start: int, end: int, by: str, limit: int) -> list[dict]:
     """The accounts with the most "transfers", or the most money "sent" or "received". Accounts without any aren't listed."""
     first = {"transfers": 0, "sent": 1, "received": 3}[by]
-    accounts, files = None, []
+    files = []  # for each: its accounts, and their sums
     for part in s.scan(start, end, ["account", "kind", "currency", "amount"]):
-        if part.accounts is not accounts:  # another file, with another list
-            accounts = part.accounts
-            sums = np.zeros((5, len(accounts)), np.int64)  # transfers, and the upper and lower halves of money sent and received
-            files.append((accounts, sums))
+        if not files or part.accounts is not files[-1][0]:  # another file, with another list
+            if files and sum(len(accounts) for accounts, _ in files) > max(2 * len(files[0][0]), MOST_WAITING):  # or a year's files would fill the memory
+                files = [add_up(files)]
+            files.append((part.accounts, np.zeros((5, len(part.accounts)), np.int64)))
+        sums = files[-1][1]  # transfers, and the upper and lower halves of money sent and received
         mine = having(part, "currency", currency)
         who, amount = part.columns["account"], part.columns["amount"]
         np.add.at(sums[0], who[mine & having(part, "kind", "transfer")], 1)
@@ -87,10 +89,7 @@ def busiest(s: Snapshot, currency: str, start: int, end: int, by: str, limit: in
     if not files:
         return []
 
-    ids, place = np.unique(np.concatenate([accounts for accounts, _ in files]), return_inverse=True)
-    sums = np.zeros((5, len(ids)), np.int64)
-    for i, column in enumerate(np.concatenate([part for _, part in files], axis=1)):
-        np.add.at(sums[i], place, column)
+    ids, sums = add_up(files)
     sums[1:3] *= -1
     # Now what the lower halves have too much goes up, so that comparing the upper half first is right.
     sums[[1, 3]] += sums[[2, 4]] >> 32
@@ -103,4 +102,13 @@ def busiest(s: Snapshot, currency: str, start: int, end: int, by: str, limit: in
          "sent": (sent << 32) + sent_low, "received": (received << 32) + received_low}
         for i, (transfers, sent, sent_low, received, received_low) in zip(order, sums[:, order].T.tolist())
     ]
+
+
+def add_up(files: list) -> tuple:
+    """The same account has another number in each file. This makes one list of accounts, with their sums."""
+    ids, place = np.unique(np.concatenate([accounts for accounts, _ in files]), return_inverse=True)
+    sums = np.zeros((5, len(ids)), np.int64)
+    for i, column in enumerate(np.concatenate([part for _, part in files], axis=1)):
+        np.add.at(sums[i], place, column)
+    return ids, sums
 # ANCHOR_END: busiest

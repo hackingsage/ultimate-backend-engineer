@@ -186,7 +186,7 @@ own format, and a Python program answers from them with NumPy. No database.
 | Never twice | how far we've read is saved together with the data, in one step; an event that's sent again is recognised, even months later |
 | Late events | each counts in the minute when it happened, and every answer says up to when it's probably complete |
 | Fresh | a transfer was in the answer after 0.54 to 0.68 s (medians of three rounds), and never later than 1.12 s |
-| Small | 27 bytes per event, against 109 for PostgreSQL's table without its index |
+| Small | 27 bytes per event with 100,000 accounts, against 109 for PostgreSQL's table without its index |
 | Quick | with 10 million events, 2 to 10 ms for an hour and 0.2 to 1.4 s for a month. PostgreSQL is as quick for an hour, and DuckDB quicker for most big questions. [The whole table](https://hackingsage.github.io/ultimate-backend-engineer/analytics/everything.html) |
 | Chaos | two real ledgers, real broker, programs killed twelve times, one ledger silent for a while: every minute and every account was right |
 

@@ -182,13 +182,15 @@ func (f *follower) save(ctx context.Context, b batch) error {
 			continue
 		}
 		rows = append(rows, r)
+		// ANCHOR: late
 		if r.Time < f.complete.Load() {
 			late++
 		}
+		// ANCHOR_END: late
 	}
 	err = f.st.add(rows, func(m *manifest) {
 		m.Partitions = b.at
-		m.Losses = append(stillLost(m.Losses, ends, b.at), b.losses...)
+		m.Losses = append(stillLost(m.Losses, ends, b), b.losses...)
 		m.Holes = f.seen.ranges()
 		m.Late += late
 	})
@@ -200,15 +202,19 @@ func (f *follower) save(ctx context.Context, b batch) error {
 // ANCHOR_END: save
 
 // stillLost drops the losses that were repaired. ends is where the partitions ended when an operator said so just now, or nil.
-func stillLost(losses []loss, ends []int64, at []partitionInfo) []loss {
+// If b brings a new loss, the broker may have deleted what was sent again for the older ones. Then an operator has to ask again.
+func stillLost(losses []loss, ends []int64, b batch) []loss {
 	out := []loss{}
 	for _, l := range losses {
 		if ends != nil {
 			l.ClearAt = ends
 		}
+		if len(b.losses) > 0 {
+			l.ClearAt = nil
+		}
 		done := l.ClearAt != nil
 		for p, end := range l.ClearAt {
-			done = done && at[p].Next >= end
+			done = done && b.at[p].Next >= end
 		}
 		if !done {
 			out = append(out, l)
@@ -375,6 +381,7 @@ func (r *reader) next(ctx context.Context) (news, error) {
 		if err != nil {
 			return news{}, err
 		}
+		// ANCHOR: looked
 		n := news{partition: r.partition, events: events, looked: asked, lost: r.lost}
 		end := time.Now().UnixMicro() // of a loss, if nothing came after it yet
 		if len(events) > 0 {
@@ -383,6 +390,7 @@ func (r *reader) next(ctx context.Context) (news, error) {
 			r.at = partitionInfo{Next: last.Offset + 1, Last: &last}
 			n.looked = min(last.Time, time.Now().UnixMicro())
 		}
+		// ANCHOR_END: looked
 		if n.lost != nil {
 			n.lost.To, r.lost = end, nil
 		}

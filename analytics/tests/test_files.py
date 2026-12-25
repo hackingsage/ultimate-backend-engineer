@@ -294,6 +294,7 @@ class LoadTest(FolderTest):
                 path.write_bytes(checked(manifest | change))
                 load(self.folder)
 
+    # ANCHOR: files_merged_away
     def test_files_merged_away(self):
         """The files disappear while a question reads them. It must not mix two states."""
         rows = some_rows(30)
@@ -313,6 +314,7 @@ class LoadTest(FolderTest):
         self.assertEqual(ask(self.folder, question), [r.entry for r in rows])
         self.assertEqual(asked, [1, 2])
         (self.folder / old[0]).unlink()  # nobody has it open any more
+    # ANCHOR_END: files_merged_away
 
     def test_a_file_that_is_really_gone(self):
         (self.folder / write_folder(self.folder, some_rows(1))[0]).unlink()

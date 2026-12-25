@@ -892,3 +892,25 @@ func TestStopsCleanly(t *testing.T) {
 	eventually(t, "it has noticed", func() bool { return r.away.Load() == 2 })
 	r.end()
 }
+
+// The broker may delete events that were sent again before we've read them. Then we mustn't believe that an old loss is repaired.
+func TestLossWhileRepairing(t *testing.T) {
+	old := loss{To: 5, ClearAt: []int64{10}}
+	at := []partitionInfo{{Next: 12}}
+	if left := stillLost([]loss{old}, nil, batch{at: at}); len(left) != 0 {
+		t.Errorf("read past the end of what was sent again, and still there: %v", left)
+	}
+	for _, ends := range [][]int64{nil, {10}} {
+		if left := stillLost([]loss{old}, ends, batch{at: at, losses: []loss{{}}}); len(left) != 1 || left[0].ClearAt != nil {
+			t.Errorf("a new loss on the way, and the old one is %v", left)
+		}
+	}
+}
+
+func TestNotABroker(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "{}") }))
+	defer s.Close()
+	if _, err := newClient(config{broker: s.URL, topic: "x"}).extents(t.Context()); err == nil {
+		t.Error("something that has every partition was taken for a broker")
+	}
+}

@@ -50,7 +50,7 @@ def fill_postgres(conn: psycopg.Connection, folder: Path) -> None:
     with conn.cursor().copy("copy events from stdin (format csv)") as copy, (folder / "events.csv").open("rb") as f:
         while data := f.read(1 << 20):
             copy.write(data)
-    # Everything that the questions need is in the index, so PostgreSQL doesn't have to look at the table at all.
+    # Everything that the questions need is in the index, so PostgreSQL could do without the table. For a month, it reads the table anyway.
     conn.execute("create index on events (currency, time) include (kind, amount, account)")
     conn.execute("vacuum analyze events")
 

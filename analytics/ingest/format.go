@@ -234,6 +234,7 @@ func (r row) number(column string, position map[[16]byte]int64, foot footer) int
 	panic("no such column: " + column)
 }
 
+// ANCHOR: write_synced
 func writeSynced(fs fsys, name string, data []byte) error {
 	f, err := fs.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_RDWR)
 	if err != nil {
@@ -245,6 +246,8 @@ func writeSynced(fs fsys, name string, data []byte) error {
 	}
 	return errors.Join(err, f.Close())
 }
+
+// ANCHOR_END: write_synced
 
 func readAll(fs fsys, name string) ([]byte, error) {
 	f, err := fs.OpenFile(name, os.O_RDONLY)

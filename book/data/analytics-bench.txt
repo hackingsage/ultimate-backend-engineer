@@ -34,6 +34,60 @@ busiest, a month: ours 1315.4 (1292.0 to 1523.9), PostgreSQL 2514.0 (2440.5 to 2
 busiest, a day: ours 44.0 (43.4 to 45.4), PostgreSQL 194.0 (188.3 to 228.6), DuckDB 14.6 (13.6 to 15.4), on one core 27.3 (26.5 to 28.0)
 busiest, an hour: ours 8.5 (8.1 to 10.8), PostgreSQL 3.8 (3.7 to 4.6), DuckDB 9.1 (8.2 to 9.6), on one core 10.9 (10.7 to 11.4)
 
+# third run, after the review: busiest adds its files up in between, so that it needs less memory
+flow, a month by hour: ours 252.5 (249.2 to 273.5), PostgreSQL 5980.1 (5847.2 to 6233.4), DuckDB 52.2 (51.6 to 54.1), on one core 327.7 (324.0 to 336.2)
+flow, a day by minute: ours 14.3 (12.9 to 15.0), PostgreSQL 215.2 (196.5 to 262.8), DuckDB 11.5 (10.8 to 12.6), on one core 21.8 (20.1 to 23.0)
+flow, an hour by minute: ours 2.1 (1.9 to 2.2), PostgreSQL 3.3 (2.4 to 4.0), DuckDB 8.8 (7.5 to 9.7), on one core 10.0 (9.9 to 10.7)
+sizes, a month: ours 165.2 (161.6 to 169.6), PostgreSQL 9596.3 (9310.5 to 9840.3), DuckDB 221.2 (218.9 to 252.3), on one core 456.7 (449.3 to 459.1)
+sizes, an hour: ours 1.7 (1.6 to 2.9), PostgreSQL 1.7 (1.6 to 4.1), DuckDB 8.6 (6.6 to 9.0), on one core 9.7 (9.6 to 10.7)
+busiest, a month: ours 1289.5 (1284.3 to 1294.3), PostgreSQL 2542.0 (2468.8 to 2593.4), DuckDB 107.2 (102.6 to 129.6), on one core 451.1 (449.6 to 467.4)
+busiest, a day: ours 43.3 (41.6 to 51.6), PostgreSQL 206.3 (187.5 to 219.4), DuckDB 14.2 (13.7 to 15.8), on one core 26.8 (25.2 to 28.1)
+busiest, an hour: ours 8.0 (7.7 to 8.5), PostgreSQL 3.7 (3.4 to 4.5), DuckDB 8.9 (7.1 to 10.3), on one core 10.8 (10.4 to 11.7)
+
+# the same 10 million events with a million accounts: 33.7 bytes per event, ingest's start 2.7 s and 80 MB. One run
+# highest memory of a Python process that asks busiest for the month: before that change 1.28 GB, and 4.5 GB for four at once; after it 0.31 and 1.05 GB
+
 # the main test, tests/test_chaos.py: correct code passed 4 of 4 runs, about a minute each, 11,434 to 14,168 events, 416 to 1,552 of them late.
 # Mistakes put in on purpose, three runs each, all caught: position saved 0.3 s before the data (events missing at the end), repeats counted
 # (too much money in a minute), counted by arrival (too much in a minute), both sides of a transfer counted (more transfers than there were)
+
+# chapter "Counted Twice": the position saved in a manifest of its own before the data, planted in a copy. Same laptop (Intel Core Ultra 9 185H, 32 GB RAM,
+# Windows 11), other programs running at the same time. go test -count=1 -run TestPosition/<name>, three runs of each
+with a pause of 0.3 s between the two: "the program is killed" failed 3 of 3
+without a pause: "the program is killed" passed 3 of 3 (so it missed the mistake), "a power cut at every step" failed 3 of 3
+
+# chapters columns.md, small.md, numpy.md, merging.md: Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, 2026-12-25. Other programs were running, so times are rough
+# columns.md: a file with 3 events is 975 bytes: 80 of them before the footer, 879 footer, 16 behind it
+# columns.md: TestEveryFlippedBit's file has 1,918 bytes: 15,344 flipped bits and 1,918 cuts, all noticed. Without the check for gaps, still all, but one piece for two columns isn't
+# small.md: the 10 million events: 120 files (4 a day, never merged), 43,216 accounts in a file on average, 100,000 in all, 87,977 to 88,395 in a day
+# small.md: one day (2026-11-15, 333,332 events) in 4 files 27.27 bytes per event, in one file 27.25: 88,199 accounts, so 4 bytes for a position instead of 2
+# small.md: bytes per event, as stored / if every piece went through zlib level 6 / packed in as many bits as the block's largest number needs (calculated)
+all 27.28 / 19.97; accounts 8.30 / 8.26; account 2.00 / 1.99 / 1.99; amount 4.00 / 2.91 / 2.57; currency 1.00 / 0.06 / 0.13; entry 2.00 / 1.81 / 2.00;
+other_account 2.00 / 1.99 / 1.99; previous 3.99 / 2.93 / 2.62; time 4.00 / 0.03 / 2.38 (made-up events come at an even pace, so time compresses far better than real ones would)
+# small.md: Parquet written by DuckDB 1.5.6 from the same events, MB, and bytes per event by column from parquet_metadata
+as it comes (snappy, 122,880 rows a group): 489.5; account 16.0, other_account 16.0, amount 4.70, previous 4.60, entry 4.00, time 3.54, currency 0.09, kind 0.00. No dictionary for accounts
+compression zstd: 283.1 | parquet_version v2: 374.5 | v2 and zstd: 259.7 | row_group_size 1000000: 246.5 (dictionary for accounts, 3.73 for each of the two columns)
+row_group_size 1000000, dictionary_size_limit 110000, parquet_version v2: 131.5 | the same with zstd: 130.0
+# numpy.md: one piece of 65,536 numbers, 4 bytes each: decoded with a loop 13.2 ms, with NumPy 0.39 ms (medians)
+# numpy.md: how much INR did transfers move in November, 10 million events: NumPy 0.26 to 0.37 s (three runs), one Python step per number 3.4 s (one run). Same answer
+# numpy.md: bytes read from column files by flow: an hour 591,648 from 1 file in 7 reads; a day 3,006,446 from 4; the month 90,201,511 from 120, of 273,045,719
+# merging.md: 400,000 made-up events of a day, flow by hour, median of 5: 4,000 files 1,498 ms, 1 file 23 ms; 22.2 MB and 7.2 MB; the manifest 514,974 and 213 bytes
+# merging.md: bytes per event with 1 / 10 / 100 / 1,000 / 10,000 / 100,000 / 400,000 events a file, 10,000 accounts: 863.4 / 134.2 / 53.8 / 46.0 / 31.3 / 19.3 / 18.1
+# merging.md: 8 files of 500,000 events merged into one of 4 million: 1.61 GiB of heap in use at most, 4.3 and 4.6 s (two runs). Another test, three runs: 1.5 to 1.6 GiB
+# merging.md: TestPowerCuts: 5,376 power cuts or kills in one run
+
+# chapters late.md, three-questions.md, everything.md: Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, 2026-12-25. Other programs were running, so times are rough
+# late.md: ingest with other margins, beside the usual one, on the same broker. 10 transfers one after the other: 0 late with margin 0, 1 and 15 s.
+#   Two transfers that waited about 5 s for a lock: 4 late events with margin 0 and 1 s, 0 with 15 s
+# late.md: broker killed for about 25 s right after a transfer, three times: complete_until stood still, 0 late. Ledger without BROKER_URL for 30 s: 2 late
+# everything.md: PostgreSQL 18.7 as installed, explain (analyze, buffers), the 10 million events and the index of bench/compare.py, two runs each
+flow, a month by hour: 7,901 and 4,857 ms. Seq Scan on events, 133,360 pages of 8 kB, 4,500,894 rows kept, 5,499,106 thrown away, one process
+the same with the index forced: 4,874 ms (enable_seqscan = off), 5,334 and 4,979 ms (random_page_cost = 1.1): Index Only Scan, 84,137 pages
+select count(*) from events, one process: 1,034 ms. One run
+sizes, a month: 5,963 and 6,055 ms, about 300 MB read from temporary files. With work_mem = 512MB: 3,737 and 3,452 ms, no temporary files
+busiest, a month: 2,845 ms, Parallel Seq Scan with two more processes. One run
+flow, an hour by minute: Index Only Scan, 123 pages, 12,542 rows read, 6,271 kept
+one row per minute and currency instead of the events: made in 8.3 s, 7.8 MB, the month by hour in 52 to 84 ms (5 runs in psql)
+# everything.md: busiest for a month with cProfile, one run: 0.74 of 1.85 s in np.unique, over the accounts of 120 files
+# everything.md: position saved 0.3 s before the data, and the check before the resend taken out of the test: passes, 2 of 2 runs
+# merging.md: 40,000 events as 400 files, just written: the first question 4,204 and 4,709 ms, the second 142 and 124. As one file: 25 and 21, then 2 and 2 (two runs, first and second question)

@@ -30,6 +30,7 @@ type fsys interface {
 
 // ANCHOR_END: fsys
 
+// osFS lets nobody else read the files: they hold what the API protects with a password. So serve must run as the same user as ingest.
 type osFS struct{}
 
 type osFile struct{ *os.File }
@@ -45,7 +46,7 @@ func (f osFile) Size() (int64, error) {
 // OpenFile opens a file and puts the position at its end, where writes go. Not with O_APPEND: on Windows, a file opened that way
 // can't be truncated, and repairing a file after a crash needs exactly that.
 func (osFS) OpenFile(name string, flag int) (file, error) {
-	f, err := os.OpenFile(name, flag, 0o644)
+	f, err := os.OpenFile(name, flag, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +68,7 @@ func (f osFile) Truncate(size int64) error {
 
 func (osFS) Remove(name string) error     { return os.Remove(name) }
 func (osFS) Rename(from, to string) error { return rename(from, to) }
-func (osFS) MkdirAll(dir string) error    { return os.MkdirAll(dir, 0o755) }
+func (osFS) MkdirAll(dir string) error    { return os.MkdirAll(dir, 0o700) }
 
 func (osFS) ReadDir(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)

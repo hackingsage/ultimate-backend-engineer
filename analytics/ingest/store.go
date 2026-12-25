@@ -64,20 +64,24 @@ func openStore(fs fsys, dir string) (*store, error) {
 
 // load reads the newest manifest, and finds what earlier runs left behind.
 func (s *store) load() error {
+	// ANCHOR: load
 	// An ingest that was killed may have renamed a manifest without syncing the folder. We're going to rely on that manifest, so
 	// it must be safe first. The folder's own name must be safe too.
-	if err := errors.Join(s.fs.SyncDir(filepath.Dir(s.dir)), s.fs.SyncDir(s.dir)); err != nil {
+	if err := s.fs.SyncDir(filepath.Dir(s.dir)); err != nil && !errors.Is(err, os.ErrPermission) { // not ours to read, so somebody else made our folder
+		return err
+	}
+	if err := s.fs.SyncDir(s.dir); err != nil {
 		return err
 	}
 	m, names, err := newestManifest(s.fs, s.dir)
 	if err != nil {
 		return err
 	}
-	var promised complete
-	if m.Version == 0 && slices.Contains(names, "complete.json") && readChecked(s.fs, filepath.Join(s.dir, "complete.json"), &promised) == nil && promised.Version > 0 {
-		// Somebody deleted the manifests. If we began anew, tidy would remove all the data.
-		return fmt.Errorf("%s: the manifests are gone, and there was one with version %d. Bring one back, or begin in an empty folder", s.dir, promised.Version)
+	// add writes a manifest before the first column file. So if there's none, somebody deleted it. If we began anew, tidy would remove all the data.
+	if m.Version == 0 && slices.ContainsFunc(names, func(name string) bool { return strings.HasSuffix(name, ".col") }) {
+		return fmt.Errorf("%s: there's data, but no manifest. Bring the newest one back, or begin in an empty folder", s.dir)
 	}
+	// ANCHOR_END: load
 	s.current = m
 	named := map[string]bool{}
 	for _, f := range m.Files {
@@ -141,6 +145,11 @@ func (s *store) each(f func(rows []row)) error {
 // add saves rows, together with what change does to the manifest. If it returns nil, both are safe. After a crash, both are there or
 // neither. It writes one file for each day, and then one manifest that names them all. change must not call the store.
 func (s *store) add(rows []row, change func(*manifest)) error {
+	if s.now().Version == 0 && len(rows) > 0 {
+		if err := s.commit(func(*manifest) {}); err != nil { // an empty one, see load
+			return err
+		}
+	}
 	days := map[string][]row{}
 	for _, r := range rows {
 		day := dayOf(r.Time)

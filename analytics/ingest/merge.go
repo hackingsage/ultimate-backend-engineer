@@ -12,6 +12,9 @@ const (
 
 // pick chooses eight files of the same day and level, or none. The merged file is one level higher, so a row is rewritten at most once
 // for each level. Files with more than an eighth of the allowed rows stay as they are: then any eight others fit.
+//
+// shortcut: fewer than eight of a level stay as they are, also when their day is over: about 13 files a day with a batch each second
+// (simulated). Every manifest names them all, so after a year it has 650 kB. Merge finished days completely if that's too much.
 func pick(files []fileInfo) []fileInfo {
 	type group struct {
 		day   string
