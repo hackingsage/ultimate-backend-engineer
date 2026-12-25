@@ -60,14 +60,15 @@ type raftSim struct {
 	noAskFirst            bool          // whoever asks first is told yes at once
 
 	// What really happened. No node knows this either.
-	leaders map[uint64]simLeader // by term
-	truth   []entry              // everything that was ever confirmed. Entry 1 is truth[0]
-	wiped   int                  // the node that lost its disk and doesn't count yet
-	wipedAt uint64               // how many entries were confirmed then
-	history []*op
-	nextID  int
-	count   simCount
-	failure string
+	leaders     map[uint64]simLeader // by term
+	truth       []entry              // everything that was ever confirmed. Entry 1 is truth[0]
+	confirmedIn []uint64             // the term in which each of them was
+	wiped       int                  // the node that lost its disk and doesn't count yet
+	wipedAt     uint64               // how many entries were confirmed then
+	history     []*op
+	nextID      int
+	count       simCount
+	failure     string
 }
 
 // simNode is a node and what node.go does for it.
@@ -519,8 +520,10 @@ func (s *raftSim) check(i int) {
 		if !known {
 			s.leaders[r.vote.Term] = now
 			s.count.leaders++
-			for _, e := range s.truth[min(r.snap.Index, uint64(len(s.truth))):] {
-				if e.Term < r.vote.Term && !r.has(e.Index, e.Term) {
+			// Whoever leads in a later term has everything. An entry can be confirmed long after its own term, and votes can arrive
+			// late: the leader of a term in between may lack it, and can't confirm anything any more.
+			for k, e := range s.truth {
+				if s.confirmedIn[k] < r.vote.Term && !r.has(e.Index, e.Term) {
 					s.fail("node %d leads in term %d without entry %d, which was confirmed", i, r.vote.Term, e.Index)
 				}
 			}
@@ -538,6 +541,7 @@ func (s *raftSim) check(i int) {
 		e := r.from(n.checked + 1)[0]
 		if n.checked == uint64(len(s.truth)) {
 			s.truth = append(s.truth, e)
+			s.confirmedIn = append(s.confirmedIn, r.vote.Term)
 		} else if was := s.truth[n.checked]; was.Term != e.Term || string(was.Data) != string(e.Data) {
 			s.fail("entry %d was confirmed as %s of term %d, and node %d has %s of term %d", e.Index, was.Data, was.Term, i, e.Data, e.Term)
 		}
