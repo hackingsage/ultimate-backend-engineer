@@ -17,7 +17,7 @@ Nine backend systems, built for real and then connected, with a book that teache
 | 5 | Message broker | [`broker/`](broker/) | Go | streaming, persistence, delivery guarantees | **built** |
 | 6 | RAG platform | [`rag/`](rag/) | Python | async APIs, ingestion pipelines, AI infrastructure | **built** |
 | 7 | Webhook delivery | [`webhooks/`](webhooks/) | Python | background processing, event-driven design | **built** |
-| 8 | Real-time analytics | `analytics/` | Go + Python | ingestion, processing, querying | planned |
+| 8 | Real-time analytics | [`analytics/`](analytics/) | Go + Python | ingestion, processing, querying | **built** |
 | 9 | Service registry | `registry/` | Go | service discovery, failure handling, consensus | planned |
 
 ## The book
@@ -176,6 +176,22 @@ Customers register an address, and we call it when money moves on their accounts
 
 The book's chapter [Don't Call Us, We'll Call You](https://hackingsage.github.io/ultimate-backend-engineer/webhooks/first-call.html) has the whole setup.
 
+## Project 8: real-time analytics
+
+How much money moved in each minute, how big a usual transfer is, and who's busiest. A Go program turns the broker's events into column files of our
+own format, and a Python program answers from them with NumPy. No database.
+
+| | |
+|---|---|
+| Never twice | how far we've read is saved together with the data, in one step; an event that's sent again is recognised, even months later |
+| Late events | each counts in the minute when it happened, and every answer says up to when it's probably complete |
+| Fresh | a transfer was in the answer after 0.54 to 0.68 s (medians of three rounds), and never later than 1.12 s |
+| Small | 27 bytes per event, against 109 for PostgreSQL's table without its index |
+| Quick | with 10 million events, 2 to 10 ms for an hour and 0.2 to 1.4 s for a month. PostgreSQL is as quick for an hour, and DuckDB quicker for most big questions. [The whole table](https://hackingsage.github.io/ultimate-backend-engineer/analytics/everything.html) |
+| Chaos | two real ledgers, real broker, programs killed twelve times, one ledger silent for a while: every minute and every account was right |
+
+The book's chapter [A Question the Ledger Shouldn't Answer](https://hackingsage.github.io/ultimate-backend-engineer/analytics/question.html) has the whole setup.
+
 ## Tests
 
 ```powershell
@@ -200,6 +216,11 @@ $env:QUEUE_TEST_DATABASE_URL = "postgres://queue_dev:queue_dev@127.0.0.1:5432/qu
 cd ../webhooks
 $env:TEST_DATABASE_URL = "postgres://webhooks_dev:webhooks_dev@127.0.0.1:5432/webhooks_test"
 .venv\Scripts\python -m unittest     # about five minutes: one test kills everything at random. It builds the ledger and the broker
+cd ../analytics/ingest
+go vet ./...; go test ./...          # about two minutes: tests cut the power again and again. No database needed
+cd ..
+$env:TEST_DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_test"
+.venv\Scripts\python -m unittest     # about a minute and a half: one test kills everything at random. It builds the ledger and the broker
 cd ..; python book/check_links.py; mdbook build book
 ```
 

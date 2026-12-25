@@ -18,6 +18,8 @@ cd cache && go vet ./... && go test -race ./...   # needs nothing, takes a minut
 cd broker && go vet ./... && go test -race ./...  # needs the ledger's TEST_DATABASE_URL, and builds ../api
 cd rag && .venv/Scripts/python -m unittest          # needs its own TEST_DATABASE_URL and QUEUE_TEST_DATABASE_URL, and builds ../queue
 cd webhooks && .venv/Scripts/python -m unittest     # needs its own TEST_DATABASE_URL, and builds ../api and ../broker. About 5 minutes
+cd analytics/ingest && go vet ./... && go test -race ./... # needs nothing, takes two minutes
+cd analytics && .venv/Scripts/python -m unittest    # needs the ledger's TEST_DATABASE_URL, and builds ../api and ../broker
 python book/check_links.py && mdbook build book
 ```
 
@@ -60,6 +62,11 @@ python book/check_links.py && mdbook build book
 - **Only a lane's oldest pending delivery may be sent**, and an event is given up only after an accepted ping. Failures alone never decide it.
 - **Every address is checked at the moment of the call, and we connect to exactly the checked one** (`address.py`, `call.py`). Never call a
   customer's URL in any other way, and never show or save what their server answered.
+- **In `analytics/`, the position and the data are one manifest.** Never save one without the other, and never ask the broker to remember it.
+- **`analytics/FORMAT.md` is the only thing that the Go and the Python half share.** Change it, both halves, and the samples in `testdata/` together. Python refuses
+  fields that it doesn't know.
+- **The chapters call `analytics/bench/` measured.** Change `compare.py`, `live.py` or `fill_test.go`, and measure again.
+- **The analytics chaos test checks before everything is sent again.** The repeat would repair what we lost, and hide it.
 - **`shortcut:` comments** mark limits that were chosen on purpose. They aren't bugs.
 
 ## Claims need measurements

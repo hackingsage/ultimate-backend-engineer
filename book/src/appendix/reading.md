@@ -91,3 +91,9 @@ wins.
 - OWASP, [*Server-Side Request Forgery Prevention*](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
 - RFC 2104, [*HMAC: Keyed-Hashing for Message Authentication*](https://www.rfc-editor.org/rfc/rfc2104): eleven pages, from 1997, and still how
   it's done.
+
+## Counting what happened
+
+- Abadi, Madden and Hachem, 2008, *Column-Stores vs. Row-Stores: How Different Are They Really?*: what storing by column brings, step by step.
+- Akidau et al., 2015, *The Dataflow Model*: when something happened, when it arrived, and what to say in between.
+- The [Parquet format](https://parquet.apache.org/docs/file-format/): the column files that everybody uses. You'll recognise a lot.

@@ -262,3 +262,27 @@ both.
 **Why.** A stolen database then contains no secrets of customers.
 
 **What we gave up.** The master key can't be changed without changing every customer's secret.
+
+## 32. Our own column files
+
+**Decision.** The analytics write files in a format of our own, and read them with NumPy.
+
+**Why.** Reading only the columns that a question needs is the central idea of every analytics database. We wanted it in front of us, not inside a library.
+
+**What we gave up.** SQL, years of testing, and all processor cores: DuckDB answers most big questions [several times faster](../analytics/everything.md).
+
+## 33. The position is saved with the data
+
+**Decision.** The reader keeps its own position, in the same [manifest](../analytics/twice.md) as the list of files. The broker doesn't remember it.
+
+**Why.** With two places, a crash between them loses events or counts them twice.
+
+**What we gave up.** Several readers that share the work. One program reads all partitions.
+
+## 34. An event belongs to the minute when it happened
+
+**Decision.** Late events change the past, and each answer says up to when it's probably complete.
+
+**Why.** Counting by arrival is easier, but after an outage it shows a wave of payments that never was.
+
+**What we gave up.** Numbers that never change. Somebody who asks again [may get another answer](../analytics/late.md) about yesterday.

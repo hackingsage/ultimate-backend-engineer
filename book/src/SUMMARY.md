@@ -97,6 +97,19 @@
 - [The Other Side](webhooks/receiver.md)
 - [Everything Fails at Once](webhooks/everything.md)
 
+# Part VIII: Real-Time Analytics (Go and Python)
+
+- [A Question the Ledger Shouldn't Answer](analytics/question.md)
+- [Counted Twice](analytics/twice.md)
+- [Holes](analytics/holes.md)
+- [A File of Columns](analytics/columns.md)
+- [Small Numbers](analytics/small.md)
+- [Read by Python](analytics/numpy.md)
+- [Which Minute Does It Belong To?](analytics/late.md)
+- [Too Many Files](analytics/merging.md)
+- [Three Questions](analytics/three-questions.md)
+- [Everything Fails at Once, Again](analytics/everything.md)
+
 ---
 
 [Glossary](appendix/glossary.md)
