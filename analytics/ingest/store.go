@@ -73,6 +73,11 @@ func (s *store) load() error {
 	if err != nil {
 		return err
 	}
+	var promised complete
+	if m.Version == 0 && slices.Contains(names, "complete.json") && readChecked(s.fs, filepath.Join(s.dir, "complete.json"), &promised) == nil && promised.Version > 0 {
+		// Somebody deleted the manifests. If we began anew, tidy would remove all the data.
+		return fmt.Errorf("%s: the manifests are gone, and there was one with version %d. Bring one back, or begin in an empty folder", s.dir, promised.Version)
+	}
 	s.current = m
 	named := map[string]bool{}
 	for _, f := range m.Files {

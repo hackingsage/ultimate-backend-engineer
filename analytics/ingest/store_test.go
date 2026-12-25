@@ -570,3 +570,26 @@ func TestCheckWhileMerging(t *testing.T) {
 		t.Fatalf("%v: %s", err, &out)
 	}
 }
+
+func TestDeletedManifests(t *testing.T) {
+	dir := t.TempDir()
+	s, err := openStore(osFS{}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(s.publish(1), s.close()); err != nil { // before the first manifest, there's nothing to miss
+		t.Fatal(err)
+	}
+	if s, err = openStore(osFS{}, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(s.add(extremeRows(), func(*manifest) {}), s.publish(1), s.close(), os.Remove(filepath.Join(dir, manifestName(1)))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openStore(osFS{}, dir); err == nil {
+		t.Fatal("it began anew beside the old files")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "1.col")); err != nil {
+		t.Error(err)
+	}
+}
