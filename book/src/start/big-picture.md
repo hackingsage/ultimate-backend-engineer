@@ -1,7 +1,6 @@
 # The Big Picture: Nine Systems, One Ledger
 
-Here is where we're going. The ledger API, the job queue, the gateway, the cache, the broker, the RAG platform, the webhooks and the
-analytics exist today. The one with a dashed border is the rest of the journey.
+Here is where we're going. All nine systems exist, and this is how they talk to each other.
 
 ```mermaid
 flowchart LR
@@ -16,10 +15,9 @@ flowchart LR
     B --> W["webhooks (7)"]
     W -- "whose account?" --> A
     B --> N["analytics (8)"]
-    R["registry (9)"] -. "where is everyone?" .-> G
+    G -- "where is everyone?" --> R["registry (9)"]
+    A -- "I'm here" --> R
     D["RAG platform (6)"] -- "ingestion jobs" --> Q
-    classDef plan stroke-dasharray: 5 5
-    class R plan
 ```
 
 ## Why a ledger?
@@ -40,7 +38,7 @@ through the broker. Part VII delivers it to the customer's own server. Part VIII
 
 **Who's in charge?** In Part I, Postgres is the single source of truth, and that makes everything easier. Then the
 cache gets copies, copies need a leader, and leaders die. Part IV shows a simple takeover going wrong, with two
-leaders at once, and then lets the nodes vote. The service registry will go one step further, so that nothing gets lost.
+leaders at once, and then lets the nodes vote. The service registry in Part IX goes one step further, so that nothing gets lost.
 
 ## How backend engineers think
 

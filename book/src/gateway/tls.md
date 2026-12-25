@@ -39,7 +39,7 @@ Anybody can write such a certificate, for any name. So nobody trusts it, and tha
 {{#include ../../../gateway/main.go:serve}}
 ```
 
-With a certificate in the configuration, the public server speaks HTTPS, and clients that can do it get HTTP/2 without any extra work from us. The connections to the copies stay plain HTTP. That's only acceptable because they never leave this machine. It's called **TLS termination**: the encryption ends at the gateway, and everything behind it is trusted.
+`newFollower` belongs to [Part IX](../registry/nobody.md), where the addresses of the copies come from a registry. With a certificate in the configuration, the public server speaks HTTPS, and clients that can do it get HTTP/2 without any extra work from us. The connections to the copies stay plain HTTP. That's only acceptable because they never leave this machine. It's called **TLS termination**: the encryption ends at the gateway, and everything behind it is trusted.
 
 > [!WARNING]
 > **Common mistake: switching the check off**

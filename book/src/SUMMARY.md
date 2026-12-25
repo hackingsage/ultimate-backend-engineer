@@ -110,6 +110,19 @@
 - [Three Questions](analytics/three-questions.md)
 - [Everything Fails at Once, Again](analytics/everything.md)
 
+# Part IX: Service Registry (Go)
+
+- [Who Is Where?](registry/who.md)
+- [Agreeing Is Hard](registry/agreeing.md)
+- [Terms and Votes](registry/terms.md)
+- [The Log](registry/log.md)
+- [On Disk](registry/disk.md)
+- [A Node Without Its Disk](registry/lost-disk.md)
+- [Reading the Truth](registry/reading.md)
+- [Snapshots, and Followers That Are Far Behind](registry/snapshots.md)
+- [Gone or Just Silent?](registry/silence.md)
+- [Nobody Edits a File](registry/nobody.md)
+
 ---
 
 [Glossary](appendix/glossary.md)

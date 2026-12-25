@@ -97,3 +97,10 @@ wins.
 - Abadi, Madden and Hachem, 2008, *Column-Stores vs. Row-Stores: How Different Are They Really?*: what storing by column brings, step by step.
 - Akidau et al., 2015, *The Dataflow Model*: when something happened, when it arrived, and what to say in between.
 - The [Parquet format](https://parquet.apache.org/docs/file-format/): the column files that everybody uses. You'll recognise a lot.
+
+## Agreeing on a list
+
+- Ongaro and Ousterhout, 2014, [*In Search of an Understandable Consensus Algorithm*](https://raft.github.io/raft.pdf): the Raft paper. After Part IX, you can
+  read all of it.
+- Ongaro, 2014, *Consensus: Bridging Theory and Practice*: the long version, with asking first, confirmed reads and snapshots.
+- Howard and Mortier, 2020, *Paxos vs Raft: Have we reached consensus on distributed consensus?*: how close Raft is to its older relative.

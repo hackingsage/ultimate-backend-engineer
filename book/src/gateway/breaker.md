@@ -20,7 +20,7 @@ Once a second, we ask every copy's `/readyz`. Part I built it for exactly this: 
 
 One failed check can be bad luck, such as a lost packet. Taking out a healthy copy puts its load on the others, so we want to be sure. Bringing one back costs little if we're wrong, because we'll notice soon enough.
 
-Notice that each copy has a goroutine of its own. If one loop asked them in turn, a frozen copy would hold up the questions to the healthy ones.
+Each copy has a goroutine of its own, which runs this function. If one loop asked them in turn, a frozen copy would hold up the questions to the healthy ones.
 
 ## Watching
 

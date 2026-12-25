@@ -18,7 +18,7 @@ Nine backend systems, built for real and then connected, with a book that teache
 | 6 | RAG platform | [`rag/`](rag/) | Python | async APIs, ingestion pipelines, AI infrastructure | **built** |
 | 7 | Webhook delivery | [`webhooks/`](webhooks/) | Python | background processing, event-driven design | **built** |
 | 8 | Real-time analytics | [`analytics/`](analytics/) | Go + Python | ingestion, processing, querying | **built** |
-| 9 | Service registry | `registry/` | Go | service discovery, failure handling, consensus | planned |
+| 9 | Service registry | [`registry/`](registry/) | Go | service discovery, failure handling, consensus | **built** |
 
 ## The book
 
@@ -192,6 +192,23 @@ own format, and a Python program answers from them with NumPy. No database.
 
 The book's chapter [A Question the Ledger Shouldn't Answer](https://hackingsage.github.io/ultimate-backend-engineer/analytics/question.html) has the whole setup.
 
+## Project 9: the service registry
+
+A list of who is where, kept by three nodes that agree with our own Raft. Programs put themselves on it, and the gateway follows it, so nobody edits
+addresses in a file any more.
+
+| | |
+|---|---|
+| Never forgets | a change is confirmed once two of three nodes have it on their disks; the test cuts the power at every write |
+| Agreement | a simulation plays thousands of disasters: messages lost, doubled and late, nodes frozen, killed, and without their disk |
+| Suspicious | a silent copy goes after 30 s, unless half or more of its service are silent: then the trouble is probably ours, and everybody stays |
+| `registry run` | starts any program and keeps it on the list; about 0.24 s later, the gateway sends it requests |
+| Leader dies | another one takes changes after 1.0 to 1.8 s |
+| Speed | 65 to 68 changes/s for one client that waits for each, 1,275 to 1,707/s for 100. Everything on one laptop. [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/registry/nobody.html) |
+| Chaos | ledgers crash and move, nodes die, lose their disks and are cut off, and nobody reaches the registry for 40 s: every payment worked, exactly once |
+
+The book's chapter [Who Is Where?](https://hackingsage.github.io/ultimate-backend-engineer/registry/who.html) has the whole setup.
+
 ## Tests
 
 ```powershell
@@ -221,6 +238,8 @@ go vet ./...; go test ./...          # about two minutes: tests cut the power ag
 cd ..
 $env:TEST_DATABASE_URL = "postgres://api_dev:api_dev@127.0.0.1:5432/api_test"
 .venv\Scripts\python -m unittest     # about a minute and a half: one test kills everything at random. It builds the ledger and the broker
+cd ../registry
+go vet ./...; go test ./...          # about four minutes: one test kills everything at random. It builds the ledger and the gateway
 cd ..; python book/check_links.py; mdbook build book
 ```
 

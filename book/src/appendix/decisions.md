@@ -286,3 +286,27 @@ both.
 **Why.** Counting by arrival is easier, but after an outage it shows a wave of payments that never was.
 
 **What we gave up.** Numbers that never change. Somebody who asks again [may get another answer](../analytics/late.md) about yesterday.
+
+## 35. Changes are confirmed by a majority, and saved before anybody hears of them
+
+**Decision.** The registry has our own [Raft](../registry/log.md): a change counts once two of three nodes have it on their disks.
+
+**Why.** The cache's nodes vote too, but a new leader there may miss the last changes. For a list of addresses, that would be a program that nobody finds.
+
+**What we gave up.** Speed, since every change waits for two disks, and changes at all when two of three nodes are away. The last list can still be read.
+
+## 36. Silent copies are removed, but suspiciously
+
+**Decision.** A copy that's silent for 30 seconds goes, but only if [fewer than half](../registry/silence.md) of its service are silent. Otherwise all stay, marked "unsure".
+
+**Why.** If half of the programs fall silent at once, the trouble is probably on our side. Removing them would turn a small failure into a large one.
+
+**What we gave up.** A clean list. With one or two copies, a dead one stays until it signs off, a person removes it, or a new one takes its URL.
+
+## 37. A node that lost its disk asks everybody first
+
+**Decision.** It takes no part until it has heard [all other nodes](../registry/lost-disk.md), and got everything from a leader.
+
+**Why.** It may have confirmed something that it doesn't remember. If it voted at once, a majority could forget a confirmed change.
+
+**What we gave up.** Losing two disks of three at the same time can't be repaired. The registry then begins anew, and the programs register again.
