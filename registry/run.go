@@ -30,7 +30,8 @@ type runSettings struct {
 
 	reportEvery time.Duration
 	retryEvery  time.Duration // after a failure
-	goodbye     time.Duration // so long we try to sign off
+	goodbye     time.Duration // so long we try to sign off while the program waits to be stopped
+	lastTry     time.Duration // and so long once it has ended: the nodes may have to choose a new leader first, which takes a few seconds
 	spread      time.Duration // between the sign-off and stopping the program, so that the news gets around
 	late        time.Duration // so long, a register that got no answer may still take effect
 }
@@ -40,7 +41,7 @@ const runUsage = "registry run --name ledger --url http://127.0.0.1:8081 [--read
 // parseRun reads the command line and the environment.
 func parseRun(args []string) (runSettings, error) {
 	s := runSettings{log: slog.New(slog.NewTextHandler(os.Stderr, nil)), reportEvery: 5 * time.Second, retryEvery: time.Second,
-		goodbye: 3 * time.Second, spread: 2 * time.Second, late: changeLimit + time.Second}
+		goodbye: 3 * time.Second, lastTry: 8 * time.Second, spread: 2 * time.Second, late: changeLimit + time.Second}
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	flags.SetOutput(io.Discard) // the error says it all
 	flags.StringVar(&s.name, "name", "", "")
@@ -111,11 +112,11 @@ func runProgram(s runSettings) (code int, err error) {
 	for {
 		select {
 		case <-ended:
-			k.signOff()
+			k.signOff(k.lastTry)
 			k.signOffLate()
 			return exitCode(s.cmd.ProcessState), nil
 		case sig := <-s.signals:
-			wasListed := k.signOff()
+			wasListed := k.signOff(k.goodbye)
 			if !onlyWeWereTold(sig) {
 				continue // the program was told too, and ends when it's ready
 			}
@@ -269,13 +270,13 @@ func (k *keeper) waitUntilReady(ctx context.Context) bool {
 
 // signOff ends the keeping first: a report or a register after the sign-off would bring the copy back. It returns true if the copy
 // has just gone from the list. The second time, there's nothing left to do.
-func (k *keeper) signOff() bool {
+func (k *keeper) signOff(limit time.Duration) bool {
 	k.stop()
 	<-k.ended
 	if !k.mayBeListed {
 		return false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), k.goodbye)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	for {
 		err := k.client.signOff(ctx, k.name, k.id)
@@ -305,7 +306,7 @@ func (k *keeper) signOffLate() {
 	}
 	time.Sleep(time.Until(k.unanswered.Add(k.late)))
 	k.mayBeListed = true
-	k.signOff()
+	k.signOff(k.lastTry)
 }
 
 // ANCHOR_END: sign_off

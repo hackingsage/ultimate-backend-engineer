@@ -68,7 +68,7 @@ func startRun(t *testing.T, nodes []string, change func(*runSettings)) *running 
 	cmd.Env = append(os.Environ(), "REGISTRY_TEST_PROGRAM=1")
 	s := runSettings{name: "ledger", url: "http://" + r.addr, cmd: cmd, client: clientFor(nodes, "write"), signals: r.signals,
 		log: slog.New(slog.NewTextHandler(io.MultiWriter(t.Output(), r.log), nil)), reportEvery: 100 * time.Millisecond, retryEvery: 50 * time.Millisecond,
-		goodbye: time.Second, spread: 300 * time.Millisecond, late: time.Second}
+		goodbye: time.Second, lastTry: 3 * time.Second, spread: 300 * time.Millisecond, late: time.Second}
 	if change != nil {
 		change(&s)
 	}
@@ -163,6 +163,28 @@ func TestRunCrash(t *testing.T) {
 	r.wantCode(2, 5*time.Second) // what a panic gives
 	if f.count("DELETE") != 1 || len(f.list()) != 0 {
 		t.Errorf("a program that crashed is still on the list: %v", f.events)
+	}
+}
+
+// TestRunEndsWithoutLeader: the program ends while the nodes choose a new leader, which can take longer than run waits before it stops a
+// program. Whoever gives up too early leaves a dead copy on the list.
+func TestRunEndsWithoutLeader(t *testing.T) {
+	f := &fakeRegistry{}
+	var since atomic.Int64
+	f.first = func(w http.ResponseWriter, r *http.Request) bool {
+		if began := since.Load(); began != 0 && time.Since(time.UnixMilli(began)) < 1500*time.Millisecond {
+			failWith(w, errNoLeader)
+			return true
+		}
+		return false
+	}
+	r := startRun(t, []string{serveFake(t, f)}, nil)
+	eventually(t, "the registration", isListed(f))
+	since.Store(time.Now().UnixMilli())
+	r.ask("/exit?code=0")
+	r.wantCode(0, 5*time.Second)
+	if l := f.list(); len(l) != 0 {
+		t.Errorf("a program that has ended is still on the list: %q", l)
 	}
 }
 

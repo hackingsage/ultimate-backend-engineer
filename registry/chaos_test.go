@@ -402,19 +402,20 @@ func TestChaos(t *testing.T) {
 		w.waitFor("a true list after: "+name, limit, w.settled)
 		t.Logf("%-60s %5.1f s, %d payments", name, time.Since(began).Seconds(), paid.Load()-before)
 	}
+	soon := 20 * time.Second // less than it takes to remove a silent copy, so that a lost sign-off is noticed
 	for range 2 {
-		step("a ledger crashes, and starts again at another port", 40*time.Second, func() {
+		step("a ledger crashes, and starts again at another port", soon, func() {
 			w.killLedger(some(), false)
 			w.startLedger()
 		})
-		step("a node dies while a ledger moves", 40*time.Second, func() {
+		step("a node dies while a ledger moves", soon, func() {
 			i := rand.IntN(3)
 			w.killNode(i)
 			w.startLedger()
 			w.killLedger(some(), false)
 			w.startNode(i)
 		})
-		step("a node is cut off from the others, but not from programs", 40*time.Second, func() {
+		step("a node is cut off from the others, but not from programs", soon, func() {
 			i := rand.IntN(3)
 			cut := func(off bool) {
 				for j := range 3 {
@@ -430,7 +431,7 @@ func TestChaos(t *testing.T) {
 			time.Sleep(4 * time.Second)
 			cut(false)
 		})
-		step("a node loses its disk", 40*time.Second, func() {
+		step("a node loses its disk", soon, func() {
 			i := rand.IntN(3)
 			w.killNode(i)
 			w.waitFor("the folder to be free", 5*time.Second, func() bool { return os.RemoveAll(w.dirs[i]) == nil })
@@ -471,7 +472,7 @@ func TestChaos(t *testing.T) {
 		t.Errorf("only %d payments while the registry was away", n)
 	}
 
-	step("all nodes start again at once", 40*time.Second, func() {
+	step("all nodes start again at once", soon, func() {
 		for i := range 3 {
 			w.killNode(i)
 		}
