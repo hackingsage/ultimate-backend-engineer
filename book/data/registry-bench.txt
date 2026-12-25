@@ -50,5 +50,6 @@ The chaos test (go test -v -run TestChaos), the first complete run, before the s
 --- PASS: TestChaos (133.98s)
 PASS
 
-Only the step 'a node loses its disk', repeated. With 3 seconds for the sign-off, about 12 of 60 to 70 steps took 33 to 34 s (a dead copy stayed until the rule about silence removed it).
+Only the step 'a node loses its disk', repeated. With 3 seconds for the sign-off, 12 steps within 9 minutes took 33 to 34 s
+(a dead copy stayed until the rule about silence removed it); all others took less than 4 s.
 With 8 seconds: 60 steps, the slowest took 3.6 s.

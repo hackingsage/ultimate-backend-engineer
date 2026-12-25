@@ -277,12 +277,14 @@ func (w *town) get(addr, path string) []byte {
 	return raw
 }
 
+func (w *town) answer(i int, query string) (a answer) {
+	json.Unmarshal(w.get(w.clients[i], "/v1/services/ledger"+query), &a) // without an answer, it's empty
+	return a
+}
+
 // listed is the state of every copy that this node has on its list, by URL.
 func (w *town) listed(i int, query string) map[string]string {
-	var a answer
-	if json.Unmarshal(w.get(w.clients[i], "/v1/services/ledger"+query), &a) != nil {
-		return nil
-	}
+	a := w.answer(i, query)
 	states := map[string]string{}
 	for _, c := range a.Copies {
 		states[c.URL] = c.State
@@ -472,6 +474,7 @@ func TestChaos(t *testing.T) {
 		t.Errorf("only %d payments while the registry was away", n)
 	}
 
+	old := w.answer(0, "?confirmed=true")
 	step("all nodes start again at once", soon, func() {
 		for i := range 3 {
 			w.killNode(i)
@@ -480,6 +483,11 @@ func TestChaos(t *testing.T) {
 			w.startNode(i)
 		}
 	})
+
+	// If they had forgotten everything, the programs would have registered again, and nobody would have noticed.
+	if now := w.answer(0, "?confirmed=true"); now.Cluster != old.Cluster || now.Version < old.Version {
+		t.Errorf("after the restart, the registry is %s at version %d, and not %s at %d", now.Cluster, now.Version, old.Cluster, old.Version)
+	}
 
 	over.Store(true)
 	people.Wait()
