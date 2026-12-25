@@ -15,19 +15,13 @@ import unittest
 import unittest.mock
 import urllib.error
 import urllib.request
-from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import urlencode
 
 import aiohttp
 
-for name in ("files", "questions", "windows"):  # stand-ins until they're written: then this does nothing, and can go
-    if find_spec("analytics." + name) is None:
-        sys.modules["analytics." + name] = types.ModuleType("analytics." + name)
-        sys.modules["analytics.files"].Snapshot = object
-
-from analytics import api  # noqa: E402
-from analytics.config import Config  # noqa: E402
+from analytics import api
+from analytics.config import Config
 
 HERE = Path(__file__).parents[1]
 PASSWORD = "pässword"
