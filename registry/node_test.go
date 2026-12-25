@@ -66,6 +66,9 @@ type trio struct {
 }
 
 func newTrio(t *testing.T) *trio {
+	small := maxAppend // the simulation's. Real nodes would need many seconds to catch up in such pieces
+	maxAppend = 1 << 20
+	t.Cleanup(func() { maxAppend = small }) // runs last, when all nodes have stopped
 	tr := &trio{t: t, c: config{writePassword: "write", readPassword: "read", peerPassword: "peer"}}
 	for i := range 3 {
 		tr.c.Nodes = append(tr.c.Nodes, nodeConfig{Name: string(rune('a' + i)), Client: freeAddr(t), Peer: freeAddr(t), Dir: filepath.Join(t.TempDir(), "node")})
