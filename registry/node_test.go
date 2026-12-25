@@ -233,6 +233,8 @@ func TestNoMajority(t *testing.T) {
 	tr.want(204, leader, "PUT", copy2, `{"url":"http://127.0.0.1:8082"}`)
 }
 
+// ANCHOR: stuck_disk
+
 // TestStuckDisk: the leader's disk doesn't answer any more, but its other goroutines still do. They mustn't pretend that all is well.
 func TestStuckDisk(t *testing.T) {
 	tr := newTrio(t)
@@ -259,6 +261,8 @@ func TestStuckDisk(t *testing.T) {
 		}
 	}
 }
+
+// ANCHOR_END: stuck_disk
 
 // TestLostFolder: a node whose disk is new gets everything back from the others.
 func TestLostFolder(t *testing.T) {
@@ -439,6 +443,7 @@ func TestSavedBeforeSent(t *testing.T) {
 		}
 		return false
 	}
+	// ANCHOR: saved_before_sent
 	for _, m := range []message{
 		{Kind: msgAsk, From: 1, Term: 5, State: member, Round: 1},
 		{Kind: msgAppend, From: 1, Term: 5, State: member, Round: 2, Entries: []entry{{Index: 1, Term: 5}}},
@@ -457,7 +462,10 @@ func TestSavedBeforeSent(t *testing.T) {
 			}
 		}
 	}
+	// ANCHOR_END: saved_before_sent
 }
+
+// ANCHOR: overtakes
 
 // TestSignOffOvertakes: a copy signs off while its registration waits for the other nodes' disks. The list doesn't have it yet, but the log
 // does, so "it isn't there anyway" would be wrong.
@@ -483,3 +491,5 @@ func TestSignOffOvertakes(t *testing.T) {
 		t.Errorf("signed off, and still on the list: %+v", l.Copies)
 	}
 }
+
+// ANCHOR_END: overtakes

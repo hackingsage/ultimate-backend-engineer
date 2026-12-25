@@ -155,6 +155,8 @@ func ruleA(w *world, unlessHalf bool) []change {
 
 // ANCHOR_END: rule_a
 
+// ANCHOR: healing
+
 func TestSilenceHealing(t *testing.T) {
 	w := newWorld(t, 6)
 	w.kill(0, 1, 2, 3, 4, 5)
@@ -171,6 +173,8 @@ func TestSilenceHealing(t *testing.T) {
 	w.run(15) // c5 didn't come back
 	w.want(5, 0)
 }
+
+// ANCHOR_END: healing
 
 // Two of six were removed when the network failed for the others too. They register again, and that makes the others a minority.
 func TestSilenceHealingByRegistering(t *testing.T) {

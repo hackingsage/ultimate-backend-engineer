@@ -188,6 +188,8 @@ func (d *disk) compact(s snapshot, rest []entry) error {
 	return d.unlessFailed(func() error { return d.exchange(s, rest) })
 }
 
+// ANCHOR: exchange
+
 // exchange saves the snapshot first. With the new log but without the snapshot, everything before that log would be lost.
 func (d *disk) exchange(s snapshot, rest []entry) error {
 	if d.log == nil {
@@ -198,6 +200,8 @@ func (d *disk) exchange(s snapshot, rest []entry) error {
 	}
 	return d.newLog(s, rest)
 }
+
+// ANCHOR_END: exchange
 
 // append writes one record at the end of the log, and syncs it.
 func (d *disk) append(r logRecord) error {

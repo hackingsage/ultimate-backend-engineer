@@ -567,6 +567,7 @@ func TestFirstStart(t *testing.T) {
 			})
 		}
 	}
+	// ANCHOR: first_start_five
 	// Two of five hear nothing from each other for a while. If the other three began, each of the two would believe that two disks are gone.
 	b := newTable(t, 5)
 	b.pass = func(m *message) bool { return m.Kind != msgIAm || m.From+m.To != 3+4 }
@@ -576,6 +577,7 @@ func TestFirstStart(t *testing.T) {
 	b.want(b.seats[0].r.waiting() != "", "and say so")
 	b.pass = nil
 	b.until("everybody is there", b.all)
+	// ANCHOR_END: first_start_five
 
 	// One of three loses its disk after another has just become new, and a third restarts and has forgotten that all were new.
 	b = newTable(t, 3)

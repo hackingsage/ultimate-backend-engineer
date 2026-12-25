@@ -219,6 +219,8 @@ func checkID(id string) error {
 	return nil
 }
 
+// ANCHOR: check_url
+
 // checkURL doesn't use url.Parse. What that accepts has changed between versions of Go, and apply needs all nodes to agree, also
 // while they're being updated one by one.
 func checkURL(url string) error {
@@ -238,3 +240,5 @@ func checkURL(url string) error {
 	}
 	return nil
 }
+
+// ANCHOR_END: check_url

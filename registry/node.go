@@ -23,8 +23,10 @@ const (
 )
 
 var (
+	// ANCHOR: no_leader
 	errNoLeader = errors.New("there's no leader now, and nothing was changed. Try another node")
 	errMaybe    = errors.New("the change may have been made, or not. It's safe to try again")
+	// ANCHOR_END: no_leader
 )
 
 // ANCHOR: node
@@ -128,6 +130,7 @@ func (n *node) run(ctx context.Context) error {
 	}
 }
 
+// ANCHOR: settle
 // settle does what the core asks for, until it has no more wishes. The order matters: a message that relies on something saved
 // goes out after the saving, and a caller hears "done" after the list has changed.
 func (n *node) settle() error {
@@ -153,6 +156,8 @@ func (n *node) settle() error {
 		}
 	}
 }
+
+// ANCHOR_END: settle
 
 // ANCHOR_END: run
 
@@ -210,6 +215,8 @@ func (n *node) apply(w work) error {
 
 // ANCHOR_END: apply_work
 
+// ANCHOR: compact
+
 // compact saves the list and drops the log that led to it, once that has become long.
 func (n *node) compact() error {
 	if n.applied-n.snapped < snapshotEvery {
@@ -223,6 +230,8 @@ func (n *node) compact() error {
 	n.snapped = s.Index
 	return nil
 }
+
+// ANCHOR_END: compact
 
 func (n *node) answer(index uint64, p proposal, err error) {
 	delete(n.proposed, index)
@@ -360,6 +369,8 @@ func (n *node) do(ctx context.Context, f func(now time.Time)) error {
 	}
 }
 
+// ANCHOR: in_touch
+
 // inTouch says whether we've heard from the leader lately, or lead with a majority. A node whose disk is stuck hears nobody, and
 // can't even notice that. The caller holds mu.
 func (n *node) inTouch() bool { return n.touch.InTouch && time.Since(n.turned) < stuckAfter }
@@ -373,6 +384,8 @@ func (n *node) leads() (other int, self bool, err error) {
 	}
 	return n.touch.Leader, n.touch.Leader == n.self, nil
 }
+
+// ANCHOR_END: in_touch
 
 // change makes a change, here or at the leader. It returns nil only once a majority has it on the disk.
 func (n *node) change(ctx context.Context, c change) (uint64, error) {
@@ -442,6 +455,8 @@ func (n *node) aliveHere(ctx context.Context, service, id string) (err error) {
 
 // ANCHOR: confirmed_read
 
+// ANCHOR: read_anywhere
+
 // confirmedRead returns once this node's list has every change that was confirmed before the call. The leader finds out how far that
 // is, and any node can then wait until it's there itself.
 func (n *node) confirmedRead(ctx context.Context) error {
@@ -461,6 +476,8 @@ func (n *node) confirmedRead(ctx context.Context) error {
 	}
 	return n.reach(ctx, index)
 }
+
+// ANCHOR_END: read_anywhere
 
 // reach waits until our list has the entry index.
 func (n *node) reach(ctx context.Context, index uint64) error {

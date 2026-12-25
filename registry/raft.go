@@ -168,6 +168,8 @@ func (r *raft) tick(now time.Time) {
 
 // ANCHOR_END: tick
 
+// ANCHOR: step_down
+
 func (r *raft) inTouchWithMajority() bool {
 	n := 1 // ourselves
 	for _, at := range r.heard {
@@ -177,6 +179,8 @@ func (r *raft) inTouchWithMajority() bool {
 	}
 	return n >= r.majority()
 }
+
+// ANCHOR_END: step_down
 
 // leader is who to pass a change on to. It's only a guess. inTouch is false if we haven't heard from any leader for a while.
 func (r *raft) leader() (node int, term uint64, inTouch bool) {
@@ -279,6 +283,8 @@ func (r *raft) follow(leader int) {
 	r.role, r.leaderNode = follower, leader
 }
 
+// ANCHOR: ask_first
+
 // askFirst asks whether we would win, before we raise our term. A node that was cut off would otherwise come back with a high
 // term, and a healthy leader would have to go because of it.
 func (r *raft) askFirst() {
@@ -296,6 +302,10 @@ func (r *raft) wouldVote(m message) bool {
 	return r.vote.State != recovering && m.Term == r.vote.Term && !hasLeader && r.asNewAsOurs(m)
 }
 
+// ANCHOR_END: ask_first
+
+// ANCHOR: stand
+
 // stand asks for real votes. We vote for ourselves too, but that only counts once it's saved.
 func (r *raft) stand() {
 	r.newTerm(r.vote.Term+1, r.Self)
@@ -305,6 +315,10 @@ func (r *raft) stand() {
 	r.round++
 	r.sendAll(message{Kind: msgAsk, Round: r.round, Index: r.last(), LogTerm: r.termAt(r.last())})
 }
+
+// ANCHOR_END: stand
+
+// ANCHOR: give_vote
 
 // giveVote says whether the asker gets our vote. There's only one per term, or there could be two leaders.
 func (r *raft) giveVote(m message) bool {
@@ -324,6 +338,8 @@ func (r *raft) asNewAsOurs(m message) bool {
 	ours := r.termAt(r.last())
 	return m.LogTerm > ours || m.LogTerm == ours && m.Index >= r.last()
 }
+
+// ANCHOR_END: give_vote
 
 func (r *raft) count() {
 	if len(r.votes) < r.majority() {
@@ -394,12 +410,14 @@ func (r *raft) greet() {
 
 func (r *raft) sendLog(to int) {
 	next := r.next[to]
+	// ANCHOR: send_snapshot
 	if next <= r.snap.Index { // we don't have that entry any more
 		s := r.snap
 		r.send(to, message{Kind: msgSnapshot, Round: r.round, Snapshot: &s})
 		r.next[to] = s.Index + 1
 		return
 	}
+	// ANCHOR_END: send_snapshot
 	entries, size := r.from(next), 0
 	for i, e := range entries {
 		if size += len(e.Data) + 64; size > maxAppend && i > 0 {
@@ -417,6 +435,7 @@ func (r *raft) sendLog(to int) {
 
 // ANCHOR: take
 
+// ANCHOR: take_entries
 // take puts a leader's entries into our log. It returns how far the logs are now equal, or, if they don't fit together, where the
 // leader should try next.
 func (r *raft) take(m message) (index uint64, ok bool) {
@@ -459,6 +478,10 @@ func (r *raft) replace(entries []entry) {
 	r.saveFrom = min(r.saveFrom, first)
 }
 
+// ANCHOR_END: take_entries
+
+// ANCHOR: take_snapshot
+
 func (r *raft) takeSnapshot(s *snapshot) (index uint64, ok bool) {
 	if s == nil {
 		return r.confirmed, false
@@ -470,6 +493,8 @@ func (r *raft) takeSnapshot(s *snapshot) (index uint64, ok bool) {
 	r.confirmed = max(r.confirmed, s.Index) // only confirmed entries get into a snapshot
 	return s.Index, true
 }
+
+// ANCHOR_END: take_snapshot
 
 // ANCHOR_END: take
 
@@ -558,6 +583,8 @@ func (r *raft) finishReads() {
 
 // ANCHOR_END: read
 
+// ANCHOR: compact
+
 // compact drops the log up to a snapshot that the caller made of its list, and has saved.
 func (r *raft) compact(s snapshot) {
 	if s.Index <= r.snap.Index {
@@ -566,6 +593,8 @@ func (r *raft) compact(s snapshot) {
 	r.log = slices.Clone(r.from(s.Index + 1))
 	r.snap = s
 }
+
+// ANCHOR_END: compact
 
 // ANCHOR: work
 

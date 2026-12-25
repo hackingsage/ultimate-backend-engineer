@@ -97,6 +97,8 @@ func (s *silence) look(l *list, now time.Time) []change {
 	return changes
 }
 
+// ANCHOR: look_at
+
 // lookAt decides about one service. It counts all silent copies before it decides about any. When a network fails, the copies fall
 // silent one after the other, within the 5 seconds between two reports. Each is counted after 15 seconds, but the first one is
 // decided about only after 30. By then, all of them are counted.
@@ -133,6 +135,8 @@ func (s *silence) lookAt(name string, copies []copyOf, now time.Time) []change {
 	}
 	return changes
 }
+
+// ANCHOR_END: look_at
 
 // ANCHOR_END: look
 

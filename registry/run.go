@@ -268,6 +268,8 @@ func (k *keeper) waitUntilReady(ctx context.Context) bool {
 
 // ANCHOR: sign_off
 
+// ANCHOR: say_goodbye
+
 // signOff ends the keeping first: a report or a register after the sign-off would bring the copy back. It returns true if the copy
 // has just gone from the list. The second time, there's nothing left to do.
 func (k *keeper) signOff(limit time.Duration) bool {
@@ -293,6 +295,8 @@ func (k *keeper) signOff(limit time.Duration) bool {
 		time.Sleep(min(k.retryEvery, 200*time.Millisecond)) // the nodes may be choosing a leader
 	}
 }
+
+// ANCHOR_END: say_goodbye
 
 // signOffLate is for a register that never got a clear answer. A node may still be working on it, and it could arrive after our
 // sign-off. Then a program that has ended would be on the list, and with one or two copies, nobody would ever remove it. So we

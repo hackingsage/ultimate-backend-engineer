@@ -4,12 +4,15 @@ package main
 
 // ANCHOR: log_types
 
+// ANCHOR: entry
 // entry is one change in the log. Data is nil in the empty entry with which each leader begins its term.
 type entry struct {
 	Index uint64 `json:"index"` // 1, 2, 3, ...
 	Term  uint64 `json:"term"`  // of the leader that put it there
 	Data  []byte `json:"data,omitempty"`
 }
+
+// ANCHOR_END: entry
 
 // vote is what a node must never forget, or it could vote twice.
 type vote struct {
