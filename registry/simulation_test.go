@@ -51,17 +51,19 @@ type raftSim struct {
 	delay                 time.Duration
 	lost, twice, veryLate float64 // probabilities
 	slowDisk              float64
-	killed                float64 // at each step of saving and sending
-	trouble               bool    // false: whatever trouble was planned doesn't happen any more
-	noEntries             bool    // all messages with entries are lost
-	crowded               bool    // the nodes all lose their patience at nearly the same moment
-	oneByOne              bool    // take new work only when the last is saved
-	noAskFirst            bool    // whoever asks first is told yes at once
+	killed                float64       // at each step of saving and sending
+	trouble               bool          // false: whatever trouble was planned doesn't happen any more
+	scene                 time.Duration // until then, nothing disturbs a plan with several steps
+	noEntries             bool          // all messages with entries are lost
+	crowded               bool          // the nodes all lose their patience at nearly the same moment
+	oneByOne              bool          // take new work only when the last is saved
+	noAskFirst            bool          // whoever asks first is told yes at once
 
 	// What really happened. No node knows this either.
 	leaders map[uint64]simLeader // by term
 	truth   []entry              // everything that was ever confirmed. Entry 1 is truth[0]
 	wiped   int                  // the node that lost its disk and doesn't count yet
+	wipedAt uint64               // how many entries were confirmed then
 	history []*op
 	nextID  int
 	count   simCount
@@ -214,7 +216,7 @@ func (s *raftSim) wipe(i int) {
 		return
 	}
 	s.count.wipes++
-	s.wiped = i
+	s.wiped, s.wipedAt = i, uint64(len(s.truth))
 	s.stop(i)
 	s.nodes[i].disk.vote, s.nodes[i].disk.snap, s.nodes[i].disk.log = vote{}, snapshot{}, nil
 	s.after(s.upTo(2*time.Second), func() { s.start(i) })
@@ -275,6 +277,16 @@ func (s *raftSim) save(i, step int) {
 			if w.Vote != nil {
 				n.disk.vote = *w.Vote
 				if i == s.wiped && w.Vote.State != recovering {
+					// It may have helped to confirm everything there was. So it must have all of that again.
+					has := n.disk.snap.Index
+					for _, e := range n.disk.log {
+						if e.Index == has+1 && e.Index <= uint64(len(s.truth)) && e.Term == s.truth[e.Index-1].Term {
+							has++
+						}
+					}
+					if has < s.wipedAt {
+						s.fail("node %d counts again with %d entries, but %d were confirmed when it lost its disk", i, has, s.wipedAt)
+					}
 					s.wiped = nobody
 					s.count.recovered++
 				}
@@ -568,6 +580,9 @@ func (s *raftSim) leader() int {
 
 // disturb does something bad, or repairs something.
 func (s *raftSim) disturb() {
+	if s.now < s.scene {
+		return
+	}
 	i := s.rng.IntN(len(s.nodes))
 	if leader := s.leader(); leader != nobody && s.chance(0.4) {
 		i = leader // the most interesting victim
@@ -608,10 +623,20 @@ func (s *raftSim) disturb() {
 		for j := range s.nodes {
 			s.kill(j)
 		}
-	case 14:
-		s.wipeHelper(i)
-	case 15:
-		s.oldEntry(i)
+	case 14, 15:
+		if leader := s.leader(); leader != nobody {
+			s.scene = s.now + 8*time.Second
+			s.cut = [5][5]bool{}
+			for j := range s.nodes {
+				s.nodes[j].paused = 0
+				s.start(j)
+			}
+			if s.chance(0.5) {
+				s.wipeHelper(leader)
+			} else {
+				s.oldEntry(leader)
+			}
+		}
 	}
 }
 
@@ -622,7 +647,6 @@ func (s *raftSim) wipeHelper(leader int) {
 	others := slices.DeleteFunc(s.rng.Perm(len(s.nodes)), func(j int) bool { return j == leader })
 	helper, half := others[0], len(s.nodes)/2
 	far := others[len(others)-half:]
-	s.cut = [5][5]bool{}
 	for j := range s.nodes {
 		for _, k := range far {
 			if j != helper && !slices.Contains(far, j) {
@@ -642,7 +666,6 @@ func (s *raftSim) wipeHelper(leader int) {
 // only a short time. What the first two put into their logs reaches nobody. The third one is the first again, and may just begin to copy its old
 // entries. Then the second comes back.
 func (s *raftSim) oldEntry(first int) {
-	s.cut = [5][5]bool{}
 	s.noEntries = true
 	s.plan(s.upTo(time.Second), func() {
 		s.stop(first)

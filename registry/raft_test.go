@@ -318,6 +318,27 @@ func TestNewLeaderRead(t *testing.T) {
 	b.want(done.ID == id && done.OK && done.Index >= index, "it sees the change. Got %+v", done)
 }
 
+// A leader restarts and leads again in a new term. Then a greeting from its first life arrives late. The answer has the new term, but it says nothing
+// about the new rounds, though the old ones may have had higher numbers. The simulation found this one, in seed 8762 of its day.
+func TestAnswerToEarlierLifeIsNoRound(t *testing.T) {
+	b := newTable(t, 3)
+	b.start(0, 1, 2)
+	b.until("everybody is there", b.all)
+	b.stop(0)
+	b.until("there's another leader", func() bool { return b.leader() > 0 })
+	b.start(0)
+	b.until("everybody is there again", b.all)
+
+	leader := b.leader()
+	r := b.seats[leader].r
+	b.deliver(message{Kind: msgAppend, From: leader, To: 0, Term: r.vote.Term - 1, Round: 1 << 60})
+	b.settle()
+	b.pass = func(*message) bool { return false }
+	_, ok := r.read(b.now)
+	b.settle()
+	b.want(ok && len(b.seats[leader].reads) == 0, "nobody has answered the round of this read")
+}
+
 // ANCHOR: wiped
 
 // The helper of a confirmed change loses its disk. The node that's elected next has the change, but doesn't know that it's confirmed.

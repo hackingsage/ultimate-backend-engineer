@@ -235,8 +235,11 @@ func (r *raft) receive(m message, now time.Time) {
 			r.count()
 		}
 	case msgAppend, msgSnapshot:
-		answer := message{Kind: msgGot, Round: m.Round}
-		if m.Term == r.vote.Term { // otherwise it's from an old leader, and the answer tells it so
+		// If it's from an old leader, the answer tells it so. It mustn't repeat the round then: the same node may lead in our term
+		// by now, after a restart, and would take that for an answer to one of its new rounds.
+		answer := message{Kind: msgGot}
+		if m.Term == r.vote.Term {
+			answer.Round = m.Round
 			r.follow(m.From)
 			r.leaderHeard = now
 			r.waitAgain()
