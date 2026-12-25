@@ -37,6 +37,9 @@ func pick(files []fileInfo) []fileInfo {
 
 // mergeOnce merges eight files into one, if there are eight. Meanwhile, add goes on: the store is only locked to choose the files and
 // to write the manifest, which exchanges them all at once.
+//
+// shortcut: all rows of a merge are in memory, up to 1.6 GiB for 4 million (measured on a Windows 11 laptop). Merge block by block, or lower
+// maxMerged, if ingest has to run on a small machine.
 func (s *store) mergeOnce() (bool, error) {
 	s.merging.Lock()
 	defer s.merging.Unlock()

@@ -230,10 +230,37 @@ func (w *worker) reboot() {
 		w.fs.crash()
 		return
 	}
-	w.fs.mu.Lock()
-	defer w.fs.mu.Unlock()
-	w.fs.era++
-	w.fs.down, w.fs.opsLeft = false, 0
+	kill(w.fs)
+}
+
+func kill(c *crashFS) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.era++
+	c.down, c.opsLeft = false, 0
+}
+
+// TestKilledThenPowerCut: a manifest that was only renamed when ingest was killed is there for the next one, which goes on from it. So a power
+// cut must not take it away any more.
+func TestKilledThenPowerCut(t *testing.T) {
+	for seed := range int64(20) {
+		for n := 1; ; n++ {
+			c := newCrashFS(seed)
+			s := open(t, c, "d")
+			mustPut(t, s, 1, 3)
+			c.cutAfter(n)
+			if put(s, 4, 6) == nil {
+				break
+			}
+			kill(c)
+			seen, err := saved(open(t, c, "d"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.crash()
+			mustHave(t, open(t, c, "d"), seen)
+		}
+	}
 }
 
 func (w *worker) checkAll() error {

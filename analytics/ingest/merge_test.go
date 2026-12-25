@@ -86,20 +86,23 @@ func TestAddWhileMerging(t *testing.T) {
 		delete(at, name)
 		mu.Unlock()
 		if wait != nil {
-			stopped <- true
+			select {
+			case stopped <- true:
+			case <-giveUp:
+			}
 			select {
 			case <-wait:
 			case <-giveUp:
 			}
 		}
 	}}, "d")
-	t.Cleanup(func() { close(giveUp) }) // before close, which waits for the merge
 	last := int64(0)
 	for range 8 {
 		mustPut(t, s, last+1, last+1)
 		last += 3 // all of one day; the entries between come later
 	}
 	reading, writing := make(chan bool), make(chan bool)
+	t.Cleanup(func() { close(giveUp) }) // before close, which waits for the merge
 	mu.Lock()
 	at["3.col"], at["19.col.tmp"] = reading, writing // the merge takes its number after ten more files
 	mu.Unlock()
