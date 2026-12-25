@@ -108,7 +108,7 @@ I took three real nodes, registered three programs, stopped `c`, and deleted its
 bit shortened:
 
 ```text
-15:21:16.746 waiting  this node's folder is empty or new. It needs an answer from every other node, and has none from [0]
+15:21:16.746 waiting  this node's folder is empty or new. It needs an answer from every other node, and has none from a
 15:21:16.827 waiting  this node lost its disk. It gets everything from the next leader, and doesn't count until then
 15:21:18.268 this node takes part
 ```
@@ -172,8 +172,8 @@ What if `b` *and* `c` come back empty? I tried that too. This is what `status` s
 
 ```text
 a  has no leader
-b  this node lost its disk, and so did [2]. If they don't come back with their data, stop all nodes, empty all folders and start again
-c  this node lost its disk, and so did [1]. If they don't come back with their data, stop all nodes, empty all folders and start again
+b  this node lost its disk, and so did c. If they don't come back with their data, stop all nodes, empty all folders and start again
+c  this node lost its disk, and so did b. If they don't come back with their data, stop all nodes, empty all folders and start again
 ```
 
 They won't go on, and they're right. `a` may be the one that was cut off for the last hour. Then the only two copies of the last changes

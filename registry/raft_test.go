@@ -458,7 +458,7 @@ func TestWipedAfterPowerCut(t *testing.T) {
 	b.start(B)
 	b.run(20 * time.Second)
 	b.want(b.leader() == nobody, "nobody leads without A")
-	b.want(strings.HasSuffix(b.seats[W].r.waiting(), "none from [1]"), "W says whom it waits for. Got %q", b.seats[W].r.waiting())
+	b.want(strings.HasSuffix(b.seats[W].r.waiting(), "none from 1"), "W says whom it waits for. Got %q", b.seats[W].r.waiting())
 
 	b.start(A)
 	b.until("everybody has everything", b.all)
@@ -481,7 +481,7 @@ func TestTwoWiped(t *testing.T) {
 	for _, i := range []int{3, 4} {
 		b.want(b.seats[i].vote == vote{For: nobody, State: recovering}, "node %d takes no part. Got %+v", i, b.seats[i].vote)
 		says := b.seats[i].r.waiting()
-		b.want(strings.Contains(says, fmt.Sprintf("so did [%d]", 7-i)) && strings.Contains(says, "empty all folders"), "it says what to do. Got %q", says)
+		b.want(strings.Contains(says, fmt.Sprintf("so did %d.", 7-i)) && strings.Contains(says, "empty all folders"), "it says what to do. Got %q", says)
 	}
 
 	// With one more gone, four of five run, but only two count.
@@ -702,5 +702,23 @@ func TestMessageJSON(t *testing.T) {
 	var got message
 	if err != nil || json.Unmarshal(data, &got) != nil || !reflect.DeepEqual(got, m) {
 		t.Errorf("sent %+v, got %+v", m, got)
+	}
+}
+
+// TestOldLogGetsNoVote: the simulation needs thousands of stories to miss this rule, because asking first has the same one.
+func TestOldLogGetsNoVote(t *testing.T) {
+	now := time.Now()
+	log := []entry{{Index: 1, Term: 1}, {Index: 2, Term: 2}}
+	for _, c := range []struct {
+		index, term uint64 // of the candidate's last entry
+		want        bool
+	}{{2, 2, true}, {1, 3, true}, {3, 2, true}, {1, 2, false}, {9, 1, false}, {0, 0, false}} {
+		r := newRaft(raftConfig{Self: 0, Nodes: 3, Greet: time.Second, PatienceMin: time.Second, PatienceMax: 2 * time.Second, Random: func() float64 { return 0 }},
+			vote{Term: 5, For: nobody, State: member}, snapshot{}, log, now)
+		r.receive(message{Kind: msgAsk, From: 1, Term: 6, State: member, Index: c.index, LogTerm: c.term}, now)
+		w := r.work()
+		if len(w.After) != 1 || w.After[0].Yes != c.want {
+			t.Errorf("our log ends with entry 2 of term 2, the candidate's with %d of term %d. We answered %+v", c.index, c.term, w.After)
+		}
 	}
 }

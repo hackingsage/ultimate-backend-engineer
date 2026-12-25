@@ -120,3 +120,16 @@ Terms in the order you'll usually meet them. The chapter that explains each one 
 | **Late event** | One that arrives after its time was called complete. [Which minute?](../analytics/late.md) |
 | **Watermark** | The time up to which everything has probably arrived. Our `complete_until`. [Which minute?](../analytics/late.md) |
 | **Merging, compaction** | Making one large file out of several small ones, while others go on reading. [Too many files](../analytics/merging.md) |
+| **Service registry** | A list of which programs run where, for other programs. [Who is where?](../registry/who.md) |
+| **Node** | One of the programs, usually on machines of their own, that keep the registry's list together. [Who is where?](../registry/who.md) |
+| **Consensus** | Several machines agree on one thing, and stick to it. [Agreeing is hard](../registry/agreeing.md) |
+| **Raft** | The way in which our nodes agree: one leader, one log, and a majority for everything. [Agreeing is hard](../registry/agreeing.md) |
+| **Confirmed** (registry) | A majority has it on its disks, and every later leader will have it. [Agreeing is hard](../registry/agreeing.md) |
+| **Safety, liveness** | Nothing wrong ever happens; something good happens in the end. A good test asks for both. [Terms and votes](../registry/terms.md) |
+| **Term** | A number that goes up with each attempt to lead. It tells old leaders from new ones. [Terms and votes](../registry/terms.md) |
+| **Pre-vote** | Asking whether you'd win before you really stand, so that you disturb nobody. [Terms and votes](../registry/terms.md) |
+| **Log matching** | A node takes an entry only if the one before it fits. So if one entry is equal, all before it are. [The log](../registry/log.md) |
+| **Seed** | The number that decides a made-up story. The same seed gives the same story again. [The log](../registry/log.md) |
+| **Confirmed read** | It sees every change that was confirmed before it began. [Reading the truth](../registry/reading.md) |
+| **Deterministic** | The same input always gives the same result, on every machine. [Snapshots](../registry/snapshots.md) |
+| **Snapshot** (registry) | The whole list as of one entry. The log before it can go. [Snapshots](../registry/snapshots.md) |

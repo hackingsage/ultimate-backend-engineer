@@ -212,8 +212,8 @@ People call them **safety** and **liveness**. Clocks appear only on the right si
 <summary>Solution</summary>
 
 1. One vote per term. The simulation says, for example, `term 1 had the leader {node:3 life:2}, and now {node:0 life:2}`: two leaders in one term. Now the numbers don't tell the times apart any more, and all the rest falls with it. (My first one was story 209. "life" counts the restarts of a node.)
-2. With 1,000 stories, the test is green. The rule is missing, and nothing notices! With 50,000, it fails at story 2073: `node 3 leads in term 4 without entry 59, which was confirmed`. Asking first uses the same comparison, so a node with an old log hardly ever gets as far as asking for real votes. It takes
-   more bad luck, such as a voter that gets a new entry between the question and the vote. Remove it from `wouldVote` too, and the very first story fails. Two rules that overlap are a comfort, and they hide each other's mistakes from your tests.
+2. With 1,000 stories, the test is green. The rule is missing, and the simulation doesn't notice! With 50,000, it fails at story 2073: `node 3 leads in term 4 without entry 59, which was confirmed`. Asking first uses the same comparison, so a node with an old log hardly ever gets as far as asking for real votes. It takes
+   more bad luck, such as a voter that gets a new entry between the question and the vote. Remove it from `wouldVote` too, and the very first story fails. Two rules that overlap are a comfort, and they hide each other's mistakes from your tests. That's why this rule also has a small test of its own, `TestOldLogGetsNoVote`, which notices at once.
 3. `a` can, with the votes of `b` or `c`: term 3 is newer than 2, and at equal terms, 7 is more than 6. `c` can, with the vote of `b`, but not of `a`. `b` gets no vote from anybody but itself, although its log is the longest.
 
 </details>

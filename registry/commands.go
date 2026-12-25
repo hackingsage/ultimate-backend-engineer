@@ -88,7 +88,7 @@ func showStatus(ctx context.Context, out io.Writer) error {
 		role := "follows"
 		switch {
 		case s.Waiting != "":
-			role = "waits for " + s.Waiting
+			role = "waits: " + s.Waiting
 		case s.Leader == nil || !s.InTouch:
 			role = "has no leader"
 		case *s.Leader == s.Node:

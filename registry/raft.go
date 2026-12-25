@@ -44,6 +44,7 @@ const (
 
 type raftConfig struct {
 	Self, Nodes              int
+	Names                    []string      // only for messages to people
 	Greet                    time.Duration // how often a leader greets
 	PatienceMin, PatienceMax time.Duration // how long a node waits for a leader before it wants to be one
 	Random                   func() float64

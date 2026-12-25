@@ -838,7 +838,7 @@ func runRafts(first, count int, noAskFirst bool) (results []raftResult, failed i
 func TestSimulation(t *testing.T) {
 	results, failed := runRafts(*raftSeed, *raftSeeds, false)
 	if failed >= 0 {
-		t.Fatalf("seed %d: %s\nrepeat it with: go test -run TestSimulation . -args -raft.seed=%d -raft.seeds=1",
+		t.Fatalf("seed %d: %s\nrepeat it with: go test -run TestSimulation . -args \"-raft.seed=%d\" \"-raft.seeds=1\"",
 			failed, results[failed-*raftSeed].failure, failed)
 	}
 	var settled []time.Duration

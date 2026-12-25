@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -115,6 +117,18 @@ func (r *raft) countAgain(term uint64) {
 
 // ANCHOR_END: count_again
 
+func (r *raft) names(nodes []int) string {
+	var names []string
+	for _, n := range nodes {
+		name := strconv.Itoa(n)
+		if n < len(r.Names) {
+			name = r.Names[n]
+		}
+		names = append(names, name)
+	}
+	return strings.Join(names, " and ")
+}
+
 // waiting says what this node needs before it takes part, for the log. It's empty if the node does take part.
 func (r *raft) waiting() string {
 	var missing []int
@@ -129,10 +143,10 @@ func (r *raft) waiting() string {
 	case r.vote.State == recovering && !r.knowsNothing():
 		return "this node lost its disk. It gets everything from the next leader, and doesn't count until then"
 	case r.knowsNothing() && len(r.are(member)) > 0 && len(r.are(recovering)) > 0:
-		return fmt.Sprintf("this node lost its disk, and so did %v. If they don't come back with their data, stop all nodes, empty all folders and start again",
-			r.are(recovering))
+		return fmt.Sprintf("this node lost its disk, and so did %s. If they don't come back with their data, stop all nodes, empty all folders and start again",
+			r.names(r.are(recovering)))
 	case len(missing) > 0:
-		return fmt.Sprintf("this node's folder is empty or new. It needs an answer from every other node, and has none from %v", missing)
+		return fmt.Sprintf("this node's folder is empty or new. It needs an answer from every other node, and has none from %s", r.names(missing))
 	default:
 		return "this is the first start. Not all nodes are ready yet"
 	}

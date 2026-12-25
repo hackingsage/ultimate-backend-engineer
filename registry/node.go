@@ -84,7 +84,7 @@ type result struct {
 
 // ANCHOR_END: node
 
-func newNode(self, nodes int, d *disk, v vote, s snapshot, log []entry, p *peers, logger *slog.Logger) (*node, error) {
+func newNode(self int, names []string, d *disk, v vote, s snapshot, log []entry, p *peers, logger *slog.Logger) (*node, error) {
 	n := &node{self: self, peers: p, log: logger, disk: d, list: newList(), applied: s.Index, appliedTerm: s.Term, snapped: s.Index,
 		proposed: map[uint64]proposal{}, reads: map[uint64]chan error{}, touch: touch{Leader: nobody}, news: make(chan struct{}),
 		calls: make(chan func(time.Time), 256), proposals: make(chan proposal, mostAtOnce)}
@@ -94,7 +94,7 @@ func newNode(self, nodes int, d *disk, v vote, s snapshot, log []entry, p *peers
 			return nil, err
 		}
 	}
-	n.raft = newRaft(raftConfig{Self: self, Nodes: nodes, Greet: 200 * time.Millisecond, PatienceMin: time.Second, PatienceMax: 2 * time.Second,
+	n.raft = newRaft(raftConfig{Self: self, Nodes: len(names), Names: names, Greet: 200 * time.Millisecond, PatienceMin: time.Second, PatienceMax: 2 * time.Second,
 		Random: mathrand.Float64}, v, s, log, time.Now())
 	return n, nil
 }

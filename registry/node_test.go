@@ -427,7 +427,7 @@ func TestSavedBeforeSent(t *testing.T) {
 	v = vote{Term: 1, For: nobody, State: member}
 	quiet := slog.New(slog.DiscardHandler)
 	p := newPeers(0, []string{"a", "b", "c"}, "", quiet) // nobody takes from its queues
-	n, err := newNode(0, 3, d, v, s, log, p, quiet)
+	n, err := newNode(0, []string{"a", "b", "c"}, d, v, s, log, p, quiet)
 	must(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	ended := make(chan error)

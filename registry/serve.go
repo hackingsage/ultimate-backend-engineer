@@ -41,12 +41,12 @@ func serve(ctx context.Context, c config, name string, fs fsys, log *slog.Logger
 	if d.cut > 0 {
 		log.Warn("the last record was damaged, as after a power cut, and is gone", "bytes", d.cut)
 	}
-	var addrs []string
+	var addrs, names []string
 	for _, n := range c.Nodes {
-		addrs = append(addrs, n.Peer)
+		addrs, names = append(addrs, n.Peer), append(names, n.Name)
 	}
 	p := newPeers(self, addrs, c.peerPassword, log)
-	n, err := newNode(self, len(c.Nodes), d, v, s, entries, p, log)
+	n, err := newNode(self, names, d, v, s, entries, p, log)
 	if err != nil {
 		return err
 	}
