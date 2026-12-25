@@ -159,18 +159,26 @@ that repairs itself is good at hiding what went wrong.
 
 ## What we measured
 
-On one laptop (Intel Core Ultra 9 185H, 32 GB, Windows 11), with the nodes, the clients and the gateway all on it. Everything is in `book/data/registry-bench.txt`.
+On one laptop (Intel Core Ultra 9 185H, 32 GB, Windows 11), with the nodes, the clients and the gateway all on it. We ran everything twice, with three rounds each time. All numbers are in `book/data/registry-bench.txt`.
 
 | | |
 |---|---|
-| Changes, 1 client that waits for each | 65, 68, 68 per second |
-| Changes, 10 clients | 171, 231, 200 per second |
-| Changes, 100 clients | 1,707, 1,358, 1,275 per second |
-| The leader is killed, until a change works again, ten times | 1.04 to 1.84 s |
-| From `registry run` until the new copy answers through the gateway, five times | 231 to 248 ms |
-| Reports that the leader can hear, with 9,989 copies on the list | 35,445 to 39,670 per second |
+| Changes, 1 client that waits for each | 817 to 1,029 per second |
+| Changes, 10 clients | 3,282 to 3,898 per second |
+| Changes, 100 clients | 14,071 to 24,220 per second |
+| The leader is killed, until a change works again, twenty times | 0.95 to 1.79 s |
+| From `registry run` until the new copy answers through the gateway, ten times | 219 to 301 ms |
+| Reports that the leader can hear, with 9,989 copies on the list | 26,036 to 40,519 per second |
 
-The last row is worth a calculation. Each copy reports every 5 seconds, so 10,000 copies make 2,000 reports per second. The nodes heard 18 to 20 times as many. That's because reports [don't go through the log](silence.md): if each had to be written to two disks, a hundred clients would be stuck below 2,000.
+The last row is worth a calculation. Each copy reports every 5 seconds, so 10,000 copies make 2,000 reports per second. The nodes heard 13 to 20 times as many, because reports [don't go through the log](silence.md).
+
+> [!WARNING]
+> **Common mistake: measuring with company**
+>
+> The first version of this table said 65 to 68 changes per second for one client. That's about 15 times too few, and we believed it: disks are slow, aren't they? We'd even written "nothing else running" above it. But on the same afternoon, a broken copy of our own tests was
+> restarting itself in the background, and it kept the disk busy with hundreds of writes per second. Nobody saw it until we looked for something else.
+>
+> Two habits would have shown it. Look at the list of running programs *before* you measure. And ask if a number fits what you know: one sync takes half a millisecond on this disk, and a change needs two of them. So where did the other 10 milliseconds come from?
 
 ## What we'd use at work
 

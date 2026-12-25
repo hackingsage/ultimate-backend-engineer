@@ -1,37 +1,72 @@
 Service registry, measured 2026-12-25 on an Intel Core Ultra 9 185H laptop with 32 GB RAM and Windows 11, nothing else running.
 Three nodes, clients, gateway and disks are all on this one machine. Command: cmd/bench <registry> <gateway> (see registry/cmd/bench/main.go).
 A change is confirmed once two of three nodes have synced it. The leader is killed as a program, so its port refuses connections at once.
+Before it, for 30 s: 20 disk writes per second and 6% of the processor on average, and no program of this project running.
+One sync alone on this disk (append 200 bytes, sync, 1500 times): median 0.51 to 0.52 ms.
 
+run 1
 round 1
-changes,   1 clients:     65 per second, median  12.1 ms, 99% within  38.2 ms, 0 failed
-changes,  10 clients:    171 per second, median  53.2 ms, 99% within 140.7 ms, 0 failed
-changes, 100 clients:   1707 per second, median  54.7 ms, 99% within 135.5 ms, 0 failed
+changes,   1 clients:   1029 per second, median   1.0 ms, 99% within   1.6 ms, 0 failed
+changes,  10 clients:   3898 per second, median   2.6 ms, 99% within   4.2 ms, 0 failed
+changes, 100 clients:  24220 per second, median   3.9 ms, 99% within  13.0 ms, 0 failed
 round 2
-changes,   1 clients:     68 per second, median  10.9 ms, 99% within  39.6 ms, 0 failed
-changes,  10 clients:    231 per second, median  38.0 ms, 99% within 111.2 ms, 0 failed
-changes, 100 clients:   1358 per second, median  70.1 ms, 99% within 169.0 ms, 0 failed
+changes,   1 clients:   1027 per second, median   1.0 ms, 99% within   1.6 ms, 0 failed
+changes,  10 clients:   3892 per second, median   2.6 ms, 99% within   4.2 ms, 0 failed
+changes, 100 clients:  22085 per second, median   4.3 ms, 99% within  13.4 ms, 0 failed
 round 3
-changes,   1 clients:     68 per second, median  12.1 ms, 99% within  37.3 ms, 0 failed
-changes,  10 clients:    200 per second, median  42.8 ms, 99% within 126.9 ms, 0 failed
-changes, 100 clients:   1275 per second, median  76.4 ms, 99% within 152.9 ms, 0 failed
-leader killed: a change works again after  1.12 s
-leader killed: a change works again after  1.75 s
+changes,   1 clients:   1010 per second, median   1.0 ms, 99% within   1.6 ms, 0 failed
+changes,  10 clients:   3411 per second, median   2.7 ms, 99% within   5.4 ms, 0 failed
+changes, 100 clients:  17769 per second, median   5.2 ms, 99% within  15.9 ms, 0 failed
+leader killed: a change works again after  1.37 s
+leader killed: a change works again after  1.43 s
+leader killed: a change works again after  1.03 s
+leader killed: a change works again after  1.36 s
+leader killed: a change works again after  1.11 s
+leader killed: a change works again after  1.38 s
+leader killed: a change works again after  1.79 s
+leader killed: a change works again after  0.95 s
+leader killed: a change works again after  1.38 s
+leader killed: a change works again after  0.98 s
+registry run: the program answers after   47 ms, and through the gateway after  261 ms
+registry run: the program answers after   46 ms, and through the gateway after  272 ms
+registry run: the program answers after   39 ms, and through the gateway after  254 ms
+registry run: the program answers after   67 ms, and through the gateway after  262 ms
+registry run: the program answers after   44 ms, and through the gateway after  301 ms
+reports, round 1, 9989 copies on the list: 33181 per second, 0 failed
+reports, round 2, 9989 copies on the list: 33674 per second, 0 failed
+reports, round 3, 9989 copies on the list: 34227 per second, 0 failed
+
+run 2
+round 1
+changes,   1 clients:    825 per second, median   1.1 ms, 99% within   2.6 ms, 0 failed
+changes,  10 clients:   3400 per second, median   3.0 ms, 99% within   4.9 ms, 0 failed
+changes, 100 clients:  19371 per second, median   4.9 ms, 99% within  14.5 ms, 0 failed
+round 2
+changes,   1 clients:    881 per second, median   1.1 ms, 99% within   2.3 ms, 0 failed
+changes,  10 clients:   3346 per second, median   2.9 ms, 99% within   5.5 ms, 0 failed
+changes, 100 clients:  15316 per second, median   6.1 ms, 99% within  19.4 ms, 0 failed
+round 3
+changes,   1 clients:    817 per second, median   1.1 ms, 99% within   2.2 ms, 0 failed
+changes,  10 clients:   3282 per second, median   3.1 ms, 99% within   5.2 ms, 0 failed
+changes, 100 clients:  14071 per second, median   6.5 ms, 99% within  18.3 ms, 0 failed
+leader killed: a change works again after  1.47 s
+leader killed: a change works again after  1.43 s
+leader killed: a change works again after  1.25 s
+leader killed: a change works again after  1.61 s
 leader killed: a change works again after  1.35 s
-leader killed: a change works again after  1.10 s
-leader killed: a change works again after  1.42 s
-leader killed: a change works again after  1.22 s
-leader killed: a change works again after  1.84 s
+leader killed: a change works again after  0.99 s
+leader killed: a change works again after  1.26 s
 leader killed: a change works again after  1.74 s
-leader killed: a change works again after  1.48 s
-leader killed: a change works again after  1.04 s
-registry run: the program answers after   32 ms, and through the gateway after  231 ms
-registry run: the program answers after   34 ms, and through the gateway after  243 ms
-registry run: the program answers after   28 ms, and through the gateway after  239 ms
-registry run: the program answers after   29 ms, and through the gateway after  248 ms
-registry run: the program answers after   29 ms, and through the gateway after  231 ms
-reports, round 1, 9989 copies on the list: 39670 per second, 0 failed
-reports, round 2, 9989 copies on the list: 37449 per second, 0 failed
-reports, round 3, 9989 copies on the list: 35445 per second, 0 failed
+leader killed: a change works again after  1.13 s
+leader killed: a change works again after  1.02 s
+registry run: the program answers after   42 ms, and through the gateway after  245 ms
+registry run: the program answers after   39 ms, and through the gateway after  257 ms
+registry run: the program answers after   31 ms, and through the gateway after  233 ms
+registry run: the program answers after   34 ms, and through the gateway after  237 ms
+registry run: the program answers after   22 ms, and through the gateway after  219 ms
+reports, round 1, 9989 copies on the list: 40519 per second, 0 failed
+reports, round 2, 9989 copies on the list: 38906 per second, 0 failed
+reports, round 3, 9989 copies on the list: 26036 per second, 0 failed
 
 The chaos test (go test -v -run TestChaos), the first complete run, before the sign-off was tried for longer than 3 seconds:
 
@@ -119,3 +154,37 @@ Planted mistakes in the chaos test, 2026-12-25, one at a time in a copy, go test
   a restarted node ignores its log: caught 3 of 3 (twice by a wrong list, once by a new cluster id)
   none, as a control: passed 8 of 8 (16768 + 21540 + 15898 + 23412 + 10323 + 11560 + 21625 + 16202 = 137328 payments, none failed)
   In one earlier run with the first mistake planted, one payment got a 504 after a try took too long. It never came back. The gateway's chaos test gives the same error when the disk pauses (see gateway-bench.txt), but in this run nobody measured the disk.
+
+WRONG, kept as a warning: the first measurement, on the afternoon of the same day. It was marked "nothing else running", but a broken copy of the
+registry's tests was most likely restarting itself in the background at that time, with about 720 disk writes per second.
+
+round 1
+changes,   1 clients:     65 per second, median  12.1 ms, 99% within  38.2 ms, 0 failed
+changes,  10 clients:    171 per second, median  53.2 ms, 99% within 140.7 ms, 0 failed
+changes, 100 clients:   1707 per second, median  54.7 ms, 99% within 135.5 ms, 0 failed
+round 2
+changes,   1 clients:     68 per second, median  10.9 ms, 99% within  39.6 ms, 0 failed
+changes,  10 clients:    231 per second, median  38.0 ms, 99% within 111.2 ms, 0 failed
+changes, 100 clients:   1358 per second, median  70.1 ms, 99% within 169.0 ms, 0 failed
+round 3
+changes,   1 clients:     68 per second, median  12.1 ms, 99% within  37.3 ms, 0 failed
+changes,  10 clients:    200 per second, median  42.8 ms, 99% within 126.9 ms, 0 failed
+changes, 100 clients:   1275 per second, median  76.4 ms, 99% within 152.9 ms, 0 failed
+leader killed: a change works again after  1.12 s
+leader killed: a change works again after  1.75 s
+leader killed: a change works again after  1.35 s
+leader killed: a change works again after  1.10 s
+leader killed: a change works again after  1.42 s
+leader killed: a change works again after  1.22 s
+leader killed: a change works again after  1.84 s
+leader killed: a change works again after  1.74 s
+leader killed: a change works again after  1.48 s
+leader killed: a change works again after  1.04 s
+registry run: the program answers after   32 ms, and through the gateway after  231 ms
+registry run: the program answers after   34 ms, and through the gateway after  243 ms
+registry run: the program answers after   28 ms, and through the gateway after  239 ms
+registry run: the program answers after   29 ms, and through the gateway after  248 ms
+registry run: the program answers after   29 ms, and through the gateway after  231 ms
+reports, round 1, 9989 copies on the list: 39670 per second, 0 failed
+reports, round 2, 9989 copies on the list: 37449 per second, 0 failed
+reports, round 3, 9989 copies on the list: 35445 per second, 0 failed

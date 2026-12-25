@@ -117,9 +117,9 @@ Now we can say what the registry promises. `204` to a registration means:
 
 It doesn't mean that *all* nodes have it. The third may lag behind a little, and catch up a moment later.
 
-What does this cost? One client that waits for each answer gets 65 to 68 changes per second on my laptop (Intel Core Ultra 9 185H, Windows 11), at a median of 11 to 12 milliseconds each. The change has to be written to two disks, and "written" means that we
-[wait for the disk itself](../broker/saved.md). A hundred clients together get 1,275 to 1,707 per second, since many changes share one trip to the disk. The cache does tens of thousands. That's the price of a
-promise, and for a list of addresses, it's more than enough.
+What does this cost? One client that waits for each answer gets 817 to 1,029 changes per second on my laptop (Intel Core Ultra 9 185H, Windows 11), at a median of about 1 millisecond each. The change has to be written to two disks, and "written" means that we
+[wait for the disk itself](../broker/saved.md). A hundred clients together get 14,071 to 24,220 per second, since many changes share one trip to the disk. Here, all three nodes share one machine. Between
+real machines, each change also waits for the network. That's the price of a promise, and for a list of addresses, it's more than fast enough.
 
 ## The third answer
 

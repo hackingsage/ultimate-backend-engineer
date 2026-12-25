@@ -187,8 +187,8 @@ look like a power cut. Everywhere else, the node must refuse. There's no bit who
 ## The price
 
 All of this is waiting. On this laptop (Intel Core Ultra 9 185H, Windows 11, all three nodes on its one disk), a single client that makes
-one change after the other gets 65 to 68 changes per second, and waits 11 to 12 ms for each, in the middle. That's little. But 100 clients
-at the same time get 1,275 to 1,707 per second. The leader puts everything that's waiting into one record, up to 500 changes, with one sync
+one change after the other gets 817 to 1,029 changes per second, and waits about 1 ms for each, in the middle. One sync alone takes about
+half a millisecond here, and a change needs two disks. But 100 clients at the same time get 14,071 to 24,220 per second. The leader puts everything that's waiting into one record, up to 500 changes, with one sync
 for all of them. A list of who is where doesn't change a thousand times per second, so we stopped there.
 
 > [!WARNING]

@@ -145,8 +145,8 @@ The fourth one comes back, and in the same second the last two are thrown out.
 ## A leader that doesn't know
 
 When each copy was last heard is only in the leader's memory. That's on purpose. 10,000 copies that report every 5 seconds make 2,000 reports per
-second. As changes in the log, that would be too much: with 100 clients, my laptop managed 1,275 to 1,707 confirmed changes per second. Reports that only touch
-the memory, it took at 35,445 to 39,670 per second.
+second. The log could take that: with 100 clients, my laptop managed 14,071 to 24,220 confirmed changes per second. But think of what would be in it. 10,000 entries make a [snapshot](snapshots.md), so all three nodes
+would save the whole list every 5 seconds, day and night, only to write down that nothing has happened. In the leader's memory, a report costs next to nothing. It took 26,036 to 40,519 per second.
 
 But a new leader has heard nobody yet. If it took that for silence, each election would empty the list. So it starts afresh: every copy counts as heard just now.
 A leader that slept does the same. If more than 2 seconds lie between two looks, which should be one second apart, then it wasn't the programs that were silent. It was the leader that

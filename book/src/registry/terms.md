@@ -103,7 +103,7 @@ A leader greets everybody five times per second. A follower that hears nothing f
 The patience is between 1 and 2 seconds, at random, and rolled again each time. Why random? If `b` and `c` lost their patience in the same moment, each would vote for itself, and neither would get the second vote. With equal patience, they'd do it again, and again. With random patience, usually one is
 earlier, and the other votes for it.
 
-I killed the leader ten times, and asked another node to change something until it worked: it took **1.04 to 1.84 seconds**. That fits. There are two followers left, and the more impatient one decides.
+I killed the leader twenty times, and asked another node to change something until it worked: it took **0.95 to 1.79 seconds**. That fits. (It can be a bit less than 1 second, because the patience counts from the last greeting, and not from the kill.) There are two followers left, and the more impatient one decides.
 
 ## Asking first
 

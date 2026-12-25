@@ -20,10 +20,11 @@ import (
 // init: the programs that these tests start are this test binary itself. "program" is a small server, and with anything else, it's
 // the registry's own main.
 func init() {
-	if os.Getenv("REGISTRY_TEST_PROGRAM") == "" {
-		return
+	if len(os.Args) < 2 || strings.HasPrefix(os.Args[1], "-") {
+		return // go test starts it with flags only
 	}
-	if len(os.Args) == 3 && os.Args[1] == "program" {
+	// Never run the tests here, whatever else is wrong: they'd start such a program again, and that one the next, without end.
+	if os.Args[1] == "program" {
 		testProgram(os.Args[2])
 	}
 	main()
@@ -65,7 +66,6 @@ type running struct {
 func startRun(t *testing.T, nodes []string, change func(*runSettings)) *running {
 	r := &running{t: t, addr: freeAddr(t), signals: make(chan os.Signal, 1), code: make(chan int, 1), log: &bytes.Buffer{}}
 	cmd := exec.Command(os.Args[0], "program", r.addr)
-	cmd.Env = append(os.Environ(), "REGISTRY_TEST_PROGRAM=1")
 	s := runSettings{name: "ledger", url: "http://" + r.addr, cmd: cmd, client: clientFor(nodes, "write"), signals: r.signals,
 		log: slog.New(slog.NewTextHandler(io.MultiWriter(t.Output(), r.log), nil)), reportEvery: 100 * time.Millisecond, retryEvery: 50 * time.Millisecond,
 		goodbye: time.Second, lastTry: 3 * time.Second, spread: 300 * time.Millisecond, late: time.Second}
@@ -392,7 +392,7 @@ func TestRunNoSuchProgram(t *testing.T) {
 func runCommand(t *testing.T, r *running, registry string) *exec.Cmd {
 	r.t, r.addr = t, freeAddr(t)
 	cmd := exec.Command(os.Args[0], "run", "--name", "ledger", "--url", "http://"+r.addr, "--", os.Args[0], "program", r.addr)
-	cmd.Env = append(os.Environ(), "REGISTRY_TEST_PROGRAM=1", "REGISTRY_ADDRESSES="+registry, "REGISTRY_WRITE_PASSWORD=write", "Registry_Read_Password=read",
+	cmd.Env = append(os.Environ(), "REGISTRY_ADDRESSES="+registry, "REGISTRY_WRITE_PASSWORD=write", "Registry_Read_Password=read",
 		"REGISTRY_PEER_PASSWORD=peer")
 	return cmd
 }

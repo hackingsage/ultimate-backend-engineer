@@ -108,7 +108,8 @@ That's what copies are for. They don't make it faster. They let you lose one.
 > It takes about 15 seconds. The last line tells you how many accounts were "unsure". Each of them is a customer who got an honest "it may have worked".
 >
 > If you see many `copy_timeout` errors, look at your disk before you look at the gateway. The test gives each try only one second, and all three ledgers share one Postgres. We ran it 28 times with a stopwatch beside it. Six runs failed, and in all six, saving a few bytes had just taken between half a
-> second and 2.6 seconds. Of the 22 good runs, only one had such a pause. Three copies don't help against something that all three need.
+> second and 2.6 seconds. Of the 22 good runs, only one had such a pause. The likely reason was our own fault: an unfinished test from [another project](../registry/nobody.md#what-we-measured) was still running and kept the disk busy.
+> Three copies don't help against something that all three need.
 
 ## What you've built
 

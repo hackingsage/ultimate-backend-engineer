@@ -78,5 +78,6 @@ python book/check_links.py && mdbook build book
 
 ## Claims need measurements
 
-Never write a number in code, README or book that you didn't measure. Say which machine. Run load tests with nothing else running,
+Never write a number in code, README or book that you didn't measure. Say which machine. Run load tests with nothing else running
+(look at the list of processes first: a test that hung or restarted itself has once made our numbers 15 times too low),
 at least three rounds, and report what was slower too. Raw results are in `book/data/`.

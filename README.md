@@ -204,7 +204,7 @@ addresses in a file any more.
 | Suspicious | a silent copy goes after 30 s, unless half or more of its service are silent: then the trouble is probably ours, and everybody stays |
 | `registry run` | starts any program and keeps it on the list; about 0.24 s later, the gateway sends it requests |
 | Leader dies | another one takes changes after 1.0 to 1.8 s |
-| Speed | 65 to 68 changes/s for one client that waits for each, 1,275 to 1,707/s for 100. Everything on one laptop. [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/registry/nobody.html) |
+| Speed | 817 to 1,029 changes/s for one client that waits for each, 14,071 to 24,220/s for 100. Everything on one laptop. [How it was measured](https://hackingsage.github.io/ultimate-backend-engineer/registry/nobody.html) |
 | Chaos | ledgers crash and move, nodes die, lose their disks and are cut off, and nobody reaches the registry for 40 s: every payment worked, exactly once |
 
 The book's chapter [Who Is Where?](https://hackingsage.github.io/ultimate-backend-engineer/registry/who.html) has the whole setup.
