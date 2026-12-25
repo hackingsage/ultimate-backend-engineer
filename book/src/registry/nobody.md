@@ -133,11 +133,11 @@ In the first complete run, 13,357 payments went through during this step, and 37
 
 ### Four mistakes
 
-As in every part, we put mistakes in, one at a time in a copy, with three runs for each and three of correct code:
+As in every part, we put mistakes in, one at a time in a copy, with three runs for each and eight of correct code:
 
 | The mistake | What the test said |
 |---|---|
-| None, as a control | TODO-CHAOS |
+| None, as a control | 8 of 8 passed: 137,328 payments, each exactly once |
 | Silent copies are removed even if all are silent | 3 of 3: "node 0 has forgotten healthy ledgers", and all three nodes had an empty list |
 | The gateway never takes a copy out | 3 of 3: the first ledger that crashed was still at the gateway after 20 seconds |
 | `run` doesn't sign off when its program ends | 3 of 3: the first ledger that crashed was still on the list after 20 seconds |
