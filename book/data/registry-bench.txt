@@ -53,3 +53,19 @@ PASS
 Only the step 'a node loses its disk', repeated. With 3 seconds for the sign-off, 12 steps within 9 minutes took 33 to 34 s
 (a dead copy stayed until the rule about silence removed it); all others took less than 4 s.
 With 8 seconds: 60 steps, the slowest took 3.6 s.
+
+Chapter "Snapshots, and Followers That Are Far Behind", same laptop, 2026-12-25, one run, other programs running at the same time.
+A throwaway test: newList, 10,000 registrations of 100 services (ids from rand.Text, URLs like http://10.0.12.34:8081), dump, disk.compact, loadList.
+the list as JSON               807,232 bytes
+snapshot.json                1,076,355 bytes
+the message with the snapshot 1,076,401 bytes
+log with the vote and 2,002 single registrations, one record each   419,738 bytes
+dump 3.8 ms, saving the snapshot and a new log 75.9 ms, loading the list 5.3 ms
+
+Chapter "Gone or Just Silent?", with the clock of silence_test.go (nothing here depends on the machine):
+six copies, c0 dead for good:
+  c1 and c2 are heard only every 20 s, 10 s apart: c0 is still on the list after an hour
+  a program registers under a new id every 10 s or 14 s: c0 is still there after 10 minutes. Every 16 s: removed at second 32
+three of six dead, then a seventh registers: all three are removed 15 s later. One of two dead, then a third: the same
+one of one dead, then a second: it stays. Then a third as well: the dead one is removed 15 s later
+A try with three real nodes while other tests kept the disk busy: a leader at 15:25:44, another at 15:26:03, and a silent copy removed at 15:26:34.
