@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -48,17 +49,75 @@ type pool struct {
 	maxInFlight int // per copy
 	now         func() time.Time
 	mu          sync.Mutex
-	backends    []*backend
+	backends    []*backend    // set puts a new slice here and never changes the old one
+	leaving     []*backend    // taken out, but with requests in progress
+	changed     chan struct{} // tells watch that backends has changed
 }
 
 // ANCHOR_END: pool
 
 func newPool(urls []*url.URL, maxInFlight int, now func() time.Time) *pool {
-	p := &pool{maxInFlight: maxInFlight, now: now}
+	p := &pool{maxInFlight: maxInFlight, now: now, changed: make(chan struct{}, 1)}
 	for _, u := range urls {
 		p.backends = append(p.backends, &backend{url: u})
 	}
 	return p
+}
+
+// ANCHOR: set
+
+// set makes these the copies of the service. Those that stay keep their state. Those that are missing get no new requests,
+// but finish the ones they have: done needs only the *backend, which the request still holds.
+func (p *pool) set(urls []*url.URL) {
+	address := func(u *url.URL) string { return u.Scheme + "://" + strings.ToLower(u.Host) }
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	known := map[string]*backend{}
+	for _, b := range p.leaving {
+		if b.inFlight > 0 { // if it comes back, these requests still count, because they still keep it busy
+			known[address(b.url)] = b
+		}
+	}
+	for _, b := range p.backends {
+		known[address(b.url)] = b
+	}
+	listed := map[string]bool{}
+	p.backends, p.leaving = nil, nil
+	for _, u := range urls {
+		a := address(u)
+		if listed[a] {
+			continue // two entries for one address are one copy
+		}
+		listed[a] = true
+		b := known[a]
+		if b == nil {
+			b = &backend{url: u}
+		}
+		delete(known, a)
+		p.backends = append(p.backends, b)
+	}
+	for _, b := range known {
+		if b.inFlight > 0 {
+			p.leaving = append(p.leaving, b)
+		}
+	}
+	select {
+	case p.changed <- struct{}{}:
+	default: // watch hasn't looked since the last change, and will see both
+	}
+}
+
+// ANCHOR_END: set
+
+// add is set, but nobody leaves. Only one goroutine may change a pool's copies.
+func (p *pool) add(urls []*url.URL) {
+	p.mu.Lock()
+	var all []*url.URL
+	for _, b := range p.backends {
+		all = append(all, b.url)
+	}
+	p.mu.Unlock()
+	p.set(append(all, urls...))
 }
 
 // ANCHOR: pick
@@ -125,39 +184,67 @@ func (p *pool) done(b *backend, trial bool, o outcome) {
 
 // ANCHOR_END: done
 
+// ANCHOR: watch_all
+
+// watch checks every copy until ctx ends. A copy that joins gets a check of its own, which ends when the copy is taken out.
+func (p *pool) watch(ctx context.Context, client *http.Client, every, limit time.Duration, path string, log *slog.Logger) {
+	var checks sync.WaitGroup
+	defer checks.Wait()
+	stops := map[*backend]context.CancelFunc{}
+	for {
+		p.mu.Lock()
+		current := p.backends
+		p.mu.Unlock()
+		for b, stop := range stops {
+			if !slices.Contains(current, b) {
+				stop()
+				delete(stops, b)
+			}
+		}
+		for _, b := range current {
+			if stops[b] == nil {
+				own, stop := context.WithCancel(ctx)
+				stops[b] = stop
+				checks.Go(func() { p.watchCopy(own, b, client, every, limit, path, log) })
+			}
+		}
+		select {
+		case <-p.changed:
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// ANCHOR_END: watch_all
+
 // ANCHOR: watch
 
-// watch asks every copy for path, again and again, until ctx ends. Two failures in a row take a copy out,
-// and one success brings it back.
-func (p *pool) watch(ctx context.Context, client *http.Client, every, limit time.Duration, path string, log *slog.Logger) {
-	var wg sync.WaitGroup
-	for _, b := range p.backends {
-		wg.Go(func() { // each copy has its own, so that a frozen one doesn't delay the others
-			tick := time.NewTicker(every)
-			defer tick.Stop()
-			failures := 0
-			for {
-				err := check(ctx, client, limit, b.url.JoinPath(path).String())
-				if ctx.Err() != nil {
-					return // we stopped the check ourselves, so it says nothing about the copy
-				}
-				if err == nil {
-					failures = 0
-					if p.setUnhealthy(b, false) {
-						log.Info("copy is back", "url", b.url.String())
-					}
-				} else if failures++; failures >= 2 && p.setUnhealthy(b, true) {
-					log.Warn("copy is out", "url", b.url.String(), "error", err.Error())
-				}
-				select {
-				case <-tick.C:
-				case <-ctx.Done():
-					return
-				}
+// watchCopy asks one copy for path, again and again, until ctx ends. Two failures in a row take it out, and one
+// success brings it back. Each copy has its own goroutine for this, so that a frozen one doesn't delay the others.
+func (p *pool) watchCopy(ctx context.Context, b *backend, client *http.Client, every, limit time.Duration, path string, log *slog.Logger) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	failures := 0
+	for {
+		err := check(ctx, client, limit, b.url.JoinPath(path).String())
+		if ctx.Err() != nil {
+			return // we stopped the check ourselves, so it says nothing about the copy
+		}
+		if err == nil {
+			failures = 0
+			if p.setUnhealthy(b, false) {
+				log.Info("copy is back", "url", b.url.String())
 			}
-		})
+		} else if failures++; failures >= 2 && p.setUnhealthy(b, true) {
+			log.Warn("copy is out", "url", b.url.String(), "error", err.Error())
+		}
+		select {
+		case <-tick.C:
+		case <-ctx.Done():
+			return
+		}
 	}
-	wg.Wait()
 }
 
 func check(ctx context.Context, client *http.Client, limit time.Duration, url string) error {

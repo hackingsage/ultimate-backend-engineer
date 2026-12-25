@@ -1,0 +1,12 @@
+{
+  "listen": "127.0.0.1:8000",
+  "admin": "127.0.0.1:8001",
+  "registry": { "addresses": ["127.0.0.1:8501", "127.0.0.1:8502", "127.0.0.1:8503"] },
+  "routes": [
+    {
+      "prefix": "/v1/",
+      "service": "ledger",
+      "login_paths": ["POST /v1/sessions", "POST /v1/users"]
+    }
+  ]
+}

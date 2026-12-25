@@ -41,7 +41,7 @@ func run(ctx context.Context, args []string) error {
 }
 
 // ANCHOR: serve
-// serve runs the public server, the private one and the health checks until ctx ends.
+// serve runs the public server, the private one, the health checks and the questions to the registry until ctx ends.
 func serve(ctx context.Context, c config, log *slog.Logger) error {
 	g, err := newGateway(c, log)
 	if err != nil {
@@ -88,6 +88,9 @@ func serve(ctx context.Context, c config, log *slog.Logger) error {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }} // a redirect isn't "ready"
 	for _, rt := range g.routes {
 		wg.Go(func() { rt.pool.watch(background, checker, time.Second, 500*time.Millisecond, "/readyz", log) })
+		if rt.cfg.Service != "" {
+			wg.Go(func() { newFollower(rt.cfg.Service, *c.Registry, checker, rt.pool, log).follow(background) })
+		}
 	}
 	failed := make(chan error, 2)
 	go func() {
