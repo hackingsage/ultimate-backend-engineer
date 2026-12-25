@@ -458,3 +458,28 @@ func TestSavedBeforeSent(t *testing.T) {
 		}
 	}
 }
+
+// TestSignOffOvertakes: a copy signs off while its registration waits for the other nodes' disks. The list doesn't have it yet, but the log
+// does, so "it isn't there anyway" would be wrong.
+func TestSignOffOvertakes(t *testing.T) {
+	tr := newTrio(t)
+	leader := tr.leader(0, 1, 2)
+	a, b := others(leader)
+	tr.disks[a].gate.Lock()
+	tr.disks[b].gate.Lock()
+	var both sync.WaitGroup
+	for _, method := range []string{"PUT", "DELETE"} {
+		both.Go(func() {
+			if code, raw := tr.ask(leader, "write", method, copy1, `{"url":"http://127.0.0.1:8081"}`); code != 204 {
+				t.Errorf("%s: %d %s", method, code, raw)
+			}
+		})
+		time.Sleep(200 * time.Millisecond)
+	}
+	tr.disks[a].gate.Unlock()
+	tr.disks[b].gate.Unlock()
+	both.Wait()
+	if l := tr.list(leader, "?confirmed=true"); len(l.Copies) != 0 {
+		t.Errorf("signed off, and still on the list: %+v", l.Copies)
+	}
+}

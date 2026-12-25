@@ -315,9 +315,13 @@ func (n *node) propose(first proposal) {
 	var data [][]byte
 	var taken []proposal
 	for _, p := range waiting {
-		if err := n.list.check(p.change); err != nil && n.ready {
-			p.done <- result{err: err}
-			continue
+		// Only for a registration may the list answer at once. It doesn't know yet what still waits in the log: a copy that signs off
+		// could be in there.
+		if p.change.Kind == "register" && n.ready {
+			if err := n.list.check(p.change); err != nil {
+				p.done <- result{err: err}
+				continue
+			}
 		}
 		data, taken = append(data, encode(p.change)), append(taken, p)
 	}

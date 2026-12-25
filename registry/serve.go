@@ -73,7 +73,7 @@ func serve(ctx context.Context, c config, name string, fs fsys, log *slog.Logger
 	log.Info("listening", "clients", me.Client, "nodes", me.Peer)
 	running.Go(func() { stop(n.run(ctx)) })
 	<-ctx.Done()
-	grace, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	grace, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	front.Shutdown(grace)
 	back.Shutdown(grace)
