@@ -20,6 +20,7 @@ cd rag && .venv/Scripts/python -m unittest          # needs its own TEST_DATABAS
 cd webhooks && .venv/Scripts/python -m unittest     # needs its own TEST_DATABASE_URL, and builds ../api and ../broker. About 5 minutes
 cd analytics/ingest && go vet ./... && go test -race ./... # needs nothing, takes two minutes
 cd analytics && .venv/Scripts/python -m unittest    # needs the ledger's TEST_DATABASE_URL, and builds ../api and ../broker
+cd registry && go vet ./... && go test -race ./... # needs the ledger's TEST_DATABASE_URL, and builds ../api and ../gateway. About 8 minutes
 python book/check_links.py && mdbook build book
 ```
 
@@ -67,6 +68,12 @@ python book/check_links.py && mdbook build book
   fields that it doesn't know.
 - **The chapters call `analytics/bench/` measured.** Change `compare.py`, `live.py` or `fill_test.go`, and measure again.
 - **The analytics chaos test checks before everything is sent again.** The repeat would repair what we lost, and hide it.
+- **`registry/raft.go` and `recover.go` have no clock, disk, network or goroutines**, like the cache's election. After any change, run
+  `go test -run Simulation . -args -raft.seeds=20000`: rare mistakes need thousands of stories.
+- **In `node.go`, the order is save, `saved`, send, apply, answer.** A vote or a "got it" that leaves before it's on the disk is a lie after a power cut.
+- **`list.apply` must give the same list on every node:** no clock, nothing random, no order of a map.
+- **A silent copy is removed only if fewer than half of its service are silent.** Never "simplify" that: the registry's own trouble would empty the list.
+- **The gateway never replaces its addresses with an empty list**, and only adds for 15 seconds after it meets a new cluster.
 - **`shortcut:` comments** mark limits that were chosen on purpose. They aren't bugs.
 
 ## Claims need measurements

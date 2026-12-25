@@ -243,6 +243,33 @@ jobs:
       - run: pip install -e .[test]
       - run: python -m unittest
 
+  registry:
+    name: Service registry
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: api_dev
+          POSTGRES_PASSWORD: api_dev # only for this throwaway container
+          POSTGRES_DB: api_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U api_dev -d api_test" --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://api_dev:api_dev@127.0.0.1:5432/api_test
+    defaults:
+      run:
+        working-directory: registry
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: registry/go.mod
+          cache-dependency-path: "*/go.sum" # the tests build the ledger from ../api and the gateway from ../gateway
+      - run: go vet ./...
+      - run: go test -race -timeout 15m ./... -args -raft.seeds=5000
+
   book:
     name: Book
     runs-on: ubuntu-latest
