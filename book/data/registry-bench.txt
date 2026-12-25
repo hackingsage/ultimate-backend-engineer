@@ -111,3 +111,9 @@ no asNewAsOurs in giveVote:                                 1,000 seeds pass. Wi
 no asNewAsOurs in giveVote and wouldVote:                   seed 0
 a leader never steps down for lack of a majority:           1,000 seeds pass. TestNoMajority hangs (stopped after 25 s)
 TestReturningNodeDoesNotDisturb, cut off for 10 s:          with asking first, term 1 before and 1 after. Without, term 1 before and 10 after
+
+Planted mistakes in the chaos test, 2026-12-25, one at a time in a copy, go test -count=1, three runs each, with other programs running on the laptop:
+  silent copies are removed even if all are silent: caught 3 of 3 (all nodes had an empty list after 40 s of silence)
+  the gateway never takes a copy out: caught 3 of 3 (an earlier version of the test, which looked only at healthy copies, let it pass)
+  run doesn't sign off when its program ends: caught 3 of 3
+  a restarted node ignores its log: caught 3 of 3 (twice by a wrong list, once by a new cluster id)

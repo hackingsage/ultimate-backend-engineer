@@ -138,10 +138,14 @@ As in every part, we put mistakes in, one at a time in a copy, with three runs f
 | The mistake | What the test said |
 |---|---|
 | None, as a control | TODO-CHAOS |
-| Silent copies are removed even if all are silent | TODO-CHAOS |
-| The gateway never takes a copy out | TODO-CHAOS |
-| `run` doesn't sign off when its program ends | TODO-CHAOS |
-| A restarted node ignores its log | TODO-CHAOS |
+| Silent copies are removed even if all are silent | 3 of 3: "node 0 has forgotten healthy ledgers", and all three nodes had an empty list |
+| The gateway never takes a copy out | 3 of 3: the first ledger that crashed was still at the gateway after 20 seconds |
+| `run` doesn't sign off when its program ends | 3 of 3: the first ledger that crashed was still on the list after 20 seconds |
+| A restarted node ignores its log | 3 of 3: twice the lists didn't fit in the end, and once all three nodes had begun a new cluster |
+
+The second and the last one taught us something about our own test. In its first version, the gateway's mistake went through. The test only counted the *healthy* copies there, and a dead one that's never taken out isn't healthy. And for the
+nodes that forget everything, we first had to ask: would we even notice? The programs register again within seconds, and the list looks perfect. So the test now compares the cluster's id and its version before and after. A system
+that repairs itself is good at hiding what went wrong.
 
 > [!TIP]
 > **Try it**
