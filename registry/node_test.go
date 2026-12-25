@@ -411,3 +411,50 @@ func TestConfig(t *testing.T) {
 		}
 	}
 }
+
+// TestSavedBeforeSent: while the disk is stuck, the node must not let a vote or a "got it" out. The others would count on something that a
+// power cut takes back.
+func TestSavedBeforeSent(t *testing.T) {
+	fs := &stuckFS{}
+	d, v, s, log, err := openDisk(fs, t.TempDir())
+	must(t, err)
+	defer d.close()
+	must(t, d.save(work{Vote: &vote{Term: 1, For: nobody, State: member}}))
+	v = vote{Term: 1, For: nobody, State: member}
+	quiet := slog.New(slog.DiscardHandler)
+	p := newPeers(0, []string{"a", "b", "c"}, "", quiet) // nobody takes from its queues
+	n, err := newNode(0, 3, d, v, s, log, p, quiet)
+	must(t, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	ended := make(chan error)
+	go func() { ended <- n.run(ctx) }()
+	defer func() { cancel(); must(t, <-ended) }()
+
+	answers := map[string]string{msgAsk: msgVote, msgAppend: msgGot}
+	yes := func(kind string) bool { // whether an answer of this kind has gone out
+		for range len(p.queues[1]) {
+			if m := <-p.queues[1]; m.Kind == kind && m.Yes {
+				return true
+			}
+		}
+		return false
+	}
+	for _, m := range []message{
+		{Kind: msgAsk, From: 1, Term: 5, State: member, Round: 1},
+		{Kind: msgAppend, From: 1, Term: 5, State: member, Round: 2, Entries: []entry{{Index: 1, Term: 5}}},
+	} {
+		fs.gate.Lock()
+		n.calls <- func(now time.Time) { n.raft.receive(m, now) }
+		time.Sleep(300 * time.Millisecond)
+		early := yes(answers[m.Kind])
+		fs.gate.Unlock()
+		if early {
+			t.Errorf("the answer to %q went out before the disk had it", m.Kind)
+		}
+		for end := time.Now().Add(2 * time.Second); !yes(answers[m.Kind]); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("no answer to %q, even with the disk working", m.Kind)
+			}
+		}
+	}
+}
