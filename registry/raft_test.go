@@ -264,6 +264,21 @@ func TestReturningNodeDoesNotDisturb(t *testing.T) {
 	}
 }
 
+// The most impatient node lacks an entry, so it can't win. If each higher term made the others wait again, they would never get to try.
+func TestShortLogDoesNotBlockTheOthers(t *testing.T) {
+	b := newTable(t, 3)
+	b.seats[0].luck, b.seats[1].luck, b.seats[2].luck = 0.4, 0.5, 0
+	b.pass = func(m *message) bool { return m.Kind != msgAsk || m.From == 0 }
+	b.start(0, 1, 2)
+	b.until("everybody is there", b.all)
+	b.pass = func(m *message) bool { return m.From != 2 && m.To != 2 }
+	b.propose(0, "x")
+	b.want(b.seats[1].r.confirmed+1 >= b.seats[0].r.confirmed && b.seats[2].r.last() < b.seats[1].r.last(), "node 2 lacks an entry")
+	b.stop(0)
+	b.pass, b.yesToAll = nil, true // so that it raises the term every time
+	b.until("node 1 leads", func() bool { return b.leader() == 1 })
+}
+
 // ANCHOR: frozen
 
 // A leader is frozen, clock and all, as a virtual machine can be. Meanwhile the others elect a new one and confirm a change. Then somebody

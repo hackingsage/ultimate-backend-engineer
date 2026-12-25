@@ -483,7 +483,11 @@ func (r *raft) heardFrom(m message) {
 		r.heard[n] = r.now
 		r.rounds[n] = max(r.rounds[n], m.Round)
 	}
+	// Does this answer the newest entries that we sent? Only then is it time for more. If every answer brought new entries, and some messages
+	// arrive twice, there would be more and more of them.
+	more := m.Index+1 >= r.next[n]
 	if !m.Yes {
+		more = m.Index >= r.match[n]
 		r.next[n] = max(r.match[n], min(r.next[n]-1, m.Index)) + 1
 	} else {
 		r.next[n] = max(r.next[n], m.Index+1)
@@ -491,7 +495,7 @@ func (r *raft) heardFrom(m message) {
 			r.match[n] = max(r.match[n], m.Index)
 		}
 	}
-	if r.next[n] <= r.last() {
+	if more && r.next[n] <= r.last() {
 		r.sendLog(n)
 	}
 	r.confirm()
