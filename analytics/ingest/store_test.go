@@ -406,7 +406,7 @@ func TestTidyKeepsTenManifests(t *testing.T) {
 	for n := range int64(25) {
 		mustPut(t, s, n+1, n+1)
 	}
-	want(1, 26) // the first one is empty
+	want(1, 26)         // the first one is empty
 	s = open(t, c, "d") // what an earlier run left is found too
 	mustTidy(t, s, 0)
 	want(17, 26)
