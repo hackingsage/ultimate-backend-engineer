@@ -16,7 +16,7 @@ class TooMuch(Exception):
 
 # ANCHOR: total
 def total(amounts: np.ndarray) -> int:
-    """The exact sum. NumPy's own wraps around at 64 bits without a word. The sums of halves can't, up to 2^31 amounts, which are 16 GB."""
+    """The exact sum. NumPy's own wraps around at 64 bits without a word. The sums of halves can't, up to 2^31 amounts, which are 16 GiB."""
     return (int((amounts >> 32).sum()) << 32) + int((amounts & LOW).sum())
 # ANCHOR_END: total
 

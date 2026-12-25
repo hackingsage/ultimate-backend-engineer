@@ -19,7 +19,7 @@ def edges(start: int, end: int, step: Literal["minute", "hour", "day"], zone: Zo
         return local.date() if step == "day" else (local.hour, local.utcoffset())
 
     # shortcut: looks at the clock every 15 minutes. Since 2012, all zones but one (Casey in Antarctica, in 2022) changed only then, and
-    # differ from UTC by such steps. Look every minute if older times matter. Then 1,500 days take 15 times as long.
+    # differ from UTC by such steps. Look every minute if older times matter: 15 times as many looks.
     stride = MINUTE if step == "minute" else 15 * MINUTE
     found, before = [start], window(start)
     for at in range(start - start % stride + stride, end, stride):

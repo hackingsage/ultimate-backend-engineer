@@ -122,6 +122,7 @@ class ColumnFileTest(FolderTest):
             "unknown width": column("entry", width=3),
             "width that doesn't fit the size": column("entry", width=2),
             "a gap": column("entry", at=footer["blocks"][0]["columns"]["entry"]["at"] + 1),
+            "the same piece for two columns": lambda f: f["blocks"][0]["columns"].update(amount=f["blocks"][0]["columns"]["entry"]),
             "base that's no number": column("amount", base="7"),
             "base beyond 64 bits": column("amount", base=2**63),
             "block without rows": block(rows=0),
