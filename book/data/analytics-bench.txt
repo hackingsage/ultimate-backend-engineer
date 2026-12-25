@@ -1,0 +1,39 @@
+# 2026-12-25, Intel Core Ultra 9 185H, 32 GB RAM, Windows 11, Go 1.27.4, Python 3.13.1, NumPy 2.5.5, PostgreSQL 18.7 as installed, DuckDB 1.5.6; one laptop, nothing else running
+
+# the live path: python -m unittest bench.live. Real ledger, real broker, ingest and serve
+# from the ledger's answer to a transfer until it's in our answer, 40 transfers a round
+round 1: median 0.54 s, p95 1.07, max 1.07
+round 2: median 0.66 s, p95 1.09, max 1.12
+round 3: median 0.68 s, p95 1.10, max 1.11
+# a million events of 1,000 accounts wait in the broker, ingest starts: events per second, its start included
+253701, 228840, 222236
+
+# 10 million made-up events, 30 days, 100,000 accounts: go test -run Fill -v . -args -fill=...   One run
+27.3 bytes per event in 120 files; writing 7.5 s in batches of 100,000; reading all of it at ingest's start 2.3 s
+# bytes per event by column, and how many blocks use which width
+accounts 8.30; footer 0.02; account 2.00; amount 4.00; currency 1.00; entry 2.00; kind 0.00; other_account 2.00; previous 3.99; time 4.00 {'account': {2: 220}, 'amount': {4: 220}, 'currency': {1: 220}, 'entry': {2: 220}, 'kind': {0: 220}, 'other_account': {2: 220}, 'previous': {2: 1, 4: 219}, 'time': {4: 220}}
+
+# the same questions to three systems: python -m bench.compare. All answers were the same. Everything was read before, so mostly from memory
+# size in MB: ours 273, Parquet (as DuckDB writes it by itself) 489, PostgreSQL 1093 and its index 770. The index holds all that the questions need
+# milliseconds, median of 5 (lowest to highest). First run, then second run with DuckDB on one core too. Ours always uses one core
+flow, a month by hour: ours 242.8 (240.0 to 247.8), PostgreSQL 4241.5 (2629.2 to 5333.9), DuckDB 60.5 (50.3 to 70.8)
+flow, a day by minute: ours 14.2 (14.0 to 15.3), PostgreSQL 95.1 (93.1 to 105.9), DuckDB 12.8 (12.1 to 13.2)
+flow, an hour by minute: ours 2.0 (2.0 to 2.1), PostgreSQL 2.3 (2.3 to 2.4), DuckDB 10.9 (10.4 to 11.4)
+sizes, a month: ours 163.6 (157.3 to 171.7), PostgreSQL 6370.1 (4423.0 to 7428.8), DuckDB 223.0 (215.1 to 262.4)
+sizes, an hour: ours 1.8 (1.8 to 2.1), PostgreSQL 1.8 (1.6 to 4.0), DuckDB 7.7 (5.9 to 8.2)
+busiest, a month: ours 1398.9 (1377.1 to 1417.5), PostgreSQL 2489.2 (1802.4 to 2527.8), DuckDB 107.6 (104.9 to 170.5)
+busiest, a day: ours 50.4 (47.2 to 56.1), PostgreSQL 214.2 (198.4 to 234.5), DuckDB 16.8 (16.2 to 19.3)
+busiest, an hour: ours 9.4 (9.1 to 9.9), PostgreSQL 3.7 (3.6 to 5.5), DuckDB 9.5 (7.9 to 10.2)
+
+flow, a month by hour: ours 269.1 (262.3 to 292.2), PostgreSQL 5024.0 (5014.3 to 5093.2), DuckDB 55.4 (52.5 to 56.1), on one core 332.9 (332.4 to 337.5)
+flow, a day by minute: ours 14.5 (13.8 to 15.6), PostgreSQL 215.1 (195.7 to 226.4), DuckDB 12.8 (11.7 to 14.7), on one core 19.8 (19.4 to 20.0)
+flow, an hour by minute: ours 2.0 (1.8 to 2.1), PostgreSQL 2.4 (2.4 to 2.5), DuckDB 8.8 (8.1 to 11.0), on one core 9.9 (9.8 to 11.7)
+sizes, a month: ours 157.3 (155.9 to 160.9), PostgreSQL 7520.5 (7421.8 to 7601.4), DuckDB 322.9 (287.3 to 358.0), on one core 739.0 (665.5 to 887.1)
+sizes, an hour: ours 4.7 (4.1 to 4.9), PostgreSQL 2.2 (2.0 to 2.6), DuckDB 15.4 (14.1 to 17.1), on one core 19.9 (19.7 to 22.5)
+busiest, a month: ours 1315.4 (1292.0 to 1523.9), PostgreSQL 2514.0 (2440.5 to 2555.1), DuckDB 108.3 (103.6 to 121.7), on one core 474.5 (467.9 to 491.2)
+busiest, a day: ours 44.0 (43.4 to 45.4), PostgreSQL 194.0 (188.3 to 228.6), DuckDB 14.6 (13.6 to 15.4), on one core 27.3 (26.5 to 28.0)
+busiest, an hour: ours 8.5 (8.1 to 10.8), PostgreSQL 3.8 (3.7 to 4.6), DuckDB 9.1 (8.2 to 9.6), on one core 10.9 (10.7 to 11.4)
+
+# the main test, tests/test_chaos.py: correct code passed 4 of 4 runs, about a minute each, 11,434 to 14,168 events, 416 to 1,552 of them late.
+# Mistakes put in on purpose, three runs each, all caught: position saved 0.3 s before the data (events missing at the end), repeats counted
+# (too much money in a minute), counted by arrival (too much in a minute), both sides of a transfer counted (more transfers than there were)
