@@ -16,7 +16,7 @@ func register(service, id, url string) change {
 }
 
 // must applies a change that has to work, and checks the service's version after it.
-func must(t *testing.T, l *list, index uint64, c change, version uint64) {
+func apply(t *testing.T, l *list, index uint64, c change, version uint64) {
 	t.Helper()
 	if err := l.apply(index, c); err != nil {
 		t.Fatalf("%+v: %v", c, err)
@@ -39,39 +39,39 @@ func TestListLifeOfACopy(t *testing.T) {
 		t.Fatalf("a name that never existed: %v, version %d", copies, version)
 	}
 	of := func(kind string) change { return change{Kind: kind, Service: "ledger", ID: "a"} }
-	must(t, l, 5, register("ledger", "a", "http://h:1"), 5)
-	must(t, l, 6, register("ledger", "a", "http://h:1"), 5) // the same again
-	must(t, l, 7, of("back"), 5)
-	must(t, l, 8, of("removed"), 5) // it's ok, so it must have come back
+	apply(t, l, 5, register("ledger", "a", "http://h:1"), 5)
+	apply(t, l, 6, register("ledger", "a", "http://h:1"), 5) // the same again
+	apply(t, l, 7, of("back"), 5)
+	apply(t, l, 8, of("removed"), 5) // it's ok, so it must have come back
 	wantCopies(t, l, "ledger", copyOf{"a", "http://h:1", stateOK})
-	must(t, l, 9, of("unsure"), 9)
-	must(t, l, 10, of("unsure"), 9)
-	must(t, l, 11, register("ledger", "a", "http://h:1"), 9)
+	apply(t, l, 9, of("unsure"), 9)
+	apply(t, l, 10, of("unsure"), 9)
+	apply(t, l, 11, register("ledger", "a", "http://h:1"), 9)
 	wantCopies(t, l, "ledger", copyOf{"a", "http://h:1", stateUnsure})
-	must(t, l, 12, of("back"), 12)
+	apply(t, l, 12, of("back"), 12)
 	wantCopies(t, l, "ledger", copyOf{"a", "http://h:1", stateOK})
-	must(t, l, 13, of("unsure"), 13)
-	must(t, l, 14, of("removed"), 14)
+	apply(t, l, 13, of("unsure"), 13)
+	apply(t, l, 14, of("removed"), 14)
 	wantCopies(t, l, "ledger") // and the version stays 14
-	must(t, l, 15, register("ledger", "a", "http://h:1"), 15)
-	must(t, l, 16, of("off"), 16)
+	apply(t, l, 15, register("ledger", "a", "http://h:1"), 15)
+	apply(t, l, 16, of("off"), 16)
 	wantCopies(t, l, "ledger")
 }
 
 func TestListRestartedProgramReplacesItself(t *testing.T) {
 	l := newList()
-	must(t, l, 1, register("ledger", "a", "http://h:1"), 1)
-	must(t, l, 2, register("ledger", "b", "http://h:2"), 2)
-	must(t, l, 3, register("web", "c", "http://h:1"), 3) // another service's copies stay out of it
-	must(t, l, 4, change{Kind: "unsure", Service: "ledger", ID: "a"}, 4)
-	must(t, l, 5, register("ledger", "d", "http://h:1"), 5)
+	apply(t, l, 1, register("ledger", "a", "http://h:1"), 1)
+	apply(t, l, 2, register("ledger", "b", "http://h:2"), 2)
+	apply(t, l, 3, register("web", "c", "http://h:1"), 3) // another service's copies stay out of it
+	apply(t, l, 4, change{Kind: "unsure", Service: "ledger", ID: "a"}, 4)
+	apply(t, l, 5, register("ledger", "d", "http://h:1"), 5)
 	wantCopies(t, l, "ledger", copyOf{"d", "http://h:1", stateOK}, copyOf{"b", "http://h:2", stateOK})
 	wantCopies(t, l, "web", copyOf{"c", "http://h:1", stateOK})
 }
 
 func TestListNonsenseChangesNothing(t *testing.T) {
 	l := newList()
-	must(t, l, 1, register("ledger", "a", "http://h:1"), 1)
+	apply(t, l, 1, register("ledger", "a", "http://h:1"), 1)
 	before := l.dump()
 	for _, c := range []change{
 		{},
@@ -109,9 +109,9 @@ func TestListCluster(t *testing.T) {
 
 func TestListServiceIsACopy(t *testing.T) {
 	l := newList()
-	must(t, l, 1, register("ledger", "a", "http://h:1"), 1)
+	apply(t, l, 1, register("ledger", "a", "http://h:1"), 1)
 	kept, _ := l.service("ledger")
-	must(t, l, 2, change{Kind: "unsure", Service: "ledger", ID: "a"}, 2)
+	apply(t, l, 2, change{Kind: "unsure", Service: "ledger", ID: "a"}, 2)
 	if kept[0].State != stateOK {
 		t.Fatal("a list that somebody is reading was changed")
 	}
@@ -122,32 +122,32 @@ func TestListFullOfCopies(t *testing.T) {
 	url := func(i int) string { return fmt.Sprintf("http://h%d:80", i) }
 	for i := range maxCopies {
 		c := register(fmt.Sprintf("s%d", i%100), fmt.Sprintf("c%d", i), url(i))
-		must(t, l, uint64(i+1), c, uint64(i+1))
+		apply(t, l, uint64(i+1), c, uint64(i+1))
 	}
 	before := l.dump()
 	extra := register("s0", "extra", "http://extra")
 	if err := l.apply(20_000, extra); err != errFull || !bytes.Equal(before, l.dump()) {
 		t.Fatalf("one copy too many: %v", err)
 	}
-	must(t, l, 20_001, register("s0", "c0", url(0)), 9_901)     // it's on the list already
-	must(t, l, 20_002, register("s0", "c0new", url(0)), 20_002) // it takes the old one's place
-	must(t, l, 20_003, change{Kind: "off", Service: "s1", ID: "c1"}, 20_003)
-	must(t, l, 20_004, extra, 20_004)
+	apply(t, l, 20_001, register("s0", "c0", url(0)), 9_901)     // it's on the list already
+	apply(t, l, 20_002, register("s0", "c0new", url(0)), 20_002) // it takes the old one's place
+	apply(t, l, 20_003, change{Kind: "off", Service: "s1", ID: "c1"}, 20_003)
+	apply(t, l, 20_004, extra, 20_004)
 }
 
 func TestListFullOfNames(t *testing.T) {
 	l := newList()
 	name := func(i int) string { return fmt.Sprintf("s%d", i) }
 	for i := range maxNames {
-		must(t, l, uint64(i+1), register(name(i), "a", "http://h"), uint64(i+1))
+		apply(t, l, uint64(i+1), register(name(i), "a", "http://h"), uint64(i+1))
 	}
 	if err := l.apply(2000, register("extra", "a", "http://h")); err != errFull {
 		t.Fatalf("one name too many: %v", err)
 	}
-	must(t, l, 2001, change{Kind: "off", Service: name(7), ID: "a"}, 2001)
-	must(t, l, 2002, change{Kind: "off", Service: name(3), ID: "a"}, 2002)
+	apply(t, l, 2001, change{Kind: "off", Service: name(7), ID: "a"}, 2001)
+	apply(t, l, 2002, change{Kind: "off", Service: name(3), ID: "a"}, 2002)
 
-	must(t, l, 2003, register("extra", "a", "http://h"), 2003)
+	apply(t, l, 2003, register("extra", "a", "http://h"), 2003)
 	if _, known := l.Services[name(7)]; known || len(l.Services) != maxNames {
 		t.Fatalf("%d names, and the one that was empty the longest is there: %v", len(l.Services), known)
 	}
@@ -155,7 +155,7 @@ func TestListFullOfNames(t *testing.T) {
 	if copies, version := l.service(name(7)); len(copies) != 0 || version != 2001 {
 		t.Fatalf("a forgotten name: %v, version %d", copies, version)
 	}
-	must(t, l, 2004, register(name(3), "b", "http://h"), 2004) // a known name needs no room
+	apply(t, l, 2004, register(name(3), "b", "http://h"), 2004) // a known name needs no room
 	if err := l.apply(2005, register(name(7), "a", "http://h")); err != errFull {
 		t.Fatalf("full again: %v", err)
 	}
@@ -196,10 +196,10 @@ func TestListDumpAndLoad(t *testing.T) {
 	l := newList()
 	l.apply(1, change{Kind: "cluster", ID: "xyz"})
 	for i := range 20 {
-		must(t, l, uint64(i+2), register(fmt.Sprintf("s%d", i), "a", "http://h"), uint64(i+2))
+		apply(t, l, uint64(i+2), register(fmt.Sprintf("s%d", i), "a", "http://h"), uint64(i+2))
 	}
-	must(t, l, 30, change{Kind: "unsure", Service: "s1", ID: "a"}, 30)
-	must(t, l, 31, change{Kind: "off", Service: "s2", ID: "a"}, 31)
+	apply(t, l, 30, change{Kind: "unsure", Service: "s1", ID: "a"}, 30)
+	apply(t, l, 31, change{Kind: "off", Service: "s2", ID: "a"}, 31)
 	l.Forgotten = 1
 	loaded, err := loadList(l.dump())
 	if err != nil || !reflect.DeepEqual(l, loaded) {

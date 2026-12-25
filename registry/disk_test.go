@@ -253,7 +253,7 @@ func contents(c *crashFS) map[string][]byte {
 func fsWith(files map[string][]byte) *crashFS {
 	c := newCrashFS(1)
 	for name, data := range files {
-		c.names[name] = &node{slices.Clone(data), slices.Clone(data)}
+		c.names[name] = &inode{slices.Clone(data), slices.Clone(data)}
 	}
 	c.durable = maps.Clone(c.names)
 	return c

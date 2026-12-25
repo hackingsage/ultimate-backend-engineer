@@ -27,18 +27,18 @@ const page = 512
 type crashFS struct {
 	mu      sync.Mutex
 	rng     *rand.Rand
-	names   map[string]*node // as programs see them
-	durable map[string]*node // as of the last SyncDir of their folder
-	era     int              // goes up at every crash: files opened before it are dead
-	down    bool             // the power is off, so everything fails
-	opsLeft int              // the power goes off at the change that brings this to 0; 0: never
+	names   map[string]*inode // as programs see them
+	durable map[string]*inode // as of the last SyncDir of their folder
+	era     int               // goes up at every crash: files opened before it are dead
+	down    bool              // the power is off, so everything fails
+	opsLeft int               // the power goes off at the change that brings this to 0; 0: never
 }
 
-// node is a file's data, whatever names it has.
-type node struct{ data, synced []byte }
+// inode is a file's data, whatever names it has.
+type inode struct{ data, synced []byte }
 
 func newCrashFS(seed int64) *crashFS {
-	return &crashFS{rng: rand.New(rand.NewSource(seed)), names: map[string]*node{}, durable: map[string]*node{}}
+	return &crashFS{rng: rand.New(rand.NewSource(seed)), names: map[string]*inode{}, durable: map[string]*inode{}}
 }
 
 // cutAfter makes the power go off at the nth change from now. That change and everything after it fail.
@@ -53,7 +53,7 @@ func (c *crashFS) cutAfter(n int) {
 func (c *crashFS) crash() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	names := map[string]*node{}
+	names := map[string]*inode{}
 	for _, name := range c.allNames() {
 		n := c.names[name]
 		if d := c.durable[name]; d != n && c.rng.Intn(2) == 0 {
@@ -63,7 +63,7 @@ func (c *crashFS) crash() {
 			names[name] = n
 		}
 	}
-	damaged := map[*node]bool{}
+	damaged := map[*inode]bool{}
 	for _, name := range slices.Sorted(maps.Keys(names)) { // sorted, so that a seed always does the same
 		if n := names[name]; !damaged[n] {
 			damaged[n] = true
@@ -78,7 +78,7 @@ func (c *crashFS) crash() {
 
 // damage returns what a power cut leaves of a file: the synced pages, and of each other page the new
 // version, the old one or garbage. The length is anywhere between the old and the new.
-func (c *crashFS) damage(n *node) []byte {
+func (c *crashFS) damage(n *inode) []byte {
 	was, now := n.synced, n.data
 	out := make([]byte, max(len(was), len(now)))
 	for at := 0; at < len(out); at += page {
@@ -154,7 +154,7 @@ func (c *crashFS) OpenFile(name string, flag int) (file, error) {
 		if err := c.change(); err != nil {
 			return nil, err
 		}
-		n = &node{}
+		n = &inode{}
 		c.names[name] = n
 	case flag&os.O_TRUNC != 0:
 		if err := c.change(); err != nil {
@@ -247,7 +247,7 @@ func (c *crashFS) corrupt(name string, at int) {
 
 type crashFile struct {
 	c   *crashFS
-	n   *node
+	n   *inode
 	era int
 }
 

@@ -1,0 +1,145 @@
+openapi: 3.1.0
+info:
+  title: Service registry
+  version: "1.0"
+  description: >
+    Who is where. Ask any node. Every error is a problem document (RFC 9457); programs should look at its `code`.
+    With `no_leader`, nothing was changed; with `maybe`, a change may have been made. Both are safe to repeat at another node.
+servers:
+  - url: http://127.0.0.1:8501
+security:
+  - password: []
+paths:
+  /v1/services:
+    get:
+      summary: All services and how many copies each has
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Services' } } } }
+        "401": { $ref: '#/components/responses/Problem' }
+  /v1/services/{name}:
+    get:
+      summary: The list of one service. May wait for news
+      parameters:
+        - $ref: '#/components/parameters/name'
+        - $ref: '#/components/parameters/after'
+        - $ref: '#/components/parameters/wait'
+        - $ref: '#/components/parameters/confirmed'
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/List' } } } }
+        "400": { $ref: '#/components/responses/Problem' }
+        "401": { $ref: '#/components/responses/Problem' }
+        "503": { $ref: '#/components/responses/Problem' }
+  /v1/services/{name}/copies/{id}:
+    put:
+      summary: Register. Safe to repeat
+      parameters:
+        - $ref: '#/components/parameters/name'
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Register' } } }
+      responses:
+        "204": { description: Done, and saved by a majority of the nodes }
+        "400": { $ref: '#/components/responses/Problem' }
+        "401": { $ref: '#/components/responses/Problem' }
+        "409": { $ref: '#/components/responses/Problem' }
+        "503": { $ref: '#/components/responses/Problem' }
+    delete:
+      summary: Sign off. Fine if it's already gone
+      parameters:
+        - $ref: '#/components/parameters/name'
+        - $ref: '#/components/parameters/id'
+      responses:
+        "204": { description: Done, and saved by a majority of the nodes }
+        "401": { $ref: '#/components/responses/Problem' }
+        "503": { $ref: '#/components/responses/Problem' }
+  /v1/services/{name}/copies/{id}/alive:
+    post:
+      summary: Report that the copy runs, every 5 seconds
+      parameters:
+        - $ref: '#/components/parameters/name'
+        - $ref: '#/components/parameters/id'
+      responses:
+        "204": { description: Heard }
+        "401": { $ref: '#/components/responses/Problem' }
+        "404": { $ref: '#/components/responses/Problem' }
+        "503": { $ref: '#/components/responses/Problem' }
+  /v1/status:
+    get:
+      summary: What this node knows about the cluster
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
+        "401": { $ref: '#/components/responses/Problem' }
+  /healthz:
+    get:
+      summary: This program runs
+      security: []
+      responses:
+        "200": { description: OK, content: { text/plain: { schema: { type: string } } } }
+  /metrics:
+    get:
+      summary: For Prometheus
+      responses:
+        "200": { description: OK, content: { text/plain: { schema: { type: string } } } }
+        "401": { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    password: { type: http, scheme: bearer, description: The write password, or for GET also the read password }
+  parameters:
+    name: { name: name, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]{1,63}$' } }
+    id: { name: id, in: path, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]{1,63}$' } }
+    after: { name: after, in: query, description: Wait until the version is higher than this, schema: { type: integer, minimum: 0 } }
+    wait: { name: wait, in: query, description: 'How long to wait, at most 60s', schema: { type: string, examples: [30s] } }
+    confirmed: { name: confirmed, in: query, description: 'With true, the list has everything that was confirmed before the question', schema: { type: boolean } }
+  responses:
+    Problem: { description: A problem, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  schemas:
+    Register:
+      type: object
+      required: [url]
+      additionalProperties: false
+      properties:
+        url: { type: string, examples: ['http://127.0.0.1:8081'] }
+    Copy:
+      type: object
+      properties:
+        id: { type: string }
+        url: { type: string }
+        state: { type: string, enum: [ok, unsure] }
+    List:
+      type: object
+      properties:
+        service: { type: string }
+        cluster: { type: string, description: Made up when the registry was set up. Versions of two clusters can't be compared }
+        version: { type: integer }
+        in_touch: { type: boolean, description: 'false: this node has no leader, and the list may be old' }
+        copies: { type: array, items: { $ref: '#/components/schemas/Copy' } }
+    Services:
+      type: object
+      properties:
+        services:
+          type: array
+          items:
+            type: object
+            properties:
+              service: { type: string }
+              ok: { type: integer }
+              unsure: { type: integer }
+    Status:
+      type: object
+      properties:
+        node: { type: integer }
+        leader: { type: [integer, 'null'] }
+        term: { type: integer }
+        in_touch: { type: boolean }
+        applied: { type: integer, description: The last entry of the log that's in this node's list }
+        cluster: { type: string }
+        waiting: { type: string, description: 'What this node needs before it takes part. Missing if it does' }
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, enum: [bad_request, unauthorized, not_listed, full, no_leader, maybe] }
+        detail: { type: string }
