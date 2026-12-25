@@ -1,0 +1,191 @@
+openapi: 3.1.0
+info:
+  title: Analytics
+  version: "1.0"
+  description: >
+    How much of the ledger's money moved, how large transfers are, and which accounts are the busiest. Only for operators.
+    A question is about one currency and the time from `from` (included) to `to` (excluded). Money is text of digits, in the currency's
+    smallest unit. An answer can still change while events arrive: `complete_until` and `missing` say how sure it is.
+    Every error is a problem document (RFC 9457); programs should look at its `code`. Any route can also answer 500.
+servers:
+  - url: http://127.0.0.1:8090
+security: [{ password: [] }]
+paths:
+  /v1/flow:
+    get:
+      summary: How much money moved in each minute, hour or day
+      description: At most 1,500 windows. Hours and days follow the time zone, also where clocks change.
+      parameters:
+        - { $ref: '#/components/parameters/currency' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+        - { name: step, in: query, required: true, schema: { type: string, enum: [minute, hour, day] } }
+        - { name: tz, in: query, schema: { type: string, default: UTC }, description: "A name from the IANA time zone database, like Asia/Kolkata" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Flow' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "500": { $ref: '#/components/responses/E500' }
+        "503": { $ref: '#/components/responses/E503' }
+  /v1/sizes:
+    get:
+      summary: How large the transfers are, without deposits
+      parameters:
+        - { $ref: '#/components/parameters/currency' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Sizes' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "422": { $ref: '#/components/responses/E422' }
+        "500": { $ref: '#/components/responses/E500' }
+        "503": { $ref: '#/components/responses/E503' }
+  /v1/busiest:
+    get:
+      summary: The accounts with the most transfers, or the most money sent or received, deposits included
+      parameters:
+        - { $ref: '#/components/parameters/currency' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+        - { name: by, in: query, required: true, schema: { type: string, enum: [transfers, sent, received] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Busiest' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "500": { $ref: '#/components/responses/E500' }
+        "503": { $ref: '#/components/responses/E503' }
+  /v1/status:
+    get:
+      summary: What has been taken in
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
+        "400": { $ref: '#/components/responses/E400' }
+        "401": { $ref: '#/components/responses/E401' }
+        "500": { $ref: '#/components/responses/E500' }
+        "503": { $ref: '#/components/responses/E503' }
+  /healthz:
+    get:
+      summary: The program runs
+      security: []
+      responses:
+        "200": { description: OK, content: { text/plain: { schema: { type: string } } } }
+  /metrics:
+    get:
+      summary: Numbers for Prometheus
+      security: []
+      responses:
+        "200": { description: OK, content: { text/plain: { schema: { type: string } } } }
+        "500": { $ref: '#/components/responses/E500' }
+        "503": { $ref: '#/components/responses/E503' }
+components:
+  securitySchemes:
+    password: { type: http, scheme: bearer, description: "The operators' password. Not needed if none is set; then we only listen on this machine" }
+  parameters:
+    currency: { name: currency, in: query, required: true, schema: { type: string, pattern: "^[A-Z]{3}$" }, description: One that nobody uses gives zeros }
+    from: { name: from, in: query, required: true, schema: { type: string, format: date-time }, description: "With Z or an offset. Write its + as %2B" }
+    to: { name: to, in: query, required: true, schema: { type: string, format: date-time }, description: "With Z or an offset. Write its + as %2B" }
+  responses:
+    E400: { description: "A parameter is wrong, missing, repeated or unknown, or more than 1,500 windows", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E401: { description: No password, or a wrong one, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E422: { description: Too many transfers in this time to sort them, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E500: { description: "A file is damaged (code damaged), or a mistake on our side", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    E503:
+      description: >
+        Four questions are being answered already (code busy) or nothing has been taken in yet (nothing_yet): ask again after Retry-After. Or a file can't
+        be read for a moment (unavailable): the same. Or it took longer than 10 seconds (too_slow): ask for a shorter time.
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+  schemas:
+    Money: { type: string, pattern: "^[0-9]+$" }
+    Answer:
+      type: object
+      required: [result, version, complete_until, missing]
+      properties:
+        version: { type: integer, description: The same question with the same version gives the same result }
+        complete_until: { type: [string, "null"], format: date-time, description: Everything before this time has probably arrived }
+        missing:
+          type: array
+          description: Times within the question for which events are known to be missing
+          items:
+            type: object
+            required: [why, from, to]
+            properties:
+              why: { type: string, enum: [lost, hole], description: "lost: the broker deleted events before we read them. hole: an account's entries have a gap" }
+              from: { type: [string, "null"], format: date-time, description: null if it has no beginning }
+              to: { type: string, format: date-time }
+    Flow:
+      allOf:
+        - { $ref: '#/components/schemas/Answer' }
+        - type: object
+          properties:
+            result:
+              type: array
+              items:
+                type: object
+                required: [start, transfers, moved, deposits, deposited]
+                properties:
+                  start: { type: string, format: date-time, description: In the time zone that was asked for }
+                  transfers: { type: integer }
+                  moved: { $ref: '#/components/schemas/Money' }
+                  deposits: { type: integer }
+                  deposited: { $ref: '#/components/schemas/Money' }
+    Sizes:
+      allOf:
+        - { $ref: '#/components/schemas/Answer' }
+        - type: object
+          properties:
+            result:
+              type: object
+              description: Always amounts that really occurred, or null if there was no transfer
+              required: [count, min, median, p90, p99, max]
+              properties:
+                count: { type: integer }
+                min: { type: [string, "null"] }
+                median: { type: [string, "null"] }
+                p90: { type: [string, "null"] }
+                p99: { type: [string, "null"] }
+                max: { type: [string, "null"] }
+    Busiest:
+      allOf:
+        - { $ref: '#/components/schemas/Answer' }
+        - type: object
+          properties:
+            result:
+              type: array
+              items:
+                type: object
+                required: [account, transfers, sent, received]
+                properties:
+                  account: { type: string, format: uuid }
+                  transfers: { type: integer }
+                  sent: { $ref: '#/components/schemas/Money' }
+                  received: { $ref: '#/components/schemas/Money' }
+    Status:
+      type: object
+      required: [version, complete_until, files, rows, bytes, holes, losses, late, days]
+      properties:
+        version: { type: integer }
+        complete_until: { type: [string, "null"], format: date-time }
+        files: { type: integer }
+        rows: { type: integer, description: "Events. A transfer has two, a deposit one" }
+        bytes: { type: integer }
+        holes: { type: integer, description: Gaps in the accounts' entries }
+        losses: { type: integer, description: Times in which the broker deleted events that we hadn't read }
+        late: { type: integer, description: Events that came after their time had been called complete }
+        days:
+          type: object
+          required: [count, first, last]
+          properties:
+            count: { type: integer, description: UTC days that have events }
+            first: { type: [string, "null"], format: date }
+            last: { type: [string, "null"], format: date }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
