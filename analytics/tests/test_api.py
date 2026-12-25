@@ -50,13 +50,14 @@ class TooMuch(Exception): ...
 class FakeSnapshot:
     version, complete_until, late = 7, FIRST + HOUR, 2
     manifest = {
-        "files": [{"day": "2026-12-23", "rows": 3, "bytes": 400}, {"day": "2026-12-24", "rows": 2, "bytes": 300}, {"day": "2026-12-24", "rows": 1, "bytes": 200}],
+        "files": [{"day": day, "rows": rows, "bytes": size}
+                  for day, rows, size in (("2026-12-23", 3, 400), ("2026-12-24", 2, 300), ("2026-12-24", 1, 200))],
         "losses": [{"partition": 0, "from": None, "to": 9, "clear_at": None}],
         "holes": [{"from": None, "to": 9, "count": 1}, {"from": 20, "to": 30, "count": 4}],
     }
 
     def missing(self, start: int, end: int) -> list[dict]:
-        return [{"from": None, "to": start + 1}, {"from": start, "to": end}]
+        return [{"why": "lost", "from": None, "to": start + 1}, {"why": "hole", "from": start, "to": end}]
 
 
 class ApiCase(unittest.IsolatedAsyncioTestCase):
@@ -91,17 +92,20 @@ class ApiCase(unittest.IsolatedAsyncioTestCase):
         def edges(start, end, step, zone):
             size = api.STEPS[step] * 1_000_000
             self.assertLess((end - start) / size, 10_000, "a list this long must never be built")
+            self.assertIsNot(threading.current_thread(), threading.main_thread(), "a long list takes a while, and others wait")
             self.zone = zone
             return [*range(start, end, size), end]
 
+        window = {"transfers": 1, "moved": BIG, "deposits": 0, "deposited": 0}
         fakes = {
             "files": types.SimpleNamespace(
-                Snapshot=FakeSnapshot, Damaged=Damaged, TooSlow=TooSlow, load=load, ask=lambda folder, question, seconds=10: question(load(folder))
+                Snapshot=FakeSnapshot, Damaged=Damaged, TooSlow=TooSlow, load=load,
+                ask=lambda folder, question, seconds=10: question(load(folder)),
             ),
             "windows": types.SimpleNamespace(edges=edges),
             "questions": types.SimpleNamespace(
                 TooMuch=TooMuch,
-                flow=answer("flow", lambda c, edges: [{"start": e, "transfers": 1, "moved": BIG, "deposits": 0, "deposited": 0} for e in edges[:-1]]),
+                flow=answer("flow", lambda _, edges: [window | {"start": start} for start in edges[:-1]]),
                 sizes=answer("sizes", lambda *_: {"count": 1, "min": 0, "median": BIG, "p90": BIG, "p99": BIG, "max": None}),
                 busiest=answer("busiest", lambda *_: [{"account": "a", "transfers": 5, "sent": BIG, "received": 0}]),
             ),
@@ -139,10 +143,12 @@ class AnswerTest(ApiCase):
         self.assertEqual(self.calls, [("flow", "INR", [FIRST + n * HOUR for n in range(4)])])
         self.assertEqual(str(self.zone), "Asia/Kolkata")
         self.assertEqual([w["start"] for w in answer["result"]], [f"2026-12-24T0{h}:30:00+05:30" for h in (5, 6, 7)])
-        self.assertEqual(answer["result"][0] | {"start": 0}, {"start": 0, "transfers": 1, "moved": "27670116110564327425", "deposits": 0, "deposited": "0"})
+        window = {"start": "2026-12-24T05:30:00+05:30", "transfers": 1, "moved": "27670116110564327425", "deposits": 0, "deposited": "0"}
+        self.assertEqual(answer["result"][0], window)
         self.assertEqual((answer["version"], answer["complete_until"]), (7, "2026-12-24T01:00:00+00:00"))
-        self.assertEqual(answer["missing"], [{"from": None, "to": "2026-12-24T00:00:00.000001+00:00"},
-                                             {"from": "2026-12-24T00:00:00+00:00", "to": "2026-12-24T03:00:00+00:00"}])  # fmt: skip
+        self.assertEqual(answer["missing"], [{"why": "lost", "from": None,
+                                              "to": "2026-12-24T00:00:00.000001+00:00"},
+                                             {"why": "hole", "from": "2026-12-24T00:00:00+00:00", "to": "2026-12-24T03:00:00+00:00"}])  # fmt: skip
         self.snapshot.complete_until = None
         _, answer = await self.ask("/v1/flow", FLOW)
         self.assertIsNone(answer["complete_until"])
@@ -158,8 +164,8 @@ class AnswerTest(ApiCase):
                                       ("busiest", "INR", FIRST, FIRST + 3 * HOUR, "transfers", 100)])  # fmt: skip
 
     async def test_status_and_metrics(self):
-        expected = {"version": 7, "complete_until": "2026-12-24T01:00:00+00:00", "files": 3, "rows": 6, "bytes": 900, "holes": 5, "losses": 1, "late": 2,
-                    "days": {"count": 2, "first": "2026-12-23", "last": "2026-12-24"}}  # fmt: skip
+        expected = {"version": 7, "complete_until": "2026-12-24T01:00:00+00:00", "files": 3, "rows": 6, "bytes": 900, "holes": 5, "losses": 1,
+                    "late": 2, "days": {"count": 2, "first": "2026-12-23", "last": "2026-12-24"}}  # fmt: skip
         self.assertEqual(await self.ask("/v1/status"), (200, expected))
         self.assertEqual(await self.ask("/healthz", headers={}), (200, "ok\n"))
         status, text = await self.ask("/metrics", headers={})
@@ -192,7 +198,8 @@ class ParameterTest(ApiCase):
             ("step", "/v1/flow", FLOW, ("", "week", "Hour", "60")),
             ("by", "/v1/busiest", BUSIEST, ("", "count", "Sent")),
             ("limit", "/v1/busiest", BUSIEST, ("", "0", "101", "-1", "+1", "1.0", "1_0", "\u0661\u0662", " 1", "1\n", "9" * 5000)),
-            ("tz", "/v1/flow", FLOW, ("", "../../x", "..\\..\\x", "/etc/passwd", "C:/x", "America", "NUL", "CON", "UTC\0", "UTC ", "x" * 5000, "\u0661", "Asia/Nowhere")),
+            ("tz", "/v1/flow", FLOW, ("", "../../x", "..\\..\\x", "/etc/passwd", "C:/x", "America", "NUL", "CON", "UTC\0", "UTC ", "x" * 5000,
+                                    "\u0661", "Asia/Nowhere")),
         ):
             for value in values:
                 await self.refused(path, query | {name: value}, 400, "invalid_" + name)
@@ -203,10 +210,14 @@ class ParameterTest(ApiCase):
     async def test_times(self):
         for name in ("from", "to"):
             for value in (
-                "", "now", "2026-12-24", "2026-12-24T01:00:00", "2026-12-24T01:00Z", "20261224T010000Z", "2026-W52-4T01:00:00Z", "2026-02-30T01:00:00Z",
-                "2026-12-24T25:00:00Z", "2026-12-24T01:00:60Z", "2026-12-24T01:00:00+05:99", "2026-12-24T01:00:00+24:00", "2026-12-24T01:00:00+05:30:15",
-                "2026-12-24T01:00:00.1234567Z", "2026-12-24T01:00:00.Z", "2026-12-24T01:00:00Z\n", "\u0662\u0660\u0662\u0666-12-24T01:00:00Z", "1798070400",
-                "0000-01-01T00:00:00Z", "0001-01-01T00:00:00+14:00", "0001-12-31T23:59:59Z", "9999-01-01T00:00:00Z", "9999-12-31T23:59:59-14:00", "10000-01-01T00:00:00Z",
+                "", "now", "2026-12-24", "2026-12-24T01:00:00", "2026-12-24T01:00Z", "20261224T010000Z", "2026-W52-4T01:00:00Z",
+                "2026-02-30T01:00:00Z",
+                "2026-12-24T25:00:00Z", "2026-12-24T01:00:60Z", "2026-12-24T01:00:00+05:99", "2026-12-24T01:00:00+24:00",
+                "2026-12-24T01:00:00+05:30:15",
+                "2026-12-24T01:00:00.1234567Z", "2026-12-24T01:00:00.Z", "2026-12-24T01:00:00Z\n", "\u0662\u0660\u0662\u0666-12-24T01:00:00Z",
+                "1798070400",
+                "0000-01-01T00:00:00Z", "0001-01-01T00:00:00+14:00", "0001-12-31T23:59:59Z", "9999-01-01T00:00:00Z",
+                "9999-12-31T23:59:59-14:00", "10000-01-01T00:00:00Z",
             ):  # fmt: skip
                 await self.refused("/v1/sizes", RANGE | {name: value}, 400, "invalid_" + name)
         self.assertIn("%2B", await self.refused("/v1/sizes", RANGE | {"from": "2026-12-24T01:00:00 05:30"}, 400, "invalid_from"))
@@ -215,19 +226,22 @@ class ParameterTest(ApiCase):
         self.assertEqual(self.calls, [])
         for start, end, micros in (("2026-12-24T05:30:00.000001+05:30", "2026-12-24T00:00:00.000002Z", (FIRST + 1, FIRST + 2)),
                                    ("2026-12-23T16:00:00.5-08:00", "2026-12-24T00:00:01Z", (FIRST + 500_000, FIRST + 1_000_000)),
-                                   ("0002-01-01T00:00:00Z", "9998-12-31T23:59:59.999999Z", (-62_104_060_800_000_000, 253_370_764_799_999_999))):  # fmt: skip
+                                   ("0002-01-01T00:00:00Z", "9998-12-31T23:59:59.999999Z",
+                                    (-62_104_060_800_000_000, 253_370_764_799_999_999))):  # fmt: skip
             self.assertEqual((await self.ask("/v1/sizes", RANGE | {"from": start, "to": end}))[0], 200)
             self.assertEqual(self.calls.pop(), ("sizes", "INR", *micros))
 
     async def test_windows(self):
-        for step, last, over in (("minute", "2026-12-25T01:00:00Z", "2026-12-25T01:00:00.000001Z"), ("hour", "2027-02-24T12:00:00Z", "2027-02-24T12:00:01Z"),
+        for step, last, over in (("minute", "2026-12-25T01:00:00Z", "2026-12-25T01:00:00.000001Z"),
+                                 ("hour", "2027-02-24T12:00:00Z", "2027-02-24T12:00:01Z"),
                                  ("day", "2031-02-01T00:00:00Z", "2031-02-02T00:00:00Z")):  # fmt: skip
             status, answer = await self.ask("/v1/flow", FLOW | {"step": step, "to": last})
             self.assertEqual((status, len(answer["result"])), (200, 1500), step)
             await self.refused("/v1/flow", FLOW | {"step": step, "to": over}, 400, "too_many_windows")
         for step in ("minute", "hour", "day"):
             began = time.perf_counter()
-            await self.refused("/v1/flow", FLOW | {"step": step, "from": "0002-01-01T00:00:00Z", "to": "9998-12-31T00:00:00Z"}, 400, "too_many_windows")
+            query = FLOW | {"step": step, "from": "0002-01-01T00:00:00Z", "to": "9998-12-31T00:00:00Z"}
+            await self.refused("/v1/flow", query, 400, "too_many_windows")
             self.assertLess(time.perf_counter() - began, 1)
 
     async def test_the_oldest_and_latest_years_in_every_direction(self):
@@ -250,7 +264,8 @@ class PasswordTest(ApiCase):
     async def test_who_may_ask(self):
         right = b"Bearer " + PASSWORD.encode()
         self.assertEqual(await self.raw(right), 200)
-        for wrong in (b"", b"Bearer", b"Bearer ", PASSWORD.encode(), b"Basic " + PASSWORD.encode(), right[:-1], right + b"x", right.upper(), right + b" " + right,
+        for wrong in (b"", b"Bearer", b"Bearer ", PASSWORD.encode(), b"Basic " + PASSWORD.encode(), right[:-1], right + b"x",
+                      right.upper(), right + b" " + right,
                       b"Bearer " + PASSWORD.encode("latin-1"), b"Bearer \xff\xfe\x80", b"Bearer \xed\xa0\x80"):  # fmt: skip
             self.assertEqual(await self.raw(wrong), 401, wrong)
         for path in ("/v1/flow", "/v1/sizes", "/v1/busiest", "/v1/status", "/nothing"):
@@ -324,6 +339,13 @@ class TroubleTest(ApiCase):
                 self.assertIn("12.col", logs.output[0])
                 self.assertNotRegex(detail, r"\d")
 
+    async def test_a_file_that_windows_refuses(self):
+        self.error = PermissionError(13, "Permission denied", "12.col")
+        for path, query in (("/v1/sizes", RANGE), ("/v1/status", ())):
+            with self.assertLogs("analytics.api", logging.WARNING) as logs:
+                self.assertNotIn("12.col", await self.refused(path, query, 503, "unavailable"))
+            self.assertIn("12.col", logs.output[0])
+
     async def test_our_own_mistake(self):
         self.error = ZeroDivisionError("secret")
         with self.assertLogs("analytics.api", logging.ERROR) as logs:
@@ -386,7 +408,8 @@ class ConfigTest(unittest.TestCase):
 
 class ProgramTest(unittest.TestCase):
     def test_starts_answers_and_stops(self):
-        # Windows can send Ctrl+C only to everybody at this console, us included. Ctrl+Break can go to one program, so there we turn it into Ctrl+C.
+        # Windows can send Ctrl+C only to everybody at this console, us included.
+        # Ctrl+Break can go to one program, so there we turn it into Ctrl+C.
         program = """if True:
             import runpy, signal, sys
             import tests.test_api
@@ -398,7 +421,8 @@ class ProgramTest(unittest.TestCase):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryFile("w+") as log:
-            env = os.environ | {"ANALYTICS_DIR": folder, "LISTEN": f"127.0.0.1:{port}", "ANALYTICS_PASSWORD": "secret", "PYTHONPATH": str(HERE)}
+            settings = {"ANALYTICS_DIR": folder, "LISTEN": f"127.0.0.1:{port}", "ANALYTICS_PASSWORD": "secret"}
+            env = os.environ | settings | {"PYTHONPATH": str(HERE)}
             windows = sys.platform == "win32"
             flags = subprocess.CREATE_NEW_PROCESS_GROUP if windows else 0
             process = subprocess.Popen([sys.executable, "-c", program], cwd=HERE, env=env, stdout=log, stderr=log, creationflags=flags)

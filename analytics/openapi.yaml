@@ -93,8 +93,8 @@ components:
     E500: { description: "A file is damaged (code damaged), or a mistake on our side", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     E503:
       description: >
-        Four questions are being answered already (code busy) or nothing has been taken in yet (nothing_yet): ask again after Retry-After. Or it took
-        longer than 10 seconds (too_slow): ask for a shorter time.
+        Four questions are being answered already (code busy) or nothing has been taken in yet (nothing_yet): ask again after Retry-After. Or a file can't
+        be read for a moment (unavailable): the same. Or it took longer than 10 seconds (too_slow): ask for a shorter time.
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
   schemas:
     Money: { type: string, pattern: "^[0-9]+$" }
@@ -109,8 +109,9 @@ components:
           description: Times within the question for which events are known to be missing
           items:
             type: object
-            required: [from, to]
+            required: [why, from, to]
             properties:
+              why: { type: string, enum: [lost, hole], description: "lost: the broker deleted events before we read them. hole: an account's entries have a gap" }
               from: { type: [string, "null"], format: date-time, description: null if it has no beginning }
               to: { type: string, format: date-time }
     Flow:

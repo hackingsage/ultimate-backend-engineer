@@ -61,6 +61,9 @@ async def problems(request: web.Request, handler) -> web.StreamResponse:
     except (files.Damaged, FileNotFoundError) as e:  # a file that the manifest names must be there
         log.error("%s %r: damaged: %s", request.method, request.path_qs, e)
         return Problem(500, "damaged", "a file is damaged, so there's no answer that could be trusted; the log says which one").response()
+    except PermissionError as e:  # on Windows, while a file is being replaced or deleted. files.py has tried again already
+        log.warning("%s %r: refused: %s", request.method, request.path_qs, e)
+        return Problem(503, "unavailable", "try again shortly", RETRY_AFTER).response()
     except Exception:
         log.exception("%s %r", request.method, request.path_qs)  # the details go to the log only; %r: it can contain a line break
         return Problem(500, "internal", "something went wrong on our side").response()
@@ -145,8 +148,6 @@ def read_zone(name: str) -> zoneinfo.ZoneInfo:
 
 
 def read_edges(start: int, end: int, step: str, zone: zoneinfo.ZoneInfo) -> list[int]:
-    if step not in STEPS:
-        raise Problem(400, "invalid_step", "step must be minute, hour or day")
     # Where clocks change, only the list knows how many windows there are. But first, a rough look keeps it from getting huge.
     if end - start <= 2 * MAX_WINDOWS * STEPS[step] * 1_000_000:
         edges = windows.edges(start, end, step, zone)
@@ -189,8 +190,8 @@ def summary(s: files.Snapshot) -> dict:
 def make_app(folder: Path, password: str) -> web.Application:
     app = web.Application(middlewares=[problems, need_password(password)])
     places = asyncio.Semaphore(MAX_QUESTIONS)
-    # Anybody may ask for the metrics. So reading the manifest for them and for the status takes one thread between them. With the questions,
-    # that's five, and to_thread has at least five.
+    # Anybody may ask for the metrics. So reading the manifest for them and for the status takes one thread between them. With the
+    # questions, that's five, and to_thread has at least five.
     one_look = asyncio.Lock()
 
     def must_have_begun() -> None:
@@ -227,9 +228,11 @@ def make_app(folder: Path, password: str) -> web.Application:
     async def flow(request: web.Request) -> web.Response:
         query = read_query(request, {"currency", "from", "to", "step"}, {"tz": "UTC"})
         currency, start, end = read_range(query)
-        zone = read_zone(query["tz"])
-        edges = read_edges(start, end, query["step"], zone)
-        answer = await ask(lambda s: questions.flow(s, currency, edges), start, end)
+        step, zone = query["step"], read_zone(query["tz"])
+        if step not in STEPS:
+            raise Problem(400, "invalid_step", "step must be minute, hour or day")
+        # The edges are found in the question's thread too: for 1,500 days, that would keep all others waiting.
+        answer = await ask(lambda s: questions.flow(s, currency, read_edges(start, end, step, zone)), start, end)
         answer["result"] = [show_money(row) | {"start": show_time(row["start"], zone)} for row in answer["result"]]
         return web.json_response(answer)
 
