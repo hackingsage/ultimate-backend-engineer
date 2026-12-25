@@ -149,7 +149,7 @@ JSON over HTTP on the client port, described in `openapi.yaml`, with a test that
   answer is `503` with "it may have happened", and repeating is safe, because the id makes register and sign-off repeatable.
 - **Lists come from any node**, also without a majority. They may be a little old, and `in_touch: false` says that this node hasn't heard from a leader for 2 seconds. `?confirmed=true` gives a confirmed read, or `503`.
 - **Waiting for news:** `?after=<version>&wait=30s` answers as soon as the service has a newer version, or after the time, with the same list. A node that's behind that version waits too, so nobody
-  goes back in time. A name that never existed has version 0 and an empty list.
+  goes back in time. A node that loses touch with the leader answers at once. A name that never existed has version 0 and an empty list.
 
 ## `registry run`
 
@@ -171,7 +171,7 @@ service.
 - Each copy has its own health check, which ends when the copy is taken out. Today they're started once, for a fixed list.
 - One goroutine per route waits for news. When a list arrives, new URLs are added to the pool, missing ones are taken out, and those that stay keep their state (health, breaker, requests in progress). A copy that's taken out finishes its requests: `pool.done` works on it as before.
 - **`unsure` copies are used like any other.** The health check and the breaker decide.
-- **For 15 seconds after its first list, or the first one of another cluster, the gateway only adds.** A registry that was just set up knows one ledger before it knows three.
+- **For 15 seconds after its first list with copies, or the first one of another cluster, the gateway only adds.** A registry that was just set up knows one ledger before it knows three.
 - **An empty list never replaces one that has copies.** The gateway keeps the old addresses, remembers the new version, and logs a warning. If they really are all gone, calling them fails just the same.
 - It ignores a list with an older version than its own, unless the `cluster` is another one: then the registry was set up anew, and versions begin again. It prefers a node that's in touch.
 - If no node answers, it keeps its list and goes on asking, with pauses up to 5 seconds. **Nothing in the gateway waits for the registry**, neither a request nor the start.
