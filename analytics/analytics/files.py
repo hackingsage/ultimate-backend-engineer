@@ -36,7 +36,8 @@ class Part:
     """Rows of one block. All parts of one file have the same accounts, as one object."""
 
     columns: dict[str, np.ndarray]  # each of int64
-    accounts: np.ndarray  # 16 bytes each, as S16. Empty if no column of accounts was asked for. NumPy cuts zeros off the end of a single one
+    # 16 bytes each, as S16. Empty if no column of accounts was asked for. NumPy cuts zeros off the end of a single one.
+    accounts: np.ndarray
     kinds: list[str]
     currencies: list[str]
 

@@ -55,7 +55,8 @@ def plain_busiest(rows: list[Row], currency: str, start: int, end: int, by: str,
 def random_rows(rng: random.Random) -> list[Row]:
     """Few times, accounts and small amounts, so that much is equal, and sometimes amounts at the limits."""
     apart, largest = rng.choice([1, 20 * MINUTE, HOUR]), rng.choice([3, 1000, 2**32, 2**63 - 1])
-    accounts = [rng.choice([rng.randbytes(16), rng.randbytes(8) + bytes(8), bytes(15) + rng.randbytes(1)]) for _ in range(rng.randint(1, 12))]
+    accounts = [rng.choice([rng.randbytes(16), rng.randbytes(8) + bytes(8), bytes(15) + rng.randbytes(1)])
+                for _ in range(rng.randint(1, 12))]
     rows = []
     for n in range(rng.randint(1, 150)):
         kind, amount = rng.choice(["transfer", "transfer", "deposit"]), rng.randint(1, largest)
@@ -99,7 +100,8 @@ class QuestionsTest(FolderTest):
         s = load(self.folder)
         self.assertEqual(flow(s, "INR", [DAY, DAY + 100]),
                          [{"start": DAY, "transfers": 3, "moved": 3 * 2**63, "deposits": 2, "deposited": 2 * (2**63 - 1)}])
-        self.assertEqual(sizes(s, "INR", DAY, DAY + 100), {"count": 3, "min": 2**63, "median": 2**63, "p90": 2**63, "p99": 2**63, "max": 2**63})
+        self.assertEqual(sizes(s, "INR", DAY, DAY + 100),
+                         {"count": 3, "min": 2**63, "median": 2**63, "p90": 2**63, "p99": 2**63, "max": 2**63})
         self.assertEqual(busiest(s, "INR", DAY, DAY + 100, "sent", 9),
                          [{"account": str(uuid.UUID(bytes=a)), "transfers": 3, "sent": 3 * 2**63, "received": 0}])
         self.assertEqual(busiest(s, "INR", DAY, DAY + 100, "received", 9),
@@ -108,7 +110,8 @@ class QuestionsTest(FolderTest):
     def test_percentiles(self):
         """The rank is rounded up, whatever the number of transfers."""
         for count in [*range(1, 31), 99, 100, 101, 199, 200, 201]:
-            write_folder(self.folder, [Row(DAY, n, 0, -n, bytes(16), bytes(16), "transfer", "INR") for n in range(1, count + 1)], version=count)
+            rows = [Row(DAY, n, 0, -n, bytes(16), bytes(16), "transfer", "INR") for n in range(1, count + 1)]
+            write_folder(self.folder, rows, version=count)
             self.assertEqual(sizes(load(self.folder), "INR", DAY, DAY + 1),
                              {"count": count, "min": 1, "median": math.ceil(count / 2), "p90": -(-9 * count // 10),
                               "p99": -(-99 * count // 100), "max": count})
@@ -120,7 +123,8 @@ class QuestionsTest(FolderTest):
             end = start + 100
             self.assertEqual(flow(s, currency, [start, start + 50, end]), [
                 {"start": at, "transfers": 0, "moved": 0, "deposits": 0, "deposited": 0} for at in (start, start + 50)])
-            self.assertEqual(sizes(s, currency, start, end), {"count": 0, "min": None, "median": None, "p90": None, "p99": None, "max": None})
+            self.assertEqual(sizes(s, currency, start, end),
+                             {"count": 0, "min": None, "median": None, "p90": None, "p99": None, "max": None})
             self.assertEqual(busiest(s, currency, start, end, "sent", 5), [])
 
     def test_too_much(self):

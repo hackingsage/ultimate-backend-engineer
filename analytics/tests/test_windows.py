@@ -49,7 +49,8 @@ class EdgesTest(unittest.TestCase):
     def test_clock_changes(self):
         def day(date, zone, step):
             first = datetime.fromisoformat(date).replace(tzinfo=zone)
-            return edges(*((t.astimezone(UTC) - EPOCH) // timedelta(microseconds=1) for t in (first, first + timedelta(days=1))), step, zone)
+            both = ((t.astimezone(UTC) - EPOCH) // timedelta(microseconds=1) for t in (first, first + timedelta(days=1)))
+            return edges(*both, step, zone)
 
         self.assertEqual(lengths(day("2026-03-08", NEW_YORK, "day"), HOUR), [23])
         self.assertEqual(lengths(day("2026-11-01", NEW_YORK, "day"), HOUR), [25])

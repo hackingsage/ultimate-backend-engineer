@@ -211,10 +211,12 @@ class SnapshotTest(FolderTest):
 
     def test_missing(self):
         write_folder(self.folder, [], complete_until=70, late=3,
-                     losses=[{"partition": 0, "from": None, "to": 10, "clear_at": None}, {"partition": 1, "from": 50, "to": 60, "clear_at": [7]}],
+                     losses=[{"partition": 0, "from": None, "to": 10, "clear_at": None},
+                             {"partition": 1, "from": 50, "to": 60, "clear_at": [7]}],
                      holes=[{"from": 20, "to": 30, "count": 2}])
         s = load(self.folder)
-        lost, hole, later = {"why": "lost", "from": None, "to": 10}, {"why": "hole", "from": 20, "to": 30}, {"why": "lost", "from": 50, "to": 60}
+        lost, hole = {"why": "lost", "from": None, "to": 10}, {"why": "hole", "from": 20, "to": 30}
+        later = {"why": "lost", "from": 50, "to": 60}
         self.assertEqual((s.version, s.complete_until, s.late), (1, 70, 3))
         self.assertEqual(s.missing(-100, 100), [lost, later, hole])
         self.assertEqual(s.missing(-100, -99), [lost])
